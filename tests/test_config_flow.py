@@ -26,7 +26,7 @@ from homeassistant.const import CONF_EMAIL
 from homeassistant.const import CONF_PASSWORD
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.kwikset.config_flow import KwiksetFlowHandler
 from custom_components.kwikset.config_flow import KwiksetOptionsFlow

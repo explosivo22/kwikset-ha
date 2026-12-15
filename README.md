@@ -196,7 +196,7 @@ To enable: **Settings** → **Devices & Services** → **Kwikset** → Select yo
 1. **Kwikset Account**: A valid Kwikset account with your locks registered
    - Weiser (Canada) accounts are supported: sign in with the same email and password you use in the Weiser app. No region or brand selection is needed.
 2. **Kwikset Home**: You must create a "Home" in the Kwikset app and add your locks to it
-3. **Home Assistant**: Version 2026.10.0 or newer
+3. **Home Assistant**: Version 2026.12.0 or newer
 4. **HACS**: For easy installation (optional but recommended)
 
 ### Important Notes

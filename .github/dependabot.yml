@@ -8,12 +8,12 @@ updates:
       # Bumped by hand together with custom_components/kwikset/manifest.json
       - dependency-name: aiokwikset
     groups:
-      # pytest-homeassistant-custom-component pins homeassistant, pytest and
-      # pytest-asyncio, so they always move together in one pull request
+      # pytest-homeassistant pins homeassistant, pytest and pytest-asyncio,
+      # so they always move together in one pull request
       home-assistant:
         patterns:
           - homeassistant
-          - pytest-homeassistant-custom-component
+          - pytest-homeassistant
           - pytest
           - pytest-asyncio
       lint:

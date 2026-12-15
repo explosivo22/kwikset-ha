@@ -18,6 +18,7 @@ from unittest.mock import MagicMock
 from unittest.mock import patch
 
 import pytest
+from aiokwikset import CommandResult
 from aiokwikset.errors import ConnectionError as KwiksetConnectionError
 from aiokwikset.errors import RequestError
 from aiokwikset.errors import TokenExpiredError
@@ -615,6 +616,92 @@ class TestDeviceActions:
             await coordinator.set_autolock(False)
 
         assert exc_info.value.translation_key == "api_error"
+
+
+# Each command: (coordinator method, its arguments, the aiokwikset call it makes)
+_COMMANDS = [
+    ("lock", (), "lock_device"),
+    ("unlock", (), "unlock_device"),
+    ("set_led", (True,), "set_led_enabled"),
+    ("set_audio", (False,), "set_audio_enabled"),
+    ("set_secure_screen", (True,), "set_secure_screen_enabled"),
+    ("set_autolock", (True, 30), "set_autolock_enabled"),
+]
+
+
+class TestCommandResult:
+    """A command the Kwikset cloud rejects must not look successful (issue #133)."""
+
+    @staticmethod
+    async def _coordinator(
+        hass: HomeAssistant, mock_config_entry: MagicMock, api_call: str, result
+    ) -> tuple[KwiksetDeviceDataUpdateCoordinator, MagicMock]:
+        api = MagicMock()
+        api.user.get_info = AsyncMock(return_value=MOCK_USER_INFO)
+        api.device.get_device_info = AsyncMock(return_value=MOCK_DEVICE_INFO)
+        setattr(api.device, api_call, AsyncMock(return_value=result))
+        coordinator = KwiksetDeviceDataUpdateCoordinator(
+            hass=hass,
+            api_client=api,
+            device_id=MOCK_DEVICE_ID,
+            device_name=MOCK_DEVICE_NAME,
+            update_interval=30,
+            config_entry=mock_config_entry,
+        )
+        await coordinator.async_config_entry_first_refresh()
+        return coordinator, api
+
+    @pytest.mark.parametrize("command", _COMMANDS, ids=[c[0] for c in _COMMANDS])
+    async def test_rejected_command_raises_and_skips_refresh(
+        self,
+        hass: HomeAssistant,
+        mock_config_entry: MagicMock,
+        caplog: pytest.LogCaptureFixture,
+        command: tuple[str, tuple, str],
+    ) -> None:
+        """A success=False result raises, logs the reason and skips the refresh."""
+        method, args, api_call = command
+        coordinator, api = await self._coordinator(
+            hass,
+            mock_config_entry,
+            api_call,
+            CommandResult(success=False, error_message="500 Internal Server Error"),
+        )
+
+        with (
+            patch.object(
+                coordinator, "async_request_refresh", new_callable=AsyncMock
+            ) as mock_refresh,
+            pytest.raises(HomeAssistantError) as exc_info,
+        ):
+            await getattr(coordinator, method)(*args)
+
+        assert exc_info.value.translation_key == "api_error"
+        getattr(api.device, api_call).assert_awaited_once()
+        mock_refresh.assert_not_awaited()
+        assert "rejected" in caplog.text
+        assert "500 Internal Server Error" in caplog.text
+
+    @pytest.mark.parametrize("command", _COMMANDS, ids=[c[0] for c in _COMMANDS])
+    async def test_accepted_command_refreshes(
+        self,
+        hass: HomeAssistant,
+        mock_config_entry: MagicMock,
+        command: tuple[str, tuple, str],
+    ) -> None:
+        """A success=True result requests a refresh and raises nothing."""
+        method, args, api_call = command
+        coordinator, api = await self._coordinator(
+            hass, mock_config_entry, api_call, CommandResult(success=True)
+        )
+
+        with patch.object(
+            coordinator, "async_request_refresh", new_callable=AsyncMock
+        ) as mock_refresh:
+            await getattr(coordinator, method)(*args)
+
+        getattr(api.device, api_call).assert_awaited_once()
+        mock_refresh.assert_awaited_once()
 
 
 # =============================================================================
@@ -1553,6 +1640,46 @@ class TestHistoryProperties:
         # Cached history preserved
         assert len(coordinator.history_events) == 2
         assert coordinator.history_events[0]["event"] == "Locked"
+
+    async def test_history_failure_warning_includes_reason(
+        self,
+        hass: HomeAssistant,
+        mock_config_entry: MagicMock,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """Test the one-time history warning names the error, and recovery logs once."""
+        api = MagicMock()
+        api.device = MagicMock()
+        api.device.get_device_info = AsyncMock(return_value=MOCK_DEVICE_INFO)
+        api.device.get_device_history = AsyncMock(
+            side_effect=RequestError("504 Gateway Timeout")
+        )
+
+        coordinator = KwiksetDeviceDataUpdateCoordinator(
+            hass=hass,
+            api_client=api,
+            device_id=MOCK_DEVICE_ID,
+            device_name=MOCK_DEVICE_NAME,
+            update_interval=30,
+            config_entry=mock_config_entry,
+        )
+
+        await coordinator.async_config_entry_first_refresh()
+        with patch("custom_components.kwikset.device.asyncio.sleep"):
+            await coordinator.async_refresh()
+            await coordinator.async_refresh()
+
+        warnings = [
+            r
+            for r in caplog.records
+            if r.levelname == "WARNING" and "History fetch failed" in r.message
+        ]
+        assert len(warnings) == 1
+        assert "504 Gateway Timeout" in warnings[0].message
+
+        api.device.get_device_history = AsyncMock(return_value=MOCK_DEVICE_HISTORY)
+        await coordinator.async_refresh()
+        assert "History fetch recovered" in caplog.text
 
     async def test_history_fetch_retries_limited_times(
         self,

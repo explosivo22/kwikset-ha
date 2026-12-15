@@ -1,9 +1,11 @@
 name: Home Assistant beta canary
 
 # Early warning: run mypy and the test suite against the newest Home Assistant
-# on PyPI, betas included, instead of the version that
-# pytest-homeassistant-custom-component pins. A failure here does not block
-# anything; it shows what will break when the pin catches up.
+# on PyPI, betas included, instead of the version pinned in
+# requirements_dev.txt. pytest-homeassistant is released with every Home
+# Assistant version, betas too, and pins it exactly, so installing its newest
+# release brings the matching Home Assistant. A failure here does not block
+# anything; it shows what will break when the pin moves.
 
 on:
   schedule:
@@ -39,22 +41,15 @@ jobs:
       - name: Install pinned dependencies
         run: uv pip install --system -r requirements_dev.txt
 
-      # pytest-homeassistant-custom-component pins Home Assistant and several of
-      # its dependencies exactly, so a single resolve with a newer Home Assistant
-      # has no solution. Install the pinned set first, then upgrade Home
-      # Assistant over it so that its own dependency pins win.
+      # Find the newest release, betas included, without resolving its
+      # dependencies, then install exactly that one. Pre-releases are allowed
+      # only where pinned, so unrelated dependencies stay on stable releases.
       - name: Upgrade to the newest Home Assistant
         run: |
-          version=$(echo homeassistant | uv pip compile --python "$(command -v python)" \
+          version=$(echo pytest-homeassistant | uv pip compile --python "$(command -v python)" \
             --prerelease=allow --no-deps --no-header --no-annotate --quiet - | sed 's/.*==//')
-          uv pip install --system --prerelease=allow "homeassistant==$version"
-          {
-            echo "Testing against Home Assistant **$version**."
-            echo
-            echo "If pytest fails while loading plugins, before any test runs,"
-            echo "pytest-homeassistant-custom-component has not caught up with this"
-            echo "Home Assistant yet: that is not a bug in the integration."
-          } >> "$GITHUB_STEP_SUMMARY"
+          uv pip install --system --prerelease=if-necessary-or-explicit "pytest-homeassistant==$version"
+          echo "Testing against Home Assistant **$version**." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Run mypy
         run: mypy custom_components/kwikset --ignore-missing-imports

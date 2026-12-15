@@ -253,7 +253,7 @@ class KwiksetFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                 AUTH_CALL_TIMEOUT_SECONDS,
             )
             return "cannot_connect"
-        except (RequestError, Unauthenticated):
+        except RequestError, Unauthenticated:
             LOGGER.error("MFA verification failed")
             return "invalid_mfa"
         except Exception:

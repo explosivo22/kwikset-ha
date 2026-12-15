@@ -13,6 +13,7 @@ import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
 from dataclasses import field
+from datetime import datetime
 from datetime import timedelta
 from typing import Any
 
@@ -80,6 +81,9 @@ class KwiksetRuntimeData:
         known_devices: Tracked device IDs for stale device detection.
         cancel_device_discovery: Cancellation callback for discovery timer.
         websocket_subscribed: Whether websocket subscription is active.
+        home_users: Cached home user list, refreshed with device discovery.
+        device_discovery_failed: Whether the last device discovery failed,
+            so connection errors are logged once and recovery once.
 
     """
 
@@ -89,6 +93,7 @@ class KwiksetRuntimeData:
     cancel_device_discovery: Callable[[], None] | None = None
     websocket_subscribed: bool = False
     home_users: list[dict[str, Any]] = field(default_factory=list)
+    device_discovery_failed: bool = False
 
 
 # Type alias for typed ConfigEntry access (PEP 695)
@@ -535,7 +540,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: KwiksetConfigEntry) -> b
     # Register access code management services (idempotent — safe for multiple entries)
     async_setup_services(hass)
 
-    async def _async_check_devices(_now) -> None:
+    async def _async_check_devices(_now: datetime) -> None:
         """Periodically check for new or removed devices."""
         await _async_update_devices(hass, entry)
 
@@ -716,13 +721,24 @@ async def _async_update_devices(hass: HomeAssistant, entry: KwiksetConfigEntry) 
         except Exception:
             LOGGER.debug("Failed to refresh home users", exc_info=True)
 
-    except (
-        TokenExpiredError,
-        Unauthenticated,
-        RequestError,
-        KwiksetConnectionError,
-    ):
-        LOGGER.exception("Error checking for device changes")
+    except (TokenExpiredError, Unauthenticated) as err:
+        # Discovery runs on a timer, outside any coordinator, so raising
+        # ConfigEntryAuthFailed would only be logged. Try the stored password
+        # first, then start reauth explicitly (issue #133).
+        LOGGER.warning("Authentication failed while checking for devices: %s", err)
+        if not await async_relogin_with_stored_password(
+            hass, entry, runtime_data.client
+        ):
+            _create_auth_issue(hass, entry)
+            entry.async_start_reauth(hass)
+    except (RequestError, KwiksetConnectionError) as err:
+        if not runtime_data.device_discovery_failed:
+            runtime_data.device_discovery_failed = True
+            LOGGER.warning("Unable to check for device changes: %s", err)
+    else:
+        if runtime_data.device_discovery_failed:
+            runtime_data.device_discovery_failed = False
+            LOGGER.info("Device discovery recovered")
 
 
 # =============================================================================
