@@ -160,8 +160,8 @@ class TestKwiksetEntity:
         lock = lock_module.KwiksetLock(mock_coordinator)
         device_info = lock.device_info
 
-        # Compare whole objects: DeviceInfo is a TypedDict before Home Assistant
-        # 2026.11 and a dataclass after, where reading keys is deprecated.
+        # Compare whole objects: reading DeviceInfo like a dict is deprecated
+        # now that it is a dataclass (Home Assistant 2026.11).
         assert device_info == DeviceInfo(
             identifiers={(DOMAIN, MOCK_DEVICE_ID)},
             manufacturer="Kwikset",

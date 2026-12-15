@@ -106,7 +106,7 @@ class TestEntrySetup:
         mock_api: MagicMock,
     ) -> None:
         """Test setup creates a coordinator for each device."""
-        from pytest_homeassistant_custom_component.common import MockConfigEntry
+        from pytest_homeassistant.common import MockConfigEntry
 
         entry = MockConfigEntry(
             domain=DOMAIN,
@@ -196,7 +196,7 @@ class TestEntrySetup:
         mock_api: MagicMock,
     ) -> None:
         """Test token callback saves refreshed tokens to config entry."""
-        from pytest_homeassistant_custom_component.common import MockConfigEntry
+        from pytest_homeassistant.common import MockConfigEntry
 
         entry = MockConfigEntry(
             domain=DOMAIN,
@@ -342,7 +342,7 @@ class TestMigration:
         hass: HomeAssistant,
     ) -> None:
         """Test migration from version 1 to 6."""
-        from pytest_homeassistant_custom_component.common import MockConfigEntry
+        from pytest_homeassistant.common import MockConfigEntry
 
         entry = MockConfigEntry(
             domain=DOMAIN,
@@ -366,7 +366,7 @@ class TestMigration:
         hass: HomeAssistant,
     ) -> None:
         """Test migration from version 2 to 6."""
-        from pytest_homeassistant_custom_component.common import MockConfigEntry
+        from pytest_homeassistant.common import MockConfigEntry
 
         entry = MockConfigEntry(
             domain=DOMAIN,
@@ -391,7 +391,7 @@ class TestMigration:
         hass: HomeAssistant,
     ) -> None:
         """Test migration from version 3 to 6."""
-        from pytest_homeassistant_custom_component.common import MockConfigEntry
+        from pytest_homeassistant.common import MockConfigEntry
 
         entry = MockConfigEntry(
             domain=DOMAIN,
@@ -549,7 +549,7 @@ class TestOfflineLock:
     ) -> None:
         """Full setup against an offline payload reproduces the reporter's case."""
         from homeassistant.helpers import entity_registry as er
-        from pytest_homeassistant_custom_component.common import MockConfigEntry
+        from pytest_homeassistant.common import MockConfigEntry
 
         mock_api.device.get_device_info = AsyncMock(
             return_value={**MOCK_DEVICE_INFO, "connectivitystatus": "Offline"}

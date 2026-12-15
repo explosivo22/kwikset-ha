@@ -14,7 +14,6 @@ Quality Scale: Platinum tier - comprehensive test infrastructure.
 
 from __future__ import annotations
 
-import asyncio
 import base64
 import json
 import time
@@ -28,33 +27,7 @@ import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_EMAIL
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import MockConfigEntry
-
-# =============================================================================
-# Pytest-asyncio Fixtures
-# =============================================================================
-
-
-@pytest.fixture
-def event_loop() -> Generator[asyncio.AbstractEventLoop]:
-    """Create an event loop for async tests.
-
-    Required by pytest-homeassistant-custom-component.
-    """
-    loop = asyncio.new_event_loop()
-    yield loop
-    loop.close()
-
-
-@pytest.fixture(autouse=True)
-def auto_enable_custom_integrations(enable_custom_integrations: None) -> None:
-    """Enable loading custom integrations in all tests.
-
-    This fixture is automatically applied to all tests, enabling
-    the custom Kwikset integration to be loaded.
-    """
-    return
-
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.kwikset.const import CONF_ACCESS_TOKEN
 from custom_components.kwikset.const import CONF_HOME_ID
