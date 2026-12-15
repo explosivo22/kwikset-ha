@@ -24,6 +24,7 @@ from unittest.mock import MagicMock
 from unittest.mock import patch
 
 import pytest
+from aiokwikset import CommandResult
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_EMAIL
 from homeassistant.core import HomeAssistant
@@ -249,12 +250,15 @@ def mock_api() -> Generator[MagicMock]:
             api.device = MagicMock()
             api.device.get_devices = AsyncMock(return_value=MOCK_DEVICES)
             api.device.get_device_info = AsyncMock(return_value=MOCK_DEVICE_INFO)
-            api.device.lock_device = AsyncMock()
-            api.device.unlock_device = AsyncMock()
-            api.device.set_led_enabled = AsyncMock()
-            api.device.set_audio_enabled = AsyncMock()
-            api.device.set_secure_screen_enabled = AsyncMock()
-            api.device.set_autolock_enabled = AsyncMock()
+            # Commands return a CommandResult; success=False means rejected
+            api.device.lock_device = AsyncMock(return_value=CommandResult())
+            api.device.unlock_device = AsyncMock(return_value=CommandResult())
+            api.device.set_led_enabled = AsyncMock(return_value=CommandResult())
+            api.device.set_audio_enabled = AsyncMock(return_value=CommandResult())
+            api.device.set_secure_screen_enabled = AsyncMock(
+                return_value=CommandResult()
+            )
+            api.device.set_autolock_enabled = AsyncMock(return_value=CommandResult())
             # Legacy methods for backwards compatibility
             api.device.set_ledstatus = AsyncMock()
             api.device.set_audiostatus = AsyncMock()

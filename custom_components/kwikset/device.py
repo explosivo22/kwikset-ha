@@ -28,6 +28,7 @@ from typing import TypeVar
 from aiokwikset import API
 from aiokwikset import AccessCodeResult
 from aiokwikset import AccessCodeSchedule
+from aiokwikset import CommandResult
 from aiokwikset import MqttCommandType
 from aiokwikset import parse_lock_mq_response
 from aiokwikset import parse_single_access_code_crc
@@ -1217,6 +1218,40 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
     # Device Actions (called by entity platforms)
     # -------------------------------------------------------------------------
 
+    async def _async_send_command(
+        self,
+        action: str,
+        api_call: Callable[..., Awaitable[CommandResult]],
+        *args: Any,
+    ) -> None:
+        """Send a lock or settings command and refresh only if it was accepted.
+
+        aiokwikset raises for authentication failures but reports every other
+        rejection (an HTTP error from the cloud, a network failure) as a
+        ``CommandResult`` with ``success=False``. Ignoring that made a rejected
+        command look successful: the lock sat in "locking" until the
+        optimistic timeout reverted it, with nothing in the integration's log
+        (issue #133).
+
+        Raises:
+            HomeAssistantError: If the Kwikset cloud rejected the command.
+
+        """
+        result = await self._api_call_with_retry(api_call, *args)
+        if not result.success:
+            LOGGER.warning(
+                "Kwikset cloud rejected the %s command for %s: %s",
+                action,
+                self.device_id,
+                result.error_message or "no reason given",
+            )
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="api_error",
+            )
+        LOGGER.debug("%s command accepted for %s", action, self.device_id)
+        await self.async_request_refresh()
+
     async def _get_user_info(self) -> dict[str, Any]:
         """Get user info required for lock/unlock commands."""
         assert self.api_client.user is not None  # Set after authentication
@@ -1227,58 +1262,47 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         """Lock the device."""
         assert self.api_client.device is not None  # Set after authentication
         user_info = await self._get_user_info()
-        await self._api_call_with_retry(
-            self.api_client.device.lock_device,
-            self._device_info,
-            user_info,
+        await self._async_send_command(
+            "lock", self.api_client.device.lock_device, self._device_info, user_info
         )
-        LOGGER.debug("Lock command sent for %s", self.device_id)
-        await self.async_request_refresh()
 
     async def unlock(self) -> None:
         """Unlock the device."""
         assert self.api_client.device is not None  # Set after authentication
         user_info = await self._get_user_info()
-        await self._api_call_with_retry(
-            self.api_client.device.unlock_device,
-            self._device_info,
-            user_info,
+        await self._async_send_command(
+            "unlock", self.api_client.device.unlock_device, self._device_info, user_info
         )
-        LOGGER.debug("Unlock command sent for %s", self.device_id)
-        await self.async_request_refresh()
 
     async def set_led(self, enabled: bool) -> None:
         """Set LED status using convenience method."""
         assert self.api_client.device is not None  # Set after authentication
-        await self._api_call_with_retry(
+        await self._async_send_command(
+            f"LED {'on' if enabled else 'off'}",
             self.api_client.device.set_led_enabled,
             self._device_info,
             enabled,
         )
-        LOGGER.debug("LED set to %s for %s", enabled, self.device_id)
-        await self.async_request_refresh()
 
     async def set_audio(self, enabled: bool) -> None:
         """Set audio status using convenience method."""
         assert self.api_client.device is not None  # Set after authentication
-        await self._api_call_with_retry(
+        await self._async_send_command(
+            f"audio {'on' if enabled else 'off'}",
             self.api_client.device.set_audio_enabled,
             self._device_info,
             enabled,
         )
-        LOGGER.debug("Audio set to %s for %s", enabled, self.device_id)
-        await self.async_request_refresh()
 
     async def set_secure_screen(self, enabled: bool) -> None:
         """Set secure screen status using convenience method."""
         assert self.api_client.device is not None  # Set after authentication
-        await self._api_call_with_retry(
+        await self._async_send_command(
+            f"secure screen {'on' if enabled else 'off'}",
             self.api_client.device.set_secure_screen_enabled,
             self._device_info,
             enabled,
         )
-        LOGGER.debug("Secure screen set to %s for %s", enabled, self.device_id)
-        await self.async_request_refresh()
 
     async def set_autolock(self, enabled: bool, delay: int | None = None) -> None:
         """Set autolock status using convenience method.
@@ -1292,16 +1316,13 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
 
         """
         assert self.api_client.device is not None  # Set after authentication
-        await self._api_call_with_retry(
+        await self._async_send_command(
+            f"auto-lock {'on' if enabled else 'off'} (delay={delay})",
             self.api_client.device.set_autolock_enabled,
             self._device_info,
             enabled,
             delay,
         )
-        LOGGER.debug(
-            "Autolock set to %s (delay=%s) for %s", enabled, delay, self.device_id
-        )
-        await self.async_request_refresh()
 
     # -------------------------------------------------------------------------
     # Access Code Actions
