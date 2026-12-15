@@ -22,6 +22,7 @@ from unittest.mock import patch
 import pytest
 from aiokwikset.api import Unauthenticated
 from aiokwikset.errors import RequestError
+from aiokwikset.errors import TokenExpiredError
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
@@ -33,6 +34,7 @@ from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 from custom_components.kwikset import PLATFORMS
 from custom_components.kwikset import KwiksetRuntimeData
+from custom_components.kwikset import _async_update_devices
 from custom_components.kwikset import async_migrate_entry
 from custom_components.kwikset import async_setup_entry
 from custom_components.kwikset import async_unload_entry
@@ -1632,3 +1634,94 @@ class TestWebSocketSubscription:
         # triggered by the door status change (Locked → Unlocked).
         async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=15))
         await hass.async_block_till_done()
+
+
+# =============================================================================
+# Periodic Device Discovery Error Handling (issue #133)
+# =============================================================================
+
+
+def _discovery_entry(client: MagicMock, data: dict | None = None) -> MagicMock:
+    """Build a config entry mock with runtime data for discovery tests."""
+    entry = MagicMock()
+    entry.entry_id = "test_entry_id"
+    entry.title = "Test Home"
+    entry.data = data or MOCK_ENTRY_DATA.copy()
+    entry.runtime_data = KwiksetRuntimeData(
+        client=client, known_devices={device["deviceid"] for device in MOCK_DEVICES}
+    )
+    return entry
+
+
+class TestDeviceDiscoveryErrors:
+    """Tests for errors raised by the periodic device discovery timer."""
+
+    @pytest.mark.parametrize(
+        "error", [Unauthenticated("Forbidden"), TokenExpiredError("expired")]
+    )
+    async def test_auth_error_starts_reauth(
+        self,
+        hass: HomeAssistant,
+        mock_api: MagicMock,
+        error: Exception,
+    ) -> None:
+        """Test an auth error during discovery creates a repair and starts reauth."""
+        mock_api.device.get_devices = AsyncMock(side_effect=error)
+        entry = _discovery_entry(mock_api)
+
+        with patch("custom_components.kwikset._create_auth_issue") as mock_issue:
+            await _async_update_devices(hass, entry)
+
+        mock_issue.assert_called_once_with(hass, entry)
+        entry.async_start_reauth.assert_called_once_with(hass)
+
+    async def test_auth_error_relogin_with_stored_password(
+        self,
+        hass: HomeAssistant,
+        mock_api: MagicMock,
+    ) -> None:
+        """Test a stored password re-login avoids reauth during discovery."""
+        mock_api.device.get_devices = AsyncMock(
+            side_effect=Unauthenticated("Forbidden")
+        )
+        entry = _discovery_entry(
+            mock_api, {**MOCK_ENTRY_DATA, CONF_STORED_PASSWORD: MOCK_PASSWORD}
+        )
+
+        with (
+            patch(
+                "custom_components.kwikset.async_relogin_with_stored_password",
+                new_callable=AsyncMock,
+                return_value=True,
+            ) as mock_relogin,
+            patch("custom_components.kwikset._create_auth_issue") as mock_issue,
+        ):
+            await _async_update_devices(hass, entry)
+
+        mock_relogin.assert_awaited_once_with(hass, entry, mock_api)
+        mock_issue.assert_not_called()
+        entry.async_start_reauth.assert_not_called()
+
+    async def test_connection_error_logs_once_and_recovery_once(
+        self,
+        hass: HomeAssistant,
+        mock_api: MagicMock,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """Test repeated connection errors log one warning, then one recovery."""
+        mock_api.device.get_devices = AsyncMock(side_effect=RequestError("timeout"))
+        entry = _discovery_entry(mock_api)
+
+        await _async_update_devices(hass, entry)
+        await _async_update_devices(hass, entry)
+
+        assert caplog.text.count("Unable to check for device changes") == 1
+        assert entry.runtime_data.device_discovery_failed is True
+        entry.async_start_reauth.assert_not_called()
+
+        mock_api.device.get_devices = AsyncMock(return_value=MOCK_DEVICES)
+        await _async_update_devices(hass, entry)
+        await _async_update_devices(hass, entry)
+
+        assert caplog.text.count("Device discovery recovered") == 1
+        assert entry.runtime_data.device_discovery_failed is False

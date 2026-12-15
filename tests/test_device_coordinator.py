@@ -1554,6 +1554,46 @@ class TestHistoryProperties:
         assert len(coordinator.history_events) == 2
         assert coordinator.history_events[0]["event"] == "Locked"
 
+    async def test_history_failure_warning_includes_reason(
+        self,
+        hass: HomeAssistant,
+        mock_config_entry: MagicMock,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """Test the one-time history warning names the error, and recovery logs once."""
+        api = MagicMock()
+        api.device = MagicMock()
+        api.device.get_device_info = AsyncMock(return_value=MOCK_DEVICE_INFO)
+        api.device.get_device_history = AsyncMock(
+            side_effect=RequestError("504 Gateway Timeout")
+        )
+
+        coordinator = KwiksetDeviceDataUpdateCoordinator(
+            hass=hass,
+            api_client=api,
+            device_id=MOCK_DEVICE_ID,
+            device_name=MOCK_DEVICE_NAME,
+            update_interval=30,
+            config_entry=mock_config_entry,
+        )
+
+        await coordinator.async_config_entry_first_refresh()
+        with patch("custom_components.kwikset.device.asyncio.sleep"):
+            await coordinator.async_refresh()
+            await coordinator.async_refresh()
+
+        warnings = [
+            r
+            for r in caplog.records
+            if r.levelname == "WARNING" and "History fetch failed" in r.message
+        ]
+        assert len(warnings) == 1
+        assert "504 Gateway Timeout" in warnings[0].message
+
+        api.device.get_device_history = AsyncMock(return_value=MOCK_DEVICE_HISTORY)
+        await coordinator.async_refresh()
+        assert "History fetch recovered" in caplog.text
+
     async def test_history_fetch_retries_limited_times(
         self,
         hass: HomeAssistant,

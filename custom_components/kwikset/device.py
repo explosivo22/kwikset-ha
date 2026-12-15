@@ -279,6 +279,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         """
         history_events = self._last_history_events
         history_fetched = False
+        last_error: str = "unexpected response format"
 
         for attempt in range(HISTORY_MAX_RETRY_ATTEMPTS):
             try:
@@ -304,6 +305,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
                     list(history_response.keys()) if history_response else None,
                 )
             except TimeoutError:
+                last_error = f"timed out after {HISTORY_FETCH_TIMEOUT_SECONDS}s"
                 LOGGER.debug(
                     "History fetch timed out for %s (attempt %d/%d)",
                     self.device_id,
@@ -311,6 +313,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
                     HISTORY_MAX_RETRY_ATTEMPTS,
                 )
             except (RequestError, KwiksetConnectionError) as err:
+                last_error = str(err) or type(err).__name__
                 LOGGER.debug(
                     "History fetch failed for %s (attempt %d/%d): %s",
                     self.device_id,
@@ -318,7 +321,8 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
                     HISTORY_MAX_RETRY_ATTEMPTS,
                     err,
                 )
-            except Exception:
+            except Exception as err:
+                last_error = f"{type(err).__name__}: {err}"
                 LOGGER.debug(
                     "Unexpected error fetching history for %s (attempt %d/%d)",
                     self.device_id,
@@ -344,9 +348,10 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
             self._history_failure_count += 1
             if self._history_failure_count == 1:
                 LOGGER.warning(
-                    "History fetch failed for %s — event sensors will show "
+                    "History fetch failed for %s (%s) — event sensors will show "
                     "unavailable until history data can be retrieved",
                     self.device_id,
+                    last_error,
                 )
             elif self._history_failure_count % 10 == 0:
                 LOGGER.warning(
