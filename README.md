@@ -628,7 +628,7 @@ git clone https://github.com/explosivo22/kwikset-ha.git
 cd kwikset-ha
 
 # Install dependencies
-pip install -r requirements_test.txt
+pip install -r requirements_dev.txt
 
 # Run tests
 pytest tests/
