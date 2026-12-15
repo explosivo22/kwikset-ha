@@ -13,6 +13,7 @@ import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
 from dataclasses import field
+from datetime import datetime
 from datetime import timedelta
 from typing import Any
 
@@ -539,7 +540,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: KwiksetConfigEntry) -> b
     # Register access code management services (idempotent — safe for multiple entries)
     async_setup_services(hass)
 
-    async def _async_check_devices(_now) -> None:
+    async def _async_check_devices(_now: datetime) -> None:
         """Periodically check for new or removed devices."""
         await _async_update_devices(hass, entry)
 
