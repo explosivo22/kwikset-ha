@@ -250,9 +250,14 @@ def mock_api() -> Generator[MagicMock, None, None]:
             api = MagicMock()
 
             # Token properties
-            api.id_token = MOCK_ID_TOKEN
-            api.access_token = MOCK_ACCESS_TOKEN
-            api.refresh_token = MOCK_REFRESH_TOKEN
+            api.configure_mock(
+                id_token=MOCK_ID_TOKEN,
+                access_token=MOCK_ACCESS_TOKEN,
+                refresh_token=MOCK_REFRESH_TOKEN,
+                id_token_secondary=None,
+                access_token_secondary=None,
+                refresh_token_secondary=None,
+            )
             api.is_authenticated = True
 
             # Async authentication methods
@@ -338,6 +343,11 @@ def mock_api_config_flow() -> Generator[MagicMock, None, None]:
             api.id_token = MOCK_ID_TOKEN
             api.access_token = MOCK_ACCESS_TOKEN
             api.refresh_token = MOCK_REFRESH_TOKEN
+            api.configure_mock(
+                id_token_secondary=None,
+                access_token_secondary=None,
+                refresh_token_secondary=None,
+            )
             api.is_authenticated = True
 
             # Async authentication methods
@@ -385,6 +395,11 @@ def mock_api_device() -> Generator[MagicMock, None, None]:
         api.id_token = MOCK_ID_TOKEN
         api.access_token = MOCK_ACCESS_TOKEN
         api.refresh_token = MOCK_REFRESH_TOKEN
+        api.configure_mock(
+            id_token_secondary=None,
+            access_token_secondary=None,
+            refresh_token_secondary=None,
+        )
         api.is_authenticated = True
 
         api.async_authenticate_with_tokens = AsyncMock()

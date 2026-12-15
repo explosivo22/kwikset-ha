@@ -50,10 +50,13 @@ from homeassistant.helpers.selector import SelectSelectorMode
 
 from .const import AUTH_CALL_TIMEOUT_SECONDS
 from .const import CONF_ACCESS_TOKEN
+from .const import CONF_ACCESS_TOKEN_SECONDARY
 from .const import CONF_HOME_ID
 from .const import CONF_ID_TOKEN
+from .const import CONF_ID_TOKEN_SECONDARY
 from .const import CONF_REFRESH_INTERVAL
 from .const import CONF_REFRESH_TOKEN
+from .const import CONF_REFRESH_TOKEN_SECONDARY
 from .const import CONF_SAVE_PASSWORD
 from .const import CONF_STORED_PASSWORD
 from .const import DEFAULT_REFRESH_INTERVAL
@@ -99,7 +102,7 @@ DELIVERY_METHOD_SCHEMA = probatio.Schema(
             SelectSelectorConfig(
                 options=[
                     SelectOptionDict(value="email", label="Email"),
-                    SelectOptionDict(value="sms", label="SMS"),
+                    SelectOptionDict(value="phone", label="SMS"),
                 ],
                 mode=SelectSelectorMode.LIST,
             )
@@ -142,7 +145,7 @@ class KwiksetFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         if self.mfa_type == "SOFTWARE_TOKEN_MFA":
             return "authenticator app"
         if self.mfa_type == "CUSTOM_CHALLENGE":
-            if self.delivery_method == "sms":
+            if self.delivery_method == "phone":
                 return "SMS verification"
             return "email verification"
         return "SMS"
@@ -265,6 +268,9 @@ class KwiksetFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             CONF_ID_TOKEN: self.api.id_token,
             CONF_ACCESS_TOKEN: self.api.access_token,
             CONF_REFRESH_TOKEN: self.api.refresh_token,
+            CONF_ID_TOKEN_SECONDARY: self.api.id_token_secondary,
+            CONF_ACCESS_TOKEN_SECONDARY: self.api.access_token_secondary,
+            CONF_REFRESH_TOKEN_SECONDARY: self.api.refresh_token_secondary,
         }
 
         # Store password for automatic re-authentication if user opted in
@@ -436,42 +442,50 @@ class KwiksetFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                 if self.mfa_type == "CUSTOM_CHALLENGE":
                     return await self.async_step_custom_challenge_delivery()
                 return await self.async_step_mfa()
-
-            # Get available homes (excluding already configured ones)
-            existing_homes = [
-                entry.data[CONF_HOME_ID] for entry in self._async_current_entries()
-            ]
-            assert self.api is not None  # Set during authentication
-            assert self.api.user is not None  # Set after successful authentication
-            try:
-                async with asyncio.timeout(AUTH_CALL_TIMEOUT_SECONDS):
-                    homes = await self.api.user.get_homes()
-            except TimeoutError:
-                LOGGER.error(
-                    "Fetching homes timed out after %ss",
-                    AUTH_CALL_TIMEOUT_SECONDS,
-                )
-                return self.async_abort(reason="cannot_connect")
-            homes_options = {
-                home["homeid"]: home["homename"]
-                for home in homes
-                if home["homeid"] not in existing_homes
-            }
-
-            if not homes_options:
-                return self.async_abort(reason="no_available_homes")
-
-            return self.async_show_form(
-                step_id="select_home",
-                data_schema=probatio.Schema(
-                    {probatio.Required(CONF_HOME_ID): probatio.In(homes_options)}
-                ),
-            )
+            return await self._async_show_home_selection()
 
         self.home_id = user_input[CONF_HOME_ID]
         await self.async_set_unique_id(str(self.home_id))
         self._abort_if_unique_id_configured()
         return await self.async_step_install()
+
+    async def _async_show_home_selection(self) -> ConfigFlowResult:
+        """Show the home picker for the already authenticated client.
+
+        Must not log in again: the broker answers every login with a fresh MFA
+        challenge (and a new code), so re-authenticating after a verified code
+        would loop the user back to the delivery step.
+        """
+        # Get available homes (excluding already configured ones)
+        existing_homes = [
+            entry.data[CONF_HOME_ID] for entry in self._async_current_entries()
+        ]
+        assert self.api is not None  # Set during authentication
+        assert self.api.user is not None  # Set after successful authentication
+        try:
+            async with asyncio.timeout(AUTH_CALL_TIMEOUT_SECONDS):
+                homes = await self.api.user.get_homes()
+        except TimeoutError:
+            LOGGER.error(
+                "Fetching homes timed out after %ss",
+                AUTH_CALL_TIMEOUT_SECONDS,
+            )
+            return self.async_abort(reason="cannot_connect")
+        homes_options = {
+            home["homeid"]: home["homename"]
+            for home in homes
+            if home["homeid"] not in existing_homes
+        }
+
+        if not homes_options:
+            return self.async_abort(reason="no_available_homes")
+
+        return self.async_show_form(
+            step_id="select_home",
+            data_schema=probatio.Schema(
+                {probatio.Required(CONF_HOME_ID): probatio.In(homes_options)}
+            ),
+        )
 
     async def async_step_custom_challenge_delivery(
         self, user_input: dict[str, Any] | None = None
@@ -550,7 +564,7 @@ class KwiksetFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             if error:
                 errors["base"] = error
             else:
-                return await self.async_step_select_home()
+                return await self._async_show_home_selection()
 
         return self.async_show_form(
             step_id="mfa",
@@ -580,6 +594,9 @@ class KwiksetFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             CONF_ID_TOKEN: self.api.id_token,
             CONF_ACCESS_TOKEN: self.api.access_token,
             CONF_REFRESH_TOKEN: self.api.refresh_token,
+            CONF_ID_TOKEN_SECONDARY: self.api.id_token_secondary,
+            CONF_ACCESS_TOKEN_SECONDARY: self.api.access_token_secondary,
+            CONF_REFRESH_TOKEN_SECONDARY: self.api.refresh_token_secondary,
         }
 
         # Store password for automatic re-authentication if user opted in

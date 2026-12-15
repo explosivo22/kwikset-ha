@@ -440,14 +440,14 @@ class TestMFAFlow:
         # Select SMS delivery
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"],
-            {"delivery_method": "sms"},
+            {"delivery_method": "phone"},
         )
 
         assert result["type"] == FlowResultType.FORM
         assert result["step_id"] == "mfa"
         assert result["description_placeholders"]["mfa_type"] == "SMS verification"
         mock_api_config_flow.async_request_custom_challenge_code.assert_called_once_with(
-            code_type="sms",
+            code_type="phone",
             mfa_tokens={"session": "mock_session"},
         )
 
@@ -462,7 +462,7 @@ class TestMFAFlow:
                 mfa_type="CUSTOM_CHALLENGE",
                 mfa_tokens={"session": "initial_session"},
             ),
-            None,  # Second call succeeds after MFA
+            AssertionError("must not log in again after MFA"),
         ]
         mock_api_config_flow.async_request_custom_challenge_code.return_value = {
             "session": "updated_session",
@@ -505,6 +505,8 @@ class TestMFAFlow:
             mfa_type="CUSTOM_CHALLENGE",
             mfa_tokens={"session": "updated_session"},
         )
+        # The broker re-challenges every login, so a second login would loop
+        mock_api_config_flow.async_login.assert_called_once()
 
     async def test_mfa_custom_challenge_code_request_failure(
         self,

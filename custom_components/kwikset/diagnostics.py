@@ -11,9 +11,12 @@ from homeassistant.const import CONF_PASSWORD
 from homeassistant.core import HomeAssistant
 
 from .const import CONF_ACCESS_TOKEN
+from .const import CONF_ACCESS_TOKEN_SECONDARY
 from .const import CONF_HOME_ID
 from .const import CONF_ID_TOKEN
+from .const import CONF_ID_TOKEN_SECONDARY
 from .const import CONF_REFRESH_TOKEN
+from .const import CONF_REFRESH_TOKEN_SECONDARY
 from .const import CONF_STORED_PASSWORD
 
 if TYPE_CHECKING:
@@ -26,6 +29,9 @@ TO_REDACT = {
     CONF_ACCESS_TOKEN,
     CONF_ID_TOKEN,
     CONF_REFRESH_TOKEN,
+    CONF_ID_TOKEN_SECONDARY,
+    CONF_ACCESS_TOKEN_SECONDARY,
+    CONF_REFRESH_TOKEN_SECONDARY,
     CONF_STORED_PASSWORD,
     CONF_HOME_ID,
     "deviceid",

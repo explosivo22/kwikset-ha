@@ -38,10 +38,13 @@ from homeassistant.helpers.storage import Store
 
 from .const import AUTH_CALL_TIMEOUT_SECONDS
 from .const import CONF_ACCESS_TOKEN
+from .const import CONF_ACCESS_TOKEN_SECONDARY
 from .const import CONF_HOME_ID
 from .const import CONF_ID_TOKEN
+from .const import CONF_ID_TOKEN_SECONDARY
 from .const import CONF_REFRESH_INTERVAL
 from .const import CONF_REFRESH_TOKEN
+from .const import CONF_REFRESH_TOKEN_SECONDARY
 from .const import CONF_STORED_PASSWORD
 from .const import DEFAULT_REFRESH_INTERVAL
 from .const import DOMAIN
@@ -125,6 +128,10 @@ async def _async_update_tokens(
     id_token: str,
     access_token: str,
     refresh_token: str,
+    *,
+    id_token_secondary: str | None = None,
+    access_token_secondary: str | None = None,
+    refresh_token_secondary: str | None = None,
 ) -> None:
     """Update config entry with new tokens.
 
@@ -136,6 +143,9 @@ async def _async_update_tokens(
         id_token: New ID token.
         access_token: New access token.
         refresh_token: New refresh token.
+        id_token_secondary: New backup-region ID token, if the library holds one.
+        access_token_secondary: New backup-region access token, if any.
+        refresh_token_secondary: New backup-region refresh token, if any.
 
     """
     hass.config_entries.async_update_entry(
@@ -145,6 +155,9 @@ async def _async_update_tokens(
             CONF_ID_TOKEN: id_token,
             CONF_ACCESS_TOKEN: access_token,
             CONF_REFRESH_TOKEN: refresh_token,
+            CONF_ID_TOKEN_SECONDARY: id_token_secondary,
+            CONF_ACCESS_TOKEN_SECONDARY: access_token_secondary,
+            CONF_REFRESH_TOKEN_SECONDARY: refresh_token_secondary,
         },
     )
     LOGGER.debug("Tokens refreshed and saved to config entry")
@@ -188,6 +201,9 @@ async def async_relogin_with_stored_password(
         client.id_token or "",
         client.access_token or "",
         client.refresh_token or "",
+        id_token_secondary=client.id_token_secondary,
+        access_token_secondary=client.access_token_secondary,
+        refresh_token_secondary=client.refresh_token_secondary,
     )
     return True
 
@@ -348,8 +364,8 @@ async def _async_setup_websocket(
         for coord in entry.runtime_data.devices.values():
             hass.async_create_task(coord.async_request_refresh(), eager_start=False)
 
-    client.subscriptions.set_on_disconnect(_on_websocket_disconnect)  # type: ignore[attr-defined]
-    client.subscriptions.set_on_reconnect(_on_websocket_reconnect)  # type: ignore[attr-defined]
+    client.subscriptions.set_on_disconnect(_on_websocket_disconnect)
+    client.subscriptions.set_on_reconnect(_on_websocket_reconnect)
 
     try:
         await client.subscriptions.async_subscribe_device(email)
@@ -436,7 +452,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: KwiksetConfigEntry) -> b
         id_token: str, access_token: str, refresh_token: str
     ) -> None:
         """Update tokens when the library refreshes them."""
-        await _async_update_tokens(hass, entry, id_token, access_token, refresh_token)
+        # The callback signature carries only the primary tokens; the backup
+        # region tokens are read from the client (aiokwikset 0.8.0+).
+        await _async_update_tokens(
+            hass,
+            entry,
+            id_token,
+            access_token,
+            refresh_token,
+            id_token_secondary=client.id_token_secondary,
+            access_token_secondary=client.access_token_secondary,
+            refresh_token_secondary=client.refresh_token_secondary,
+        )
 
     # Create API client with websession and token callback
     client = API(
@@ -451,6 +478,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: KwiksetConfigEntry) -> b
                 id_token=entry.data.get(CONF_ID_TOKEN, ""),
                 access_token=entry.data[CONF_ACCESS_TOKEN],
                 refresh_token=entry.data[CONF_REFRESH_TOKEN],
+                refresh_token_secondary=entry.data.get(CONF_REFRESH_TOKEN_SECONDARY),
             )
         assert client.user is not None  # Set after authentication
         async with asyncio.timeout(AUTH_CALL_TIMEOUT_SECONDS):
@@ -488,8 +516,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: KwiksetConfigEntry) -> b
     # Fetch home user list for sensor
     home_users: list[dict[str, Any]] = []
     try:
-        if client.home_user is not None:  # type: ignore[attr-defined]
-            home_users = await client.home_user.get_users(entry.data[CONF_HOME_ID])  # type: ignore[attr-defined]
+        if client.home_user is not None:
+            home_users = await client.home_user.get_users(entry.data[CONF_HOME_ID])
     except Exception:
         LOGGER.debug("Failed to fetch home users during setup", exc_info=True)
 
@@ -681,8 +709,8 @@ async def _async_update_devices(hass: HomeAssistant, entry: KwiksetConfigEntry) 
 
         # Refresh home user list alongside device discovery
         try:
-            if runtime_data.client.home_user is not None:  # type: ignore[attr-defined]
-                runtime_data.home_users = await runtime_data.client.home_user.get_users(  # type: ignore[attr-defined]
+            if runtime_data.client.home_user is not None:
+                runtime_data.home_users = await runtime_data.client.home_user.get_users(
                     entry.data[CONF_HOME_ID]
                 )
         except Exception:

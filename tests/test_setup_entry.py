@@ -37,10 +37,13 @@ from custom_components.kwikset import async_migrate_entry
 from custom_components.kwikset import async_setup_entry
 from custom_components.kwikset import async_unload_entry
 from custom_components.kwikset.const import CONF_ACCESS_TOKEN
+from custom_components.kwikset.const import CONF_ACCESS_TOKEN_SECONDARY
 from custom_components.kwikset.const import CONF_HOME_ID
 from custom_components.kwikset.const import CONF_ID_TOKEN
+from custom_components.kwikset.const import CONF_ID_TOKEN_SECONDARY
 from custom_components.kwikset.const import CONF_REFRESH_INTERVAL
 from custom_components.kwikset.const import CONF_REFRESH_TOKEN
+from custom_components.kwikset.const import CONF_REFRESH_TOKEN_SECONDARY
 from custom_components.kwikset.const import CONF_STORED_PASSWORD
 from custom_components.kwikset.const import DEFAULT_REFRESH_INTERVAL
 from custom_components.kwikset.const import DOMAIN
@@ -432,6 +435,90 @@ class TestSetupErrorHandling:
         # Verify tokens were updated via callback
         assert entry.data.get(CONF_ACCESS_TOKEN) == "new_access_token"
         assert entry.data.get(CONF_REFRESH_TOKEN) == "new_refresh_token"
+        # No backup-region tokens held: stored as None
+        assert entry.data.get(CONF_REFRESH_TOKEN_SECONDARY) is None
+
+    async def test_setup_persists_and_restores_secondary_tokens(
+        self,
+        hass: HomeAssistant,
+        mock_api: MagicMock,
+    ) -> None:
+        """Backup-region tokens are persisted by the callback and passed on setup."""
+        entry = MockConfigEntry(
+            domain=DOMAIN,
+            entry_id="test_entry_id",
+            data={**MOCK_ENTRY_DATA, CONF_REFRESH_TOKEN_SECONDARY: "stored_secondary"},
+            options=MOCK_ENTRY_OPTIONS.copy(),
+            version=6,
+        )
+        entry.add_to_hass(hass)
+        entry._async_set_state(hass, ConfigEntryState.SETUP_IN_PROGRESS, None)
+
+        captured_callback = None
+
+        def capture_callback(*args, **kwargs):
+            nonlocal captured_callback
+            captured_callback = kwargs.get("token_update_callback")
+            return mock_api
+
+        with (
+            patch("custom_components.kwikset.API", side_effect=capture_callback),
+            patch(
+                "custom_components.kwikset.async_track_time_interval",
+                return_value=MagicMock(),
+            ),
+            patch.object(
+                hass.config_entries,
+                "async_forward_entry_setups",
+                new_callable=AsyncMock,
+            ),
+        ):
+            await async_setup_entry(hass, entry)
+
+        # Stored secondary refresh token is handed to the library
+        kwargs = mock_api.async_authenticate_with_tokens.call_args.kwargs
+        assert kwargs["refresh_token_secondary"] == "stored_secondary"
+
+        # Callback reads the backup tokens off the client
+        mock_api.id_token_secondary = "sec_id"
+        mock_api.access_token_secondary = "sec_access"
+        mock_api.refresh_token_secondary = "sec_refresh"
+        assert captured_callback is not None
+        await captured_callback("new_id_token", "new_access_token", "new_refresh_token")
+        assert entry.data[CONF_ID_TOKEN_SECONDARY] == "sec_id"
+        assert entry.data[CONF_ACCESS_TOKEN_SECONDARY] == "sec_access"
+        assert entry.data[CONF_REFRESH_TOKEN_SECONDARY] == "sec_refresh"
+
+    async def test_setup_without_secondary_token_passes_none(
+        self,
+        hass: HomeAssistant,
+        mock_api: MagicMock,
+    ) -> None:
+        """Entries created before aiokwikset 0.8.0 have no secondary token."""
+        entry = MockConfigEntry(
+            domain=DOMAIN,
+            entry_id="test_entry_id",
+            data=MOCK_ENTRY_DATA.copy(),
+            options=MOCK_ENTRY_OPTIONS.copy(),
+            version=6,
+        )
+        entry.add_to_hass(hass)
+        entry._async_set_state(hass, ConfigEntryState.SETUP_IN_PROGRESS, None)
+        with (
+            patch("custom_components.kwikset.API", return_value=mock_api),
+            patch(
+                "custom_components.kwikset.async_track_time_interval",
+                return_value=MagicMock(),
+            ),
+            patch.object(
+                hass.config_entries,
+                "async_forward_entry_setups",
+                new_callable=AsyncMock,
+            ),
+        ):
+            await async_setup_entry(hass, entry)
+        kwargs = mock_api.async_authenticate_with_tokens.call_args.kwargs
+        assert kwargs["refresh_token_secondary"] is None
 
 
 # =============================================================================

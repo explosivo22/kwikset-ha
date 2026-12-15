@@ -347,6 +347,8 @@ rules:
     comment: |
       Tokens survive Home Assistant restarts:
       - Stored in config_entry.data (CONF_ID_TOKEN, CONF_ACCESS_TOKEN, CONF_REFRESH_TOKEN)
+      - Backup-region tokens (optional CONF_*_SECONDARY keys, aiokwikset 0.8.0+) are
+        stored alongside and restored via refresh_token_secondary on setup
       - Updated via hass.config_entries.async_update_entry()
       - Token refresh handled by aiokwikset library via token_update_callback
       - Callback persists new tokens to config entry automatically
