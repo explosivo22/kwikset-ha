@@ -29,6 +29,7 @@ from homeassistant.components.sensor import SensorStateClass
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.const import PERCENTAGE
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.device_registry import DeviceInfo
 
 # Import EntityCategory from the correct location based on HA version
 try:
@@ -159,11 +160,15 @@ class TestKwiksetEntity:
         lock = lock_module.KwiksetLock(mock_coordinator)
         device_info = lock.device_info
 
-        assert device_info is not None
-        assert (DOMAIN, MOCK_DEVICE_ID) in device_info["identifiers"]
-        assert device_info["manufacturer"] == "Kwikset"
-        assert device_info["model"] == "Halo Touch"
-        assert device_info["name"] == MOCK_DEVICE_NAME
+        # Compare whole objects: DeviceInfo is a TypedDict before Home Assistant
+        # 2026.11 and a dataclass after, where reading keys is deprecated.
+        assert device_info == DeviceInfo(
+            identifiers={(DOMAIN, MOCK_DEVICE_ID)},
+            manufacturer="Kwikset",
+            model="Halo Touch",
+            name=MOCK_DEVICE_NAME,
+            sw_version=mock_coordinator.firmware_version,
+        )
 
 
 # =============================================================================
