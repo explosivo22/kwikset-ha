@@ -648,3 +648,39 @@ class TestRejectedLockCommand:
 
         mock_api.device.lock_device.assert_awaited_once()
         assert hass.states.get(entity_id).state == "locking"
+
+
+class TestLockStateSource:
+    """The lock shows lockstatus from homes_v2, as the official app does (#133)."""
+
+    async def test_stale_doorstatus_does_not_hide_locked_state(
+        self,
+        hass: HomeAssistant,
+        mock_api: MagicMock,
+    ) -> None:
+        """doorstatus stuck at Unlocked; lockstatus says Locked: HA shows locked."""
+        from homeassistant.helpers import entity_registry as er
+        from pytest_homeassistant.common import MockConfigEntry
+
+        mock_api.device.get_device_info = AsyncMock(
+            return_value={**MOCK_DEVICE_INFO, "doorstatus": "Unlocked"}
+        )
+        entry = MockConfigEntry(
+            domain=DOMAIN,
+            data=MOCK_ENTRY_DATA.copy(),
+            options=MOCK_ENTRY_OPTIONS.copy(),
+            title="Test Home",
+            unique_id=MOCK_HOME_ID,
+            version=6,
+        )
+        entry.add_to_hass(hass)
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+        entity_id = er.async_get(hass).async_get_entity_id(
+            "lock", DOMAIN, f"{MOCK_DEVICE_ID}_lock"
+        )
+        assert entity_id is not None
+        assert hass.states.get(entity_id).state == "locked"
+        # Both locks were set up from a single homes_v2 call
+        mock_api.device.get_devices_v2.assert_awaited_once_with(MOCK_HOME_ID)

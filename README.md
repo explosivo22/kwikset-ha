@@ -117,7 +117,7 @@ This integration uses **cloud polling** to fetch device status from the Kwikset 
 
 ### How It Works
 
-1. **State Polling**: The integration polls the Kwikset cloud API at your configured interval (default: 30 seconds) to fetch the current lock state, battery level, and settings.
+1. **State Polling**: The integration polls the Kwikset cloud API at your configured interval (default: 30 seconds) to fetch the current lock state, battery level, and settings. The lock state is the same `lockstatus` the Kwikset app shows, read from one request per home that all its locks share.
 
 2. **Command Execution**: When you lock/unlock via Home Assistant, the command is sent to the Kwikset cloud, which then relays it to your lock over WiFi. The UI immediately shows "Locking" or "Unlocking" state for instant feedback.
 

@@ -91,6 +91,22 @@ MOCK_DEVICE_INFO_2 = {
     "autolockstate": "false",
 }
 
+# homes_v2 device list: lockstatus is the lock state the app shows (#133)
+MOCK_HOME_DEVICES_V2 = [
+    {
+        "deviceid": MOCK_DEVICE_ID,
+        "devicename": MOCK_DEVICE_NAME,
+        "lockstatus": "Locked",
+        "doorstatus": "Locked",
+    },
+    {
+        "deviceid": MOCK_DEVICE_ID_2,
+        "devicename": MOCK_DEVICE_NAME_2,
+        "lockstatus": "Unlocked",
+        "doorstatus": "Unlocked",
+    },
+]
+
 MOCK_USER_INFO = {
     "userid": "user_abc123",
     "email": MOCK_EMAIL,
@@ -249,6 +265,7 @@ def mock_api() -> Generator[MagicMock]:
             # Device namespace
             api.device = MagicMock()
             api.device.get_devices = AsyncMock(return_value=MOCK_DEVICES)
+            api.device.get_devices_v2 = AsyncMock(return_value=MOCK_HOME_DEVICES_V2)
             api.device.get_device_info = AsyncMock(return_value=MOCK_DEVICE_INFO)
             # Commands return a CommandResult; success=False means rejected
             api.device.lock_device = AsyncMock(return_value=CommandResult())
@@ -345,6 +362,7 @@ def mock_api_config_flow() -> Generator[MagicMock]:
             # Device namespace
             api.device = MagicMock()
             api.device.get_devices = AsyncMock(return_value=MOCK_DEVICES)
+            api.device.get_devices_v2 = AsyncMock(return_value=MOCK_HOME_DEVICES_V2)
             api.device.get_device_info = AsyncMock(return_value=MOCK_DEVICE_INFO)
             api.device.get_device_history = AsyncMock(return_value=MOCK_DEVICE_HISTORY)
 
