@@ -36,7 +36,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 
 @pytest.fixture
-def event_loop() -> Generator[asyncio.AbstractEventLoop, None, None]:
+def event_loop() -> Generator[asyncio.AbstractEventLoop]:
     """Create an event loop for async tests.
 
     Required by pytest-homeassistant-custom-component.
@@ -236,7 +236,7 @@ MOCK_HOME_USERS: list[dict[str, Any]] = [
 
 
 @pytest.fixture
-def mock_api() -> Generator[MagicMock, None, None]:
+def mock_api() -> Generator[MagicMock]:
     """Create a mock aiokwikset API client for __init__.py tests.
 
     Patches the API class in the main integration module.
@@ -326,7 +326,7 @@ def mock_api() -> Generator[MagicMock, None, None]:
 
 
 @pytest.fixture
-def mock_api_config_flow() -> Generator[MagicMock, None, None]:
+def mock_api_config_flow() -> Generator[MagicMock]:
     """Create a mock aiokwikset API client for config_flow.py tests.
 
     Patches the API class and async_get_clientsession in the config_flow module.
@@ -384,7 +384,7 @@ def mock_api_config_flow() -> Generator[MagicMock, None, None]:
 
 
 @pytest.fixture
-def mock_api_device() -> Generator[MagicMock, None, None]:
+def mock_api_device() -> Generator[MagicMock]:
     """Create a mock aiokwikset API client for device.py coordinator tests.
 
     Patches the API at the device module level.

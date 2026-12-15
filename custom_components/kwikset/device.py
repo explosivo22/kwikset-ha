@@ -777,7 +777,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
                     created_at=entry_data.get("created_at"),
                     last_updated=entry_data.get("last_updated"),
                 )
-            except (ValueError, TypeError):
+            except ValueError, TypeError:
                 continue
 
         return merged
@@ -877,7 +877,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
                     raw,
                 )
                 return {}
-        except (ValueError, TypeError):
+        except ValueError, TypeError:
             LOGGER.debug(
                 "Could not parse access code bitmap for %s: %r",
                 self.device_id,
@@ -926,7 +926,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
                     return self._parse_abi_dict(parsed)
                 if isinstance(parsed, list):
                     return self._parse_abi_list(parsed)
-            except (json.JSONDecodeError, ValueError):
+            except json.JSONDecodeError, ValueError:
                 pass
 
             # Attempt 3: CSV — log and skip for now
@@ -951,7 +951,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
                     crc_token=None,
                     raw_data=str(value)[:100],
                 )
-            except (ValueError, TypeError):
+            except ValueError, TypeError:
                 continue
         return slots
 
