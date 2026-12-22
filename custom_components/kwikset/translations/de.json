@@ -1,3 +1,100 @@
 {
-  "title": "Kwikset Smart Locks"
+  "title": "Kwikset Smart Locks",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Bei Kwikset anmelden",
+        "description": "Melde dich mit dem Konto an, das du in der Kwikset- oder Weiser-App verwendest.",
+        "data": {
+          "email": "E-Mail",
+          "password": "Passwort"
+        },
+        "data_description": {
+          "email": "Die E-Mail-Adresse deines Kwikset- oder Weiser-Kontos.",
+          "password": "Das Passwort deines Kwikset- oder Weiser-Kontos. Home Assistant speichert es nicht."
+        }
+      },
+      "mfa": {
+        "title": "Bestätigungscode eingeben",
+        "description": "Kwikset hat einen Bestätigungscode per {medium} gesendet. Gib ihn unten ein oder setze das Häkchen, um einen neuen Code zu erhalten.",
+        "data": {
+          "code": "Bestätigungscode",
+          "resend": "Neuen Code senden"
+        },
+        "data_description": {
+          "code": "Der Code aus der Nachricht von Kwikset.",
+          "resend": "Einen neuen Code senden, statt einen einzugeben. Er kommt auf demselben Weg wie der letzte."
+        }
+      },
+      "select_home": {
+        "title": "Zuhause auswählen",
+        "description": "Wähle das Zuhause, das hinzugefügt werden soll. Für ein weiteres Zuhause füge die Integration erneut hinzu.",
+        "data": {
+          "conf_home_id": "Zuhause"
+        },
+        "data_description": {
+          "conf_home_id": "Das Zuhause, dessen Schlösser Home Assistant steuert."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Erneut anmelden",
+        "description": "Kwikset akzeptiert die gespeicherte Anmeldung nicht mehr. Melde dich erneut mit einem Konto an, das Zugriff auf dieses Zuhause hat.",
+        "data": {
+          "email": "E-Mail",
+          "password": "Passwort"
+        },
+        "data_description": {
+          "email": "Die E-Mail-Adresse deines Kwikset- oder Weiser-Kontos.",
+          "password": "Das Passwort deines Kwikset- oder Weiser-Kontos. Home Assistant speichert es nicht."
+        }
+      },
+      "reconfigure": {
+        "title": "Konto ändern",
+        "description": "Melde dich mit diesem oder einem anderen Konto an, das Zugriff auf dieses Zuhause hat.",
+        "data": {
+          "email": "E-Mail",
+          "password": "Passwort"
+        },
+        "data_description": {
+          "email": "Die E-Mail-Adresse deines Kwikset- oder Weiser-Kontos.",
+          "password": "Das Passwort deines Kwikset- oder Weiser-Kontos. Home Assistant speichert es nicht."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "E-Mail oder Passwort ist falsch.",
+      "invalid_mfa": "Der Bestätigungscode ist falsch oder abgelaufen. Gib den neuesten Code ein oder lass dir einen neuen senden.",
+      "cannot_connect": "Die Kwikset-Cloud ist nicht erreichbar. Prüfe deine Internetverbindung und versuche es erneut.",
+      "unknown": "Die Kwikset-Cloud hat einen unerwarteten Fehler gemeldet. Versuche es später erneut."
+    },
+    "abort": {
+      "already_configured": "Dieses Zuhause ist bereits hinzugefügt.",
+      "no_available_homes": "Alle Zuhause dieses Kontos sind bereits hinzugefügt.",
+      "wrong_account": "Dieses Konto hat keinen Zugriff auf das Zuhause dieses Eintrags. Melde dich mit einem Konto an, das Zugriff hat."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Kwikset-Optionen",
+        "data": {
+          "refresh_interval": "Aktualisierungsintervall"
+        },
+        "data_description": {
+          "refresh_interval": "Wie oft die Kwikset-Cloud nach Schlossänderungen gefragt wird, während Live-Updates neu verbinden, in Sekunden (30 bis 900)."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "reauth_required": {
+      "message": "Kwikset akzeptiert die gespeicherte Anmeldung nicht mehr. Melde dich erneut an."
+    },
+    "cannot_connect": {
+      "message": "Die Kwikset-Cloud ist nicht erreichbar."
+    },
+    "api_error": {
+      "message": "Die Kwikset-Cloud hat einen Fehler gemeldet: {error}"
+    }
+  }
 }

@@ -1,3 +1,100 @@
 {
-  "title": "Kwikset Smart Locks"
+  "title": "Kwikset Smart Locks",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Accedi a Kwikset",
+        "description": "Accedi con l'account che usi nell'app Kwikset o Weiser.",
+        "data": {
+          "email": "Email",
+          "password": "Password"
+        },
+        "data_description": {
+          "email": "L'indirizzo email del tuo account Kwikset o Weiser.",
+          "password": "La password del tuo account Kwikset o Weiser. Home Assistant non la memorizza."
+        }
+      },
+      "mfa": {
+        "title": "Inserisci il codice di verifica",
+        "description": "Kwikset ha inviato un codice di verifica tramite {medium}. Inseriscilo qui sotto, oppure spunta la casella per riceverne uno nuovo.",
+        "data": {
+          "code": "Codice di verifica",
+          "resend": "Invia un nuovo codice"
+        },
+        "data_description": {
+          "code": "Il codice del messaggio inviato da Kwikset.",
+          "resend": "Invia un nuovo codice invece di inserirne uno. Arriva nello stesso modo del precedente."
+        }
+      },
+      "select_home": {
+        "title": "Scegli una casa",
+        "description": "Scegli la casa da aggiungere. Per aggiungere un'altra casa, aggiungi di nuovo l'integrazione.",
+        "data": {
+          "conf_home_id": "Casa"
+        },
+        "data_description": {
+          "conf_home_id": "La casa di cui Home Assistant controlla le serrature."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Accedi di nuovo",
+        "description": "Kwikset non accetta più l'accesso salvato. Accedi di nuovo con un account che ha accesso a questa casa.",
+        "data": {
+          "email": "Email",
+          "password": "Password"
+        },
+        "data_description": {
+          "email": "L'indirizzo email del tuo account Kwikset o Weiser.",
+          "password": "La password del tuo account Kwikset o Weiser. Home Assistant non la memorizza."
+        }
+      },
+      "reconfigure": {
+        "title": "Cambia account",
+        "description": "Accedi con questo o un altro account che ha accesso a questa casa.",
+        "data": {
+          "email": "Email",
+          "password": "Password"
+        },
+        "data_description": {
+          "email": "L'indirizzo email del tuo account Kwikset o Weiser.",
+          "password": "La password del tuo account Kwikset o Weiser. Home Assistant non la memorizza."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "L'email o la password non sono corrette.",
+      "invalid_mfa": "Il codice di verifica non è corretto o è scaduto. Inserisci il codice più recente o richiedine uno nuovo.",
+      "cannot_connect": "Impossibile raggiungere il cloud Kwikset. Controlla la connessione a internet e riprova.",
+      "unknown": "Il cloud Kwikset ha restituito un errore imprevisto. Riprova più tardi."
+    },
+    "abort": {
+      "already_configured": "Questa casa è già stata aggiunta.",
+      "no_available_homes": "Tutte le case di questo account sono già state aggiunte.",
+      "wrong_account": "Questo account non ha accesso alla casa di questa voce. Accedi con un account che vi abbia accesso."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opzioni Kwikset",
+        "data": {
+          "refresh_interval": "Intervallo di aggiornamento"
+        },
+        "data_description": {
+          "refresh_interval": "Ogni quanto interrogare il cloud Kwikset mentre gli aggiornamenti in tempo reale si riconnettono, in secondi (da 30 a 900)."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "reauth_required": {
+      "message": "Kwikset non accetta più l'accesso salvato. Accedi di nuovo."
+    },
+    "cannot_connect": {
+      "message": "Impossibile raggiungere il cloud Kwikset."
+    },
+    "api_error": {
+      "message": "Il cloud Kwikset ha restituito un errore: {error}"
+    }
+  }
 }

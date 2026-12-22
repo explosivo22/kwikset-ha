@@ -6,7 +6,7 @@ import logging
 from pathlib import Path
 from typing import Any, Protocol, Self, override
 
-from aiokwikset import TokenSet
+from aiokwikset import MFAChallenge, TokenSet
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures" / "aiokwikset"
 
@@ -21,6 +21,15 @@ MOCK_TOKENS = TokenSet(
     id_token="mock-id-token",
     access_token="mock-access-token",
     refresh_token="mock-refresh-token",
+)
+
+# A pending MFA challenge as the broker opens one: a code went out by email
+MOCK_CHALLENGE = MFAChallenge(
+    session="mock-session",
+    username=MOCK_EMAIL,
+    mediums=("phone", "email"),
+    medium="email",
+    _password="test-password",
 )
 
 

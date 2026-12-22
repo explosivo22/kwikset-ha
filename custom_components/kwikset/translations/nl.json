@@ -1,3 +1,100 @@
 {
-  "title": "Kwikset Smart Locks"
+  "title": "Kwikset Smart Locks",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Aanmelden bij Kwikset",
+        "description": "Meld je aan met het account dat je in de Kwikset- of Weiser-app gebruikt.",
+        "data": {
+          "email": "E-mail",
+          "password": "Wachtwoord"
+        },
+        "data_description": {
+          "email": "Het e-mailadres van je Kwikset- of Weiser-account.",
+          "password": "Het wachtwoord van je Kwikset- of Weiser-account. Home Assistant bewaart het niet."
+        }
+      },
+      "mfa": {
+        "title": "Voer de verificatiecode in",
+        "description": "Kwikset heeft een verificatiecode gestuurd via {medium}. Voer hem hieronder in, of vink het vakje aan om een nieuwe code te laten sturen.",
+        "data": {
+          "code": "Verificatiecode",
+          "resend": "Nieuwe code sturen"
+        },
+        "data_description": {
+          "code": "De code uit het bericht dat Kwikset stuurde.",
+          "resend": "Stuur een nieuwe code in plaats van er een in te voeren. Die komt op dezelfde manier als de vorige."
+        }
+      },
+      "select_home": {
+        "title": "Kies een huis",
+        "description": "Kies het huis dat je wilt toevoegen. Voeg de integratie opnieuw toe voor nog een huis.",
+        "data": {
+          "conf_home_id": "Huis"
+        },
+        "data_description": {
+          "conf_home_id": "Het huis waarvan Home Assistant de sloten bedient."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Opnieuw aanmelden",
+        "description": "Kwikset accepteert de opgeslagen aanmelding niet meer. Meld je opnieuw aan met een account dat toegang heeft tot dit huis.",
+        "data": {
+          "email": "E-mail",
+          "password": "Wachtwoord"
+        },
+        "data_description": {
+          "email": "Het e-mailadres van je Kwikset- of Weiser-account.",
+          "password": "Het wachtwoord van je Kwikset- of Weiser-account. Home Assistant bewaart het niet."
+        }
+      },
+      "reconfigure": {
+        "title": "Account wijzigen",
+        "description": "Meld je aan met dit of een ander account dat toegang heeft tot dit huis.",
+        "data": {
+          "email": "E-mail",
+          "password": "Wachtwoord"
+        },
+        "data_description": {
+          "email": "Het e-mailadres van je Kwikset- of Weiser-account.",
+          "password": "Het wachtwoord van je Kwikset- of Weiser-account. Home Assistant bewaart het niet."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Het e-mailadres of wachtwoord is onjuist.",
+      "invalid_mfa": "De verificatiecode is onjuist of verlopen. Voer de nieuwste code in, of laat een nieuwe sturen.",
+      "cannot_connect": "Kan de Kwikset-cloud niet bereiken. Controleer je internetverbinding en probeer het opnieuw.",
+      "unknown": "De Kwikset-cloud gaf een onverwachte fout. Probeer het later opnieuw."
+    },
+    "abort": {
+      "already_configured": "Dit huis is al toegevoegd.",
+      "no_available_homes": "Alle huizen van dit account zijn al toegevoegd.",
+      "wrong_account": "Dit account heeft geen toegang tot het huis van deze vermelding. Meld je aan met een account dat wel toegang heeft."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Kwikset-opties",
+        "data": {
+          "refresh_interval": "Vernieuwingsinterval"
+        },
+        "data_description": {
+          "refresh_interval": "Hoe vaak de Kwikset-cloud wordt gevraagd om updates terwijl live-updates opnieuw verbinden, in seconden (30 tot 900)."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "reauth_required": {
+      "message": "Kwikset accepteert de opgeslagen aanmelding niet meer. Meld je opnieuw aan."
+    },
+    "cannot_connect": {
+      "message": "Kan de Kwikset-cloud niet bereiken."
+    },
+    "api_error": {
+      "message": "De Kwikset-cloud gaf een fout: {error}"
+    }
+  }
 }

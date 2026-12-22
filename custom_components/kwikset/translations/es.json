@@ -1,3 +1,100 @@
 {
-  "title": "Kwikset Smart Locks"
+  "title": "Kwikset Smart Locks",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Iniciar sesión en Kwikset",
+        "description": "Inicia sesión con la cuenta que usas en la aplicación Kwikset o Weiser.",
+        "data": {
+          "email": "Correo electrónico",
+          "password": "Contraseña"
+        },
+        "data_description": {
+          "email": "La dirección de correo de tu cuenta de Kwikset o Weiser.",
+          "password": "La contraseña de tu cuenta de Kwikset o Weiser. Home Assistant no la guarda."
+        }
+      },
+      "mfa": {
+        "title": "Introduce el código de verificación",
+        "description": "Kwikset envió un código de verificación por {medium}. Introdúcelo abajo o marca la casilla para recibir un código nuevo.",
+        "data": {
+          "code": "Código de verificación",
+          "resend": "Enviar un código nuevo"
+        },
+        "data_description": {
+          "code": "El código del mensaje que envió Kwikset.",
+          "resend": "Envía un código nuevo en lugar de introducir uno. Llega por la misma vía que el anterior."
+        }
+      },
+      "select_home": {
+        "title": "Elige un hogar",
+        "description": "Elige el hogar que quieres añadir. Para añadir otro hogar, añade la integración de nuevo.",
+        "data": {
+          "conf_home_id": "Hogar"
+        },
+        "data_description": {
+          "conf_home_id": "El hogar cuyas cerraduras controla Home Assistant."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Vuelve a iniciar sesión",
+        "description": "Kwikset ya no acepta el inicio de sesión guardado. Vuelve a iniciar sesión con una cuenta que tenga acceso a este hogar.",
+        "data": {
+          "email": "Correo electrónico",
+          "password": "Contraseña"
+        },
+        "data_description": {
+          "email": "La dirección de correo de tu cuenta de Kwikset o Weiser.",
+          "password": "La contraseña de tu cuenta de Kwikset o Weiser. Home Assistant no la guarda."
+        }
+      },
+      "reconfigure": {
+        "title": "Cambiar la cuenta",
+        "description": "Inicia sesión con esta u otra cuenta que tenga acceso a este hogar.",
+        "data": {
+          "email": "Correo electrónico",
+          "password": "Contraseña"
+        },
+        "data_description": {
+          "email": "La dirección de correo de tu cuenta de Kwikset o Weiser.",
+          "password": "La contraseña de tu cuenta de Kwikset o Weiser. Home Assistant no la guarda."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "El correo electrónico o la contraseña no son correctos.",
+      "invalid_mfa": "El código de verificación no es correcto o ha caducado. Introduce el código más reciente o pide uno nuevo.",
+      "cannot_connect": "No se pudo conectar con la nube de Kwikset. Comprueba tu conexión a internet e inténtalo de nuevo.",
+      "unknown": "La nube de Kwikset devolvió un error inesperado. Inténtalo más tarde."
+    },
+    "abort": {
+      "already_configured": "Este hogar ya está añadido.",
+      "no_available_homes": "Todos los hogares de esta cuenta ya están añadidos.",
+      "wrong_account": "Esta cuenta no tiene acceso al hogar de esta entrada. Inicia sesión con una cuenta que sí lo tenga."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opciones de Kwikset",
+        "data": {
+          "refresh_interval": "Intervalo de actualización"
+        },
+        "data_description": {
+          "refresh_interval": "Cada cuánto se consulta a la nube de Kwikset mientras las actualizaciones en vivo se reconectan, en segundos (30 a 900)."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "reauth_required": {
+      "message": "Kwikset ya no acepta el inicio de sesión guardado. Vuelve a iniciar sesión."
+    },
+    "cannot_connect": {
+      "message": "No se pudo conectar con la nube de Kwikset."
+    },
+    "api_error": {
+      "message": "La nube de Kwikset devolvió un error: {error}"
+    }
+  }
 }

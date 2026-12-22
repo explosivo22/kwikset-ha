@@ -1,3 +1,100 @@
 {
-  "title": "Kwikset Smart Locks"
+  "title": "Kwikset Smart Locks",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Kwikset にサインイン",
+        "description": "Kwikset または Weiser アプリで使用しているアカウントでサインインしてください。",
+        "data": {
+          "email": "メールアドレス",
+          "password": "パスワード"
+        },
+        "data_description": {
+          "email": "Kwikset または Weiser アカウントのメールアドレス。",
+          "password": "Kwikset または Weiser アカウントのパスワード。Home Assistant には保存されません。"
+        }
+      },
+      "mfa": {
+        "title": "確認コードを入力",
+        "description": "Kwikset が {medium} で確認コードを送信しました。下に入力するか、チェックを入れて新しいコードを送信してください。",
+        "data": {
+          "code": "確認コード",
+          "resend": "新しいコードを送信"
+        },
+        "data_description": {
+          "code": "Kwikset から届いたメッセージのコード。",
+          "resend": "コードを入力する代わりに新しいコードを送信します。前回と同じ方法で届きます。"
+        }
+      },
+      "select_home": {
+        "title": "ホームを選択",
+        "description": "追加するホームを選択してください。別のホームを追加するには、統合をもう一度追加してください。",
+        "data": {
+          "conf_home_id": "ホーム"
+        },
+        "data_description": {
+          "conf_home_id": "Home Assistant がロックを操作するホーム。"
+        }
+      },
+      "reauth_confirm": {
+        "title": "再度サインイン",
+        "description": "保存されたサインインが Kwikset で使えなくなりました。このホームにアクセスできるアカウントで再度サインインしてください。",
+        "data": {
+          "email": "メールアドレス",
+          "password": "パスワード"
+        },
+        "data_description": {
+          "email": "Kwikset または Weiser アカウントのメールアドレス。",
+          "password": "Kwikset または Weiser アカウントのパスワード。Home Assistant には保存されません。"
+        }
+      },
+      "reconfigure": {
+        "title": "アカウントを変更",
+        "description": "このホームにアクセスできるこのアカウント、または別のアカウントでサインインしてください。",
+        "data": {
+          "email": "メールアドレス",
+          "password": "パスワード"
+        },
+        "data_description": {
+          "email": "Kwikset または Weiser アカウントのメールアドレス。",
+          "password": "Kwikset または Weiser アカウントのパスワード。Home Assistant には保存されません。"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "メールアドレスまたはパスワードが正しくありません。",
+      "invalid_mfa": "確認コードが正しくないか、期限切れです。最新のコードを入力するか、新しいコードを送信してください。",
+      "cannot_connect": "Kwikset クラウドに接続できませんでした。インターネット接続を確認して、もう一度お試しください。",
+      "unknown": "Kwikset クラウドが予期しないエラーを返しました。しばらくしてからもう一度お試しください。"
+    },
+    "abort": {
+      "already_configured": "このホームはすでに追加されています。",
+      "no_available_homes": "このアカウントのホームはすべて追加済みです。",
+      "wrong_account": "このアカウントはこのエントリーのホームにアクセスできません。アクセスできるアカウントでサインインしてください。"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Kwikset のオプション",
+        "data": {
+          "refresh_interval": "更新間隔"
+        },
+        "data_description": {
+          "refresh_interval": "ライブ更新の再接続中に Kwikset クラウドへ問い合わせる間隔 (秒、30〜900)。"
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "reauth_required": {
+      "message": "保存されたサインインが Kwikset で使えなくなりました。再度サインインしてください。"
+    },
+    "cannot_connect": {
+      "message": "Kwikset クラウドに接続できませんでした。"
+    },
+    "api_error": {
+      "message": "Kwikset クラウドがエラーを返しました: {error}"
+    }
+  }
 }

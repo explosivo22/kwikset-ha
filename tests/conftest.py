@@ -7,7 +7,7 @@ returning real aiokwikset models parsed from the vendored wire fixtures.
 
 from collections.abc import Generator
 import logging
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 from aiokwikset import (
     AccessCodesApi,
@@ -127,3 +127,43 @@ def mock_client() -> AsyncMock:
     client.access_codes = AsyncMock(spec=AccessCodesApi)
     client.subscriptions = AsyncMock(spec=SubscriptionManager)
     return client
+
+
+@pytest.fixture
+def mock_flow_library(
+    mock_auth: AsyncMock, mock_client: AsyncMock
+) -> Generator[tuple[MagicMock, MagicMock]]:
+    """Make the config flow build ``mock_auth`` and ``mock_client``.
+
+    Yields the patched classes, so a test can read the arguments they were built with.
+    """
+    with (
+        patch(
+            "custom_components.kwikset.config_flow.KwiksetAuth", return_value=mock_auth
+        ) as auth_class,
+        patch(
+            "custom_components.kwikset.config_flow.KwiksetClient",
+            return_value=mock_client,
+        ) as client_class,
+    ):
+        yield auth_class, client_class
+
+
+@pytest.fixture
+def mock_setup_library(
+    mock_auth: AsyncMock, mock_client: AsyncMock
+) -> Generator[tuple[MagicMock, MagicMock]]:
+    """Make ``async_setup_entry`` build ``mock_auth`` and ``mock_client``.
+
+    Yields the patched classes, so a test can read the arguments they were built with
+    (``on_tokens`` among them).
+    """
+    with (
+        patch(
+            "custom_components.kwikset.KwiksetAuth", return_value=mock_auth
+        ) as auth_class,
+        patch(
+            "custom_components.kwikset.KwiksetClient", return_value=mock_client
+        ) as client_class,
+    ):
+        yield auth_class, client_class

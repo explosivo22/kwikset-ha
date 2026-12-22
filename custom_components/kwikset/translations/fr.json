@@ -1,3 +1,100 @@
 {
-  "title": "Kwikset Smart Locks"
+  "title": "Kwikset Smart Locks",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Se connecter à Kwikset",
+        "description": "Connectez-vous avec le compte que vous utilisez dans l'application Kwikset ou Weiser.",
+        "data": {
+          "email": "E-mail",
+          "password": "Mot de passe"
+        },
+        "data_description": {
+          "email": "L'adresse e-mail de votre compte Kwikset ou Weiser.",
+          "password": "Le mot de passe de votre compte Kwikset ou Weiser. Home Assistant ne le conserve pas."
+        }
+      },
+      "mfa": {
+        "title": "Saisir le code de vérification",
+        "description": "Kwikset a envoyé un code de vérification par {medium}. Saisissez-le ci-dessous, ou cochez la case pour recevoir un nouveau code.",
+        "data": {
+          "code": "Code de vérification",
+          "resend": "Envoyer un nouveau code"
+        },
+        "data_description": {
+          "code": "Le code du message envoyé par Kwikset.",
+          "resend": "Envoie un nouveau code au lieu d'en saisir un. Il arrive par le même moyen que le précédent."
+        }
+      },
+      "select_home": {
+        "title": "Choisir un domicile",
+        "description": "Choisissez le domicile à ajouter. Pour ajouter un autre domicile, ajoutez de nouveau l'intégration.",
+        "data": {
+          "conf_home_id": "Domicile"
+        },
+        "data_description": {
+          "conf_home_id": "Le domicile dont Home Assistant contrôle les serrures."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Se reconnecter",
+        "description": "Kwikset n'accepte plus la connexion enregistrée. Reconnectez-vous avec un compte ayant accès à ce domicile.",
+        "data": {
+          "email": "E-mail",
+          "password": "Mot de passe"
+        },
+        "data_description": {
+          "email": "L'adresse e-mail de votre compte Kwikset ou Weiser.",
+          "password": "Le mot de passe de votre compte Kwikset ou Weiser. Home Assistant ne le conserve pas."
+        }
+      },
+      "reconfigure": {
+        "title": "Changer de compte",
+        "description": "Connectez-vous avec ce compte ou un autre ayant accès à ce domicile.",
+        "data": {
+          "email": "E-mail",
+          "password": "Mot de passe"
+        },
+        "data_description": {
+          "email": "L'adresse e-mail de votre compte Kwikset ou Weiser.",
+          "password": "Le mot de passe de votre compte Kwikset ou Weiser. Home Assistant ne le conserve pas."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "L'e-mail ou le mot de passe est incorrect.",
+      "invalid_mfa": "Le code de vérification est incorrect ou a expiré. Saisissez le dernier code reçu ou demandez-en un nouveau.",
+      "cannot_connect": "Impossible de joindre le cloud Kwikset. Vérifiez votre connexion internet et réessayez.",
+      "unknown": "Le cloud Kwikset a renvoyé une erreur inattendue. Réessayez plus tard."
+    },
+    "abort": {
+      "already_configured": "Ce domicile est déjà ajouté.",
+      "no_available_homes": "Tous les domiciles de ce compte sont déjà ajoutés.",
+      "wrong_account": "Ce compte n'a pas accès au domicile de cette entrée. Connectez-vous avec un compte qui y a accès."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options Kwikset",
+        "data": {
+          "refresh_interval": "Intervalle d'actualisation"
+        },
+        "data_description": {
+          "refresh_interval": "La fréquence à laquelle le cloud Kwikset est interrogé pendant la reconnexion des mises à jour en direct, en secondes (30 à 900)."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "reauth_required": {
+      "message": "Kwikset n'accepte plus la connexion enregistrée. Reconnectez-vous."
+    },
+    "cannot_connect": {
+      "message": "Impossible de joindre le cloud Kwikset."
+    },
+    "api_error": {
+      "message": "Le cloud Kwikset a renvoyé une erreur : {error}"
+    }
+  }
 }
