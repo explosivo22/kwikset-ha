@@ -30,13 +30,14 @@ Done when every task line you were given has code and a test behind it.
 Run, from the repo root:
 
 ```bash
-ruff check custom_components/kwikset/ tests/
-ruff format --check custom_components/kwikset/ tests/
-mypy custom_components/kwikset/
-pytest tests/ --cov=custom_components.kwikset --cov-branch --cov-report=term-missing
+ruff check custom_components/kwikset/ tests/ script/
+ruff format --check custom_components/kwikset/ tests/ script/
+mypy --strict custom_components/kwikset/ tests/ script/
+pytest tests/ --cov --cov-report=term-missing --cov-report=json
+python script/check_coverage.py coverage.json
 ```
 
-Done when all four are green and coverage is at least 95% for every module. When a failure needs a change the standards don't allow, stop and report it rather than suppress it; any `noqa` or `type: ignore` you keep names its code and says why in a comment.
+These are the commands CI's `validate.yml` runs; coverage settings (branch, the 95% floor) come from `pyproject.toml`. Done when all five are green: the pytest run holds the total to 95% and `check_coverage.py` holds every module to it. When a failure needs a change the standards don't allow, stop and report it rather than suppress it; any `noqa` or `type: ignore` you keep names its code and says why in a comment.
 
 ## 4. Report
 
@@ -45,5 +46,5 @@ End with:
 - **Changed:** each file, one line on what changed.
 - **Standards applied:** the CODING_STANDARDS.md section numbers you followed, and any rule you could not meet, with why.
 - **Plan:** the plan boxes you ticked, and any left open.
-- **Gate:** the four commands' results, with coverage per module below 100%.
+- **Gate:** the five commands' results, with coverage per module below 100%.
 - **Open questions:** decisions you met that the spec, standards or ADRs don't settle. List them; leave the choice to the caller.
