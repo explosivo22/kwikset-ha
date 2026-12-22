@@ -22,28 +22,13 @@ The rules come from Home Assistant core itself: its `pyproject.toml` and `mypy.i
 
 ## 2. Formatting and lint
 
-- **`ruff format`** formats, and **`ruff check`** lints with core's rule set. `pyproject.toml` copies core's `[tool.ruff.lint]` `select`, `ignore`, `isort`, `pydocstyle`, `flake8-import-conventions`, `flake8-pytest-style` and `flake8-tidy-imports` tables as they stand at 2026.12.3. When the HA pin moves, the tables are copied again.
-- Core rules worth knowing:
-  - **Banned APIs:** `__future__.annotations`, `voluptuous`, `async_timeout` (use `asyncio.timeout`), `pytz` (use `zoneinfo`), and `cv.ensure_list`, `cv.port`, `cv.has_at_least_one_key` and `cv.has_at_most_one_key` (use the probatio equivalents).
-  - **Banned alias:** `import probatio as vol`. Write `import probatio` and use `probatio.Schema`.
-  - **isort:** `force-sort-within-sections`, `combine-as-imports`, `homeassistant` as first-party.
-  - **Docstrings:** Google convention.
-- **Our additions to core's set:**
-  - `per-file-ignores` for `tests/**` (`S101`, `PLR2004`, `SLF001`).
-  - Our package's `const.py` may hold names that look like secrets (`S105`).
-  - `tests/ruff.toml` copies core's own `tests/ruff.toml`, which lifts core's ban on importing `tests` so tests can share `tests/common.py`. Our changes: `custom_components` is first-party, and its banned-api table repeats every root ban but `tests` (ruff replaces the table rather than merging it).
-  - `script/*` keeps core's `T20` ignore, so scripts may print.
+- **`ruff format`** formats, and **`ruff check`** lints with core's rule set. `pyproject.toml` and `tests/ruff.toml` copy core's ruff settings unchanged at the pinned HA version. Each deviation from core carries a comment in the file saying why; that comment is its only documentation.
+- **When the HA pin moves**, run `python script/diff_core_config.py "$(script/core_checkout.sh)"` and copy what it reports. It knows our deviations, so it reports only real drift.
 - **No blanket `# noqa` or `# type: ignore`.** Each one names its code (`ignore-without-code` is on) and has a comment saying why.
 
 ## 3. Typing
 
-- **`mypy --strict` must pass, and CI blocks on it** (Platinum `strict-typing`). The `[tool.mypy]` section copies core's global `[mypy]` settings at 2026.12.3:
-  - `python_version = "3.14"`
-  - `strict_equality`, `strict_bytes`, `local_partial_types`, `no_implicit_optional`
-  - `warn_redundant_casts`, `warn_unused_ignores`, `warn_return_any`, `warn_unreachable`
-  - `check_untyped_defs`, `disallow_incomplete_defs`, `disallow_subclassing_any`, `disallow_untyped_calls`, `disallow_untyped_decorators`, `disallow_untyped_defs`
-  - `enable_error_code = deprecated, explicit-override, ignore-without-code, redundant-self, truthy-bool, truthy-iterable`
-  - Ours: `strict = true` and `explicit_package_bases = true` (`custom_components/` has no `__init__.py`).
+- **`mypy --strict` must pass, and CI blocks on it** (Platinum `strict-typing`). `[tool.mypy]` copies core's global `[mypy]` settings the same way as the ruff settings (§2): unchanged, deviations commented, checked by `diff_core_config.py`.
 - **`deprecated` is an error code**, so mypy fails on any HA or library API marked `@deprecated`. That is how deprecations are kept out.
 - **Tests are typed too:** every fixture and test parameter (`hass: HomeAssistant`, `mock_client: AsyncMock`).
 - `Any` only at a real boundary (a `ServiceCall`'s data, diagnostics output), never to quiet the checker.
@@ -178,4 +163,5 @@ The rules come from Home Assistant core itself: its `pyproject.toml` and `mypy.i
   - Older tags with SemVer-style bumps are left as they are.
 - **`quality_scale.yaml`** states every rule as `done` or `exempt` with a reason, and changes in the same PR as the code that changes the rule. On a branch that rebuilds the integration (the 0.9.0 rewrite), a rule may be `todo` while the slice that meets it is open, with a comment naming that slice. A `todo` rule blocks the release: the version is not tagged until every rule is `done` or `exempt` at Platinum.
 - **README** covers each feature, entity, action and known limitation (the Gold `docs-*` rules). Each breaking change is in CHANGELOG and MIGRATION.md.
-- **A change is done when** all of these pass: `ruff check`, `ruff format --check`, `mypy --strict`, `pytest` at coverage, hassfest and HACS validation. CI runs all of them, and the weekly canary (`ha-beta-canary.yml`) runs all of them against the newest HA release, betas included.
+- **A change is done when** the gate passes: `script/gate.sh` (ruff, ruff format, `mypy --strict`, pytest at coverage in total and per module), plus hassfest (`script/hassfest.sh`) and HACS validation. CI runs all of them, and the weekly canary (`ha-beta-canary.yml`) runs all of them against the newest HA release, betas included.
+- **Library APIs are checked, not recalled.** Every aiokwikset or HA name a change relies on (a call, a model field, a method such as `from_api`) exists in the pinned, installed package. That includes names in docs, specs and plans. Review checks each one against the installed source.
