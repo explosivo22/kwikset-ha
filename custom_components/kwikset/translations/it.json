@@ -16,7 +16,7 @@
       },
       "mfa": {
         "title": "Inserisci il codice di verifica",
-        "description": "Kwikset ha inviato un codice di verifica tramite {medium}. Inseriscilo qui sotto, oppure spunta la casella per riceverne uno nuovo.",
+        "description": "Kwikset ha inviato un codice di verifica tramite SMS o email. Inseriscilo qui sotto, oppure spunta la casella per riceverne uno nuovo.",
         "data": {
           "code": "Codice di verifica",
           "resend": "Invia un nuovo codice"

@@ -16,7 +16,7 @@
       },
       "mfa": {
         "title": "輸入驗證碼",
-        "description": "Kwikset 已透過 {medium} 傳送驗證碼。請在下方輸入，或勾選此方塊以傳送新的驗證碼。",
+        "description": "Kwikset 已透過簡訊或電子郵件傳送驗證碼。請在下方輸入，或勾選此方塊以傳送新的驗證碼。",
         "data": {
           "code": "驗證碼",
           "resend": "傳送新驗證碼"

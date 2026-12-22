@@ -6,6 +6,7 @@ returning real aiokwikset models parsed from the vendored wire fixtures.
 """
 
 from collections.abc import Generator
+from dataclasses import dataclass
 import logging
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -129,10 +130,18 @@ def mock_client() -> AsyncMock:
     return client
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PatchedLibrary:
+    """The patched aiokwikset classes, so a test can read what they were built with."""
+
+    auth_class: MagicMock
+    client_class: MagicMock
+
+
 @pytest.fixture
 def mock_flow_library(
     mock_auth: AsyncMock, mock_client: AsyncMock
-) -> Generator[tuple[MagicMock, MagicMock]]:
+) -> Generator[PatchedLibrary]:
     """Make the config flow build ``mock_auth`` and ``mock_client``.
 
     Yields the patched classes, so a test can read the arguments they were built with.
@@ -146,13 +155,13 @@ def mock_flow_library(
             return_value=mock_client,
         ) as client_class,
     ):
-        yield auth_class, client_class
+        yield PatchedLibrary(auth_class=auth_class, client_class=client_class)
 
 
 @pytest.fixture
 def mock_setup_library(
     mock_auth: AsyncMock, mock_client: AsyncMock
-) -> Generator[tuple[MagicMock, MagicMock]]:
+) -> Generator[PatchedLibrary]:
     """Make ``async_setup_entry`` build ``mock_auth`` and ``mock_client``.
 
     Yields the patched classes, so a test can read the arguments they were built with
@@ -166,4 +175,4 @@ def mock_setup_library(
             "custom_components.kwikset.KwiksetClient", return_value=mock_client
         ) as client_class,
     ):
-        yield auth_class, client_class
+        yield PatchedLibrary(auth_class=auth_class, client_class=client_class)

@@ -21,6 +21,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
+from .config_flow import KwiksetConfigFlow
 from .const import CONF_HOME_ID, CONF_TOKENS, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -115,24 +116,31 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     setup then starts reauth. The stored password and every other 0.8 key are dropped.
     HA itself refuses entries newer than v7, so they never get here.
     """
-    if entry.version >= 7:
+    if entry.version >= KwiksetConfigFlow.VERSION:
         return
     tokens = (
         _rebuild_tokens(entry.data)
         if entry.version >= _FIRST_VERSION_WITH_ID_TOKEN
         else None
     )
-    data: dict[str, Any] = {CONF_HOME_ID: entry.data[CONF_HOME_ID]}
+    # Every 0.8 entry stored the Home ID, which is also its unique ID
+    data: dict[str, Any] = {CONF_HOME_ID: entry.data.get(CONF_HOME_ID, entry.unique_id)}
     if CONF_EMAIL in entry.data:
         data[CONF_EMAIL] = entry.data[CONF_EMAIL]
     if tokens is not None:
         data[CONF_TOKENS] = tokens.to_dict()
     _LOGGER.debug(
-        "Migrating config entry from version %s to 7 (tokens kept: %s)",
+        "Migrating config entry from version %s to %s (tokens kept: %s)",
         entry.version,
+        KwiksetConfigFlow.VERSION,
         tokens is not None,
     )
-    hass.config_entries.async_update_entry(entry, data=data, version=7, minor_version=1)
+    hass.config_entries.async_update_entry(
+        entry,
+        data=data,
+        version=KwiksetConfigFlow.VERSION,
+        minor_version=KwiksetConfigFlow.MINOR_VERSION,
+    )
 
 
 def _rebuild_tokens(data: Mapping[str, Any]) -> TokenSet | None:

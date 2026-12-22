@@ -16,7 +16,7 @@
       },
       "mfa": {
         "title": "Digite o código de verificação",
-        "description": "O Kwikset enviou um código de verificação por {medium}. Digite-o abaixo ou marque a caixa para receber um novo código.",
+        "description": "O Kwikset enviou um código de verificação por SMS ou e-mail. Digite-o abaixo ou marque a caixa para receber um novo código.",
         "data": {
           "code": "Código de verificação",
           "resend": "Enviar um novo código"

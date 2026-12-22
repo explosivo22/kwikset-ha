@@ -16,7 +16,7 @@
       },
       "mfa": {
         "title": "Bestätigungscode eingeben",
-        "description": "Kwikset hat einen Bestätigungscode per {medium} gesendet. Gib ihn unten ein oder setze das Häkchen, um einen neuen Code zu erhalten.",
+        "description": "Kwikset hat einen Bestätigungscode per SMS oder E-Mail gesendet. Gib ihn unten ein oder setze das Häkchen, um einen neuen Code zu erhalten.",
         "data": {
           "code": "Bestätigungscode",
           "resend": "Neuen Code senden"

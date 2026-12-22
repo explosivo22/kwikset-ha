@@ -59,7 +59,7 @@ CREDENTIALS_SCHEMA = probatio.Schema(
         probatio.Required(CONF_EMAIL): TextSelector(
             TextSelectorConfig(type=TextSelectorType.EMAIL, autocomplete="username")
         ),
-        probatio.Required(CONF_PASSWORD): TextSelector(
+        probatio.Required(probatio.Secret(CONF_PASSWORD)): TextSelector(
             TextSelectorConfig(
                 type=TextSelectorType.PASSWORD, autocomplete="current-password"
             )
@@ -72,7 +72,7 @@ CONF_RESEND: Final = "resend"
 
 MFA_SCHEMA = probatio.Schema(
     {
-        probatio.Optional(CONF_CODE): TextSelector(
+        probatio.Optional(probatio.Secret(CONF_CODE)): TextSelector(
             TextSelectorConfig(autocomplete="one-time-code")
         ),
         probatio.Optional(CONF_RESEND, default=False): BooleanSelector(),
@@ -104,7 +104,7 @@ def _error_key(err: KwiksetError) -> str:
         return "invalid_auth"
     if isinstance(err, KwiksetConnectionError):
         return "cannot_connect"
-    _LOGGER.debug("The Kwikset cloud refused the request: %s", err)
+    _LOGGER.debug("The cloud refused the request: %s", err)
     return "unknown"
 
 
@@ -152,6 +152,7 @@ class KwiksetConfigFlow(ConfigFlow, domain=DOMAIN):
         """Sign in again, with this or another account that shares the Home."""
         return await self._async_step_sign_in(user_input)
 
+    @callback
     def _existing_entry(self) -> ConfigEntry | None:
         """Return the entry a reauth or reconfigure flow updates; None for a new one."""
         if self.source == SOURCE_REAUTH:
@@ -181,9 +182,10 @@ class KwiksetConfigFlow(ConfigFlow, domain=DOMAIN):
                 errors["base"] = "unknown"
             else:
                 return await self._async_signed_in()
-        return self._async_show_credentials(errors)
+        return self._show_credentials(errors)
 
-    def _async_show_credentials(self, errors: dict[str, str]) -> ConfigFlowResult:
+    @callback
+    def _show_credentials(self, errors: dict[str, str]) -> ConfigFlowResult:
         """Show the sign-in form of this flow's first step, with any error."""
         step_id = "user"
         if self.source == SOURCE_REAUTH:
@@ -226,7 +228,6 @@ class KwiksetConfigFlow(ConfigFlow, domain=DOMAIN):
             step_id="mfa",
             data_schema=MFA_SCHEMA,
             errors=errors,
-            description_placeholders={"medium": self._challenge.medium},
         )
 
     async def _async_resend_mfa(self) -> str | None:
@@ -253,16 +254,17 @@ class KwiksetConfigFlow(ConfigFlow, domain=DOMAIN):
         try:
             homes = await client.homes.list()
         except KwiksetError as err:
-            return self._async_show_credentials({"base": _error_key(err)})
+            return self._show_credentials({"base": _error_key(err)})
         except Exception:
             _LOGGER.exception("Unexpected error while listing the Homes")
-            return self._async_show_credentials({"base": "unknown"})
+            return self._show_credentials({"base": "unknown"})
         finally:
             await client.close()
         self._homes = {home.home_id: home.name for home in homes}
         if (entry := self._existing_entry()) is None:
             return await self.async_step_select_home()
-        # The account must still hold the entry's Home, or the flow aborts
+        # The account must still hold the entry's Home. If it doesn't, the flow's
+        # unique ID is cleared, so the mismatch check below aborts with wrong_account.
         await self.async_set_unique_id(
             entry.unique_id if entry.unique_id in self._homes else None,
             raise_on_progress=False,

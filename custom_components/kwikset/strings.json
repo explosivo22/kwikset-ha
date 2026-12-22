@@ -16,7 +16,7 @@
       },
       "mfa": {
         "title": "Enter the verification code",
-        "description": "Kwikset sent a verification code by {medium}. Enter it below, or tick the box to have a new code sent.",
+        "description": "Kwikset sent a verification code by text message or email. Enter it below, or tick the box to have a new code sent.",
         "data": {
           "code": "Verification code",
           "resend": "Send a new code"

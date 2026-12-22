@@ -16,7 +16,7 @@
       },
       "mfa": {
         "title": "输入验证码",
-        "description": "Kwikset 已通过 {medium} 发送验证码。请在下方输入，或勾选此框以发送新的验证码。",
+        "description": "Kwikset 已通过短信或电子邮件发送验证码。请在下方输入，或勾选此框以发送新的验证码。",
         "data": {
           "code": "验证码",
           "resend": "发送新验证码"

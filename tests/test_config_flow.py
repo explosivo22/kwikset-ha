@@ -16,10 +16,12 @@ from aiokwikset import (
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
+from custom_components.kwikset.config_flow import CONF_RESEND
 from custom_components.kwikset.const import (
     CONF_HOME_ID,
     CONF_REFRESH_INTERVAL,
     CONF_TOKENS,
+    DEFAULT_REFRESH_INTERVAL,
     DOMAIN,
 )
 from homeassistant.config_entries import SOURCE_USER, ConfigEntryState, ConfigFlowResult
@@ -50,6 +52,7 @@ def _suggested(result: ConfigFlowResult, field: str) -> Any:
     raise AssertionError(f"The form has no {field} field")
 
 
+@pytest.mark.usefixtures("mock_setup_library")
 async def test_user_signs_in_without_mfa(
     hass: HomeAssistant, mock_auth: AsyncMock
 ) -> None:
@@ -77,8 +80,10 @@ async def test_user_signs_in_without_mfa(
         CONF_HOME_ID: MOCK_HOME_ID,
         CONF_TOKENS: MOCK_TOKENS.to_dict(),
     }
-    assert result["options"] == {CONF_REFRESH_INTERVAL: 30}
+    assert result["options"] == {CONF_REFRESH_INTERVAL: DEFAULT_REFRESH_INTERVAL}
     mock_auth.login.assert_awaited_once_with(MOCK_EMAIL, "test-password")
+    await hass.async_block_till_done()
+    assert result["result"].state is ConfigEntryState.LOADED
 
 
 async def _start_mfa(hass: HomeAssistant, mock_auth: AsyncMock) -> str:
@@ -92,10 +97,10 @@ async def _start_mfa(hass: HomeAssistant, mock_auth: AsyncMock) -> str:
     )
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "mfa"
-    assert result["description_placeholders"] == {"medium": "email"}
     return result["flow_id"]
 
 
+@pytest.mark.usefixtures("mock_setup_library")
 async def test_user_signs_in_with_mfa(
     hass: HomeAssistant, mock_auth: AsyncMock
 ) -> None:
@@ -114,6 +119,8 @@ async def test_user_signs_in_with_mfa(
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"][CONF_TOKENS] == MOCK_TOKENS.to_dict()
+    await hass.async_block_till_done()
+    assert result["result"].state is ConfigEntryState.LOADED
 
 
 async def test_mfa_wrong_code_retries_with_the_new_challenge(
@@ -145,7 +152,7 @@ async def test_mfa_send_again(hass: HomeAssistant, mock_auth: AsyncMock) -> None
     mock_auth.resend_mfa.return_value = resent
 
     result = await hass.config_entries.flow.async_configure(
-        flow_id, {CONF_CODE: "", "resend": True}
+        flow_id, {CONF_CODE: "", CONF_RESEND: True}
     )
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "mfa"
@@ -247,7 +254,7 @@ async def test_mfa_send_again_error_then_recovery(
     mock_auth.resend_mfa.side_effect = error
 
     result = await hass.config_entries.flow.async_configure(
-        flow_id, {CONF_CODE: "", "resend": True}
+        flow_id, {CONF_CODE: "", CONF_RESEND: True}
     )
     assert result["step_id"] == "mfa"
     assert result["errors"] == {"base": reason}
@@ -274,9 +281,9 @@ async def test_mfa_by_phone_sends_again_by_phone(
     )
 
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {"resend": True}
+        result["flow_id"], {CONF_RESEND: True}
     )
-    assert result["description_placeholders"] == {"medium": "phone"}
+    assert result["step_id"] == "mfa"
     mock_auth.resend_mfa.assert_awaited_once_with(by_phone, "phone")
 
 
@@ -538,7 +545,7 @@ async def test_options_set_the_refresh_interval(
     result = await hass.config_entries.options.async_init(mock_config_entry.entry_id)
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "init"
-    assert _suggested(result, CONF_REFRESH_INTERVAL) == 30
+    assert _suggested(result, CONF_REFRESH_INTERVAL) == DEFAULT_REFRESH_INTERVAL
 
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {CONF_REFRESH_INTERVAL: 120}

@@ -16,7 +16,7 @@
       },
       "mfa": {
         "title": "Ange verifieringskoden",
-        "description": "Kwikset skickade en verifieringskod via {medium}. Ange den nedan, eller markera rutan för att få en ny kod.",
+        "description": "Kwikset skickade en verifieringskod via sms eller e-post. Ange den nedan, eller markera rutan för att få en ny kod.",
         "data": {
           "code": "Verifieringskod",
           "resend": "Skicka en ny kod"

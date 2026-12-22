@@ -16,7 +16,7 @@
       },
       "mfa": {
         "title": "Voer de verificatiecode in",
-        "description": "Kwikset heeft een verificatiecode gestuurd via {medium}. Voer hem hieronder in, of vink het vakje aan om een nieuwe code te laten sturen.",
+        "description": "Kwikset heeft een verificatiecode gestuurd per sms of e-mail. Voer hem hieronder in, of vink het vakje aan om een nieuwe code te laten sturen.",
         "data": {
           "code": "Verificatiecode",
           "resend": "Nieuwe code sturen"

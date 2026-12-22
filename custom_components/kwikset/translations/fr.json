@@ -16,7 +16,7 @@
       },
       "mfa": {
         "title": "Saisir le code de vérification",
-        "description": "Kwikset a envoyé un code de vérification par {medium}. Saisissez-le ci-dessous, ou cochez la case pour recevoir un nouveau code.",
+        "description": "Kwikset a envoyé un code de vérification par SMS ou par e-mail. Saisissez-le ci-dessous, ou cochez la case pour recevoir un nouveau code.",
         "data": {
           "code": "Code de vérification",
           "resend": "Envoyer un nouveau code"

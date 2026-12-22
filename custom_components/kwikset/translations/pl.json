@@ -16,7 +16,7 @@
       },
       "mfa": {
         "title": "Wpisz kod weryfikacyjny",
-        "description": "Kwikset wysłał kod weryfikacyjny przez {medium}. Wpisz go poniżej lub zaznacz pole, aby otrzymać nowy kod.",
+        "description": "Kwikset wysłał kod weryfikacyjny SMS-em lub e-mailem. Wpisz go poniżej lub zaznacz pole, aby otrzymać nowy kod.",
         "data": {
           "code": "Kod weryfikacyjny",
           "resend": "Wyślij nowy kod"

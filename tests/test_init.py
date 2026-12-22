@@ -4,7 +4,7 @@ import dataclasses
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, call
 
-from aiokwikset import ApiError, KwiksetConnectionError, ReauthRequiredError
+from aiokwikset import ApiError, KwiksetConnectionError, ReauthRequiredError, TokenSet
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -22,6 +22,7 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .common import MOCK_EMAIL, MOCK_HOME_ID, MOCK_HOME_NAME, MOCK_TOKENS
+from .conftest import PatchedLibrary
 
 pytestmark = pytest.mark.usefixtures("mock_setup_library")
 
@@ -43,7 +44,7 @@ def _reauth_started(hass: HomeAssistant, entry: MockConfigEntry) -> bool:
 async def test_setup_and_unload_entry(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
-    mock_setup_library: tuple[MagicMock, MagicMock],
+    mock_setup_library: PatchedLibrary,
     mock_auth: AsyncMock,
     mock_client: AsyncMock,
 ) -> None:
@@ -51,7 +52,8 @@ async def test_setup_and_unload_entry(
 
     Unload closes the client before the auth it sends requests with.
     """
-    auth_class, client_class = mock_setup_library
+    auth_class = mock_setup_library.auth_class
+    client_class = mock_setup_library.client_class
     mock_config_entry.add_to_hass(hass)
 
     await hass.config_entries.async_setup(mock_config_entry.entry_id)
@@ -84,10 +86,10 @@ async def test_setup_and_unload_entry(
 async def test_refreshed_tokens_are_stored(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
-    mock_setup_library: tuple[MagicMock, MagicMock],
+    mock_setup_library: PatchedLibrary,
 ) -> None:
     """Each token set the library refreshes is written to the entry."""
-    auth_class, _ = mock_setup_library
+    auth_class = mock_setup_library.auth_class
     mock_config_entry.add_to_hass(hass)
     await hass.config_entries.async_setup(mock_config_entry.entry_id)
     await hass.async_block_till_done()
@@ -210,7 +212,9 @@ async def test_migrate_with_tokens(
     mock_client: AsyncMock,
     version: int,
     data: dict[str, Any],
-    tokens: Any,
+    tokens: TokenSet,
+    mock_setup_library: PatchedLibrary,
+    mock_auth: AsyncMock,
 ) -> None:
     """A v5 or v6 entry keeps its sign-in: its six token keys become one token set."""
     entry = _old_entry(version, data)
@@ -228,6 +232,9 @@ async def test_migrate_with_tokens(
     }
     assert entry.options == {CONF_REFRESH_INTERVAL: 120}
     assert entry.unique_id == MOCK_HOME_ID
+    # Loaded from the rebuilt token set, without signing in
+    assert mock_setup_library.auth_class.call_args.kwargs["tokens"] == tokens
+    mock_auth.login.assert_not_awaited()
     mock_client.homes.get_user.assert_awaited_once_with()
 
 
@@ -297,3 +304,16 @@ async def test_migrate_a_v7_entry_changes_nothing(
     assert entry.state is ConfigEntryState.LOADED
     assert (entry.version, entry.minor_version) == (7, 2)
     assert entry.data == mock_config_entry.data
+
+
+async def test_migrate_without_a_stored_home_id(hass: HomeAssistant) -> None:
+    """An entry missing its Home ID key takes it from its unique ID, the same value."""
+    data = {key: value for key, value in V6_DATA.items() if key != CONF_HOME_ID}
+    entry = _old_entry(6, data)
+    entry.add_to_hass(hass)
+
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert entry.data[CONF_HOME_ID] == MOCK_HOME_ID
+    assert entry.state is ConfigEntryState.LOADED
