@@ -48,7 +48,7 @@ jobs:
         run: |
           version=$(echo pytest-homeassistant | uv pip compile --python "$(command -v python)" \
             --prerelease=allow --no-deps --no-header --no-annotate --quiet - | sed 's/.*==//')
-          uv pip install --system --prerelease=if-necessary-or-explicit "pytest-homeassistant==$version"
+          uv pip install --system --prerelease=if-necessary-or-explicit "pytest-homeassistant[bluetooth]==$version"
           echo "Testing against Home Assistant **$version**." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Run mypy
