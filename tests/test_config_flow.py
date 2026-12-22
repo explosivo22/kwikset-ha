@@ -399,6 +399,8 @@ async def test_reauth(hass: HomeAssistant, mock_config_entry: MockConfigEntry) -
     )
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "reauth_successful"
+    # Wait for the reload the flow started, so it doesn't outlive the test
+    await hass.async_block_till_done()
     assert mock_config_entry.data[CONF_TOKENS] == NEW_TOKENS.to_dict()
     assert mock_config_entry.data[CONF_HOME_ID] == MOCK_HOME_ID
 
@@ -422,6 +424,8 @@ async def test_reauth_with_mfa(
     )
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "reauth_successful"
+    # Wait for the reload the flow started, so it doesn't outlive the test
+    await hass.async_block_till_done()
     assert mock_config_entry.data[CONF_TOKENS] == NEW_TOKENS.to_dict()
 
 
@@ -449,6 +453,8 @@ async def test_reauth_error_then_recovery(
         result["flow_id"], CREDENTIALS
     )
     assert result["reason"] == "reauth_successful"
+    # Wait for the reload the flow started, so it doesn't outlive the test
+    await hass.async_block_till_done()
 
 
 async def test_reauth_with_another_account_aborts(
@@ -485,6 +491,8 @@ async def test_reconfigure(
     result = await hass.config_entries.flow.async_configure(result["flow_id"], other)
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "reconfigure_successful"
+    # Wait for the reload the flow started, so it doesn't outlive the test
+    await hass.async_block_till_done()
     # The email stored is the token set's, which the broker signed in
     assert mock_config_entry.data[CONF_EMAIL] == NEW_TOKENS.email
     assert mock_config_entry.data[CONF_TOKENS] == NEW_TOKENS.to_dict()
@@ -514,6 +522,8 @@ async def test_reconfigure_error_then_recovery(
         result["flow_id"], CREDENTIALS
     )
     assert result["reason"] == "reconfigure_successful"
+    # Wait for the reload the flow started, so it doesn't outlive the test
+    await hass.async_block_till_done()
 
 
 async def test_reconfigure_with_another_account_aborts(

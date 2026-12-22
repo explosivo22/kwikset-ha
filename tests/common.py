@@ -1,12 +1,20 @@
 """Helpers that turn the vendored aiokwikset wire fixtures into real models."""
 
 from collections.abc import Mapping
+from dataclasses import dataclass
 import json
 import logging
 from pathlib import Path
 from typing import Any, Protocol, Self, override
+from unittest.mock import AsyncMock
 
-from aiokwikset import MFAChallenge, TokenSet
+from aiokwikset import (
+    ConnectionState,
+    DeviceEvent,
+    MFAChallenge,
+    SubscriptionError,
+    TokenSet,
+)
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures" / "aiokwikset"
 
@@ -15,6 +23,8 @@ MOCK_HOME_ID = "home-0001"
 MOCK_HOME_NAME = "Home 1"
 # The account in users_me.json
 MOCK_EMAIL = "user1@example.com"
+# The Lock that homes_v2_devices.json lists, and devices_v2.json describes
+MOCK_DEVICE_ID = "device-0001"
 
 MOCK_TOKENS = TokenSet(
     email=MOCK_EMAIL,
@@ -103,3 +113,30 @@ class ErrorLogs(logging.Handler):
     @override
     def emit(self, record: logging.LogRecord) -> None:
         self.messages.append(record.getMessage())
+
+
+def device_event(device_id: str = MOCK_DEVICE_ID, **wire: Any) -> DeviceEvent:
+    """Return a live update for a Lock, built from ``onManageDevice`` wire keys.
+
+    ``Any``: the keys carry whatever JSON the cloud sends.
+    """
+    return DeviceEvent.from_api({"email": MOCK_EMAIL, "deviceid": device_id, **wire})
+
+
+@dataclass(frozen=True, slots=True)
+class LiveUpdates:
+    """Drives the callbacks the integration gave the mocked subscription manager."""
+
+    client: AsyncMock
+
+    def push(self, event: DeviceEvent) -> None:
+        """Deliver a live update, as the library does on the event loop."""
+        self.client.subscriptions.subscribe_device.call_args.args[0](event)
+
+    def set_state(self, state: ConnectionState) -> None:
+        """Report a new connection state to the state listener."""
+        self.client.subscriptions.add_state_listener.call_args.args[0](state)
+
+    def fail(self, err: SubscriptionError) -> None:
+        """Report an error for the device subscription."""
+        self.client.subscriptions.subscribe_device.call_args.kwargs["on_error"](err)

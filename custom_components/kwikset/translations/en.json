@@ -86,6 +86,13 @@
       }
     }
   },
+  "entity": {
+    "binary_sensor": {
+      "connectivity": {
+        "name": "Connectivity"
+      }
+    }
+  },
   "exceptions": {
     "reauth_required": {
       "message": "Kwikset no longer accepts the saved sign-in. Sign in again."
@@ -95,6 +102,9 @@
     },
     "api_error": {
       "message": "The Kwikset cloud returned an error: {error}"
+    },
+    "command_failed": {
+      "message": "The lock refused the command: {reason}"
     }
   }
 }

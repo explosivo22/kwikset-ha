@@ -86,6 +86,13 @@
       }
     }
   },
+  "entity": {
+    "binary_sensor": {
+      "connectivity": {
+        "name": "Connettività"
+      }
+    }
+  },
   "exceptions": {
     "reauth_required": {
       "message": "Kwikset non accetta più l'accesso salvato. Accedi di nuovo."
@@ -95,6 +102,9 @@
     },
     "api_error": {
       "message": "Il cloud Kwikset ha restituito un errore: {error}"
+    },
+    "command_failed": {
+      "message": "La serratura ha rifiutato il comando: {reason}"
     }
   }
 }

@@ -86,6 +86,13 @@
       }
     }
   },
+  "entity": {
+    "binary_sensor": {
+      "connectivity": {
+        "name": "Подключение"
+      }
+    }
+  },
   "exceptions": {
     "reauth_required": {
       "message": "Kwikset больше не принимает сохранённый вход. Войдите снова."
@@ -95,6 +102,9 @@
     },
     "api_error": {
       "message": "Облако Kwikset вернуло ошибку: {error}"
+    },
+    "command_failed": {
+      "message": "Замок отклонил команду: {reason}"
     }
   }
 }
