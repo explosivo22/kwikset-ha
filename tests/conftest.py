@@ -225,4 +225,4 @@ async def init_integration(
 @pytest.fixture
 def live_updates(mock_client: AsyncMock) -> LiveUpdates:
     """Return the driver for the live-update callbacks the integration registered."""
-    return LiveUpdates(mock_client)
+    return LiveUpdates(client=mock_client)

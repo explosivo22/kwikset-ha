@@ -23,6 +23,7 @@ from aiokwikset import (
     KwiksetAuth,
     KwiksetClient,
     KwiksetConnectionError,
+    KwiksetError,
     ReauthRequiredError,
     SubscriptionError,
     User,
@@ -30,7 +31,7 @@ from aiokwikset import (
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.debounce import Debouncer
 from homeassistant.helpers.update_coordinator import (
@@ -68,10 +69,6 @@ _EVENT_FIELDS: Final = tuple(
         - {"device_id", "raw"}
     )
 )
-# Live updates that add or remove a Lock: the Home's device list must be read again
-_DEVICE_LIST_CHANGES: Final = frozenset(
-    {DeviceOperation.ADD_DEVICE, DeviceOperation.REMOVE_DEVICE}
-)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -106,7 +103,24 @@ class KwiksetRuntimeData:
 type KwiksetConfigEntry = ConfigEntry[KwiksetRuntimeData]
 
 
-def refresh_interval(entry: ConfigEntry) -> timedelta:
+def _update_error(err: KwiksetError) -> HomeAssistantError:
+    """Return what the coordinator raises for a library error: the one mapping."""
+    if isinstance(err, ReauthRequiredError):
+        return ConfigEntryAuthFailed(
+            translation_domain=DOMAIN, translation_key="reauth_required"
+        )
+    if isinstance(err, KwiksetConnectionError):
+        return UpdateFailedUnreachable(
+            translation_domain=DOMAIN, translation_key="cannot_connect"
+        )
+    return UpdateFailed(
+        translation_domain=DOMAIN,
+        translation_key="api_error",
+        translation_placeholders={"error": str(err)},
+    )
+
+
+def _reconnecting_interval(entry: ConfigEntry) -> timedelta:
     """Return the entry's fallback poll interval, held to the limits the form allows.
 
     0.8 once allowed 15 to 60 seconds, so an old option can sit below today's minimum.
@@ -136,17 +150,16 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
         )
         self.client = client
         self.home_id: str = entry.data[CONF_HOME_ID]
-        self._fallback_interval = refresh_interval(entry)
+        self._reconnecting_interval = _reconnecting_interval(entry)
         # Whether live updates dropped since they last connected
-        self._push_lost = False
+        self._live_updates_lost = False
         self._history_pending: set[str] = set()
         self._history_debouncer = Debouncer(
             hass,
             _LOGGER,
             cooldown=HISTORY_COOLDOWN,
             immediate=False,
-            function=self._async_refresh_pending_history,
-            background=True,
+            function=self._async_start_history_read,
         )
 
     @override
@@ -160,20 +173,13 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
             unsubscribe = await self.client.subscriptions.subscribe_device(
                 self._async_device_event, on_error=self._async_subscription_error
             )
-        except ReauthRequiredError as err:
-            raise ConfigEntryAuthFailed(
-                translation_domain=DOMAIN, translation_key="reauth_required"
-            ) from err
-        except (KwiksetConnectionError, SubscriptionError) as err:
-            raise UpdateFailedUnreachable(
-                translation_domain=DOMAIN, translation_key="cannot_connect"
-            ) from err
-        except ApiError as err:
-            raise UpdateFailed(
-                translation_domain=DOMAIN,
-                translation_key="api_error",
-                translation_placeholders={"error": str(err)},
-            ) from err
+        except (
+            ApiError,
+            KwiksetConnectionError,
+            ReauthRequiredError,
+            SubscriptionError,
+        ) as err:
+            raise _update_error(err) from err
 
         async def _async_unsubscribe() -> None:
             """Stop the subscription; the library's handle is not a coroutine type."""
@@ -197,20 +203,8 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
                 locks[device.device_id] = KwiksetLockData(
                     device=device, details=details, history=history
                 )
-        except ReauthRequiredError as err:
-            raise ConfigEntryAuthFailed(
-                translation_domain=DOMAIN, translation_key="reauth_required"
-            ) from err
-        except KwiksetConnectionError as err:
-            raise UpdateFailedUnreachable(
-                translation_domain=DOMAIN, translation_key="cannot_connect"
-            ) from err
-        except ApiError as err:
-            raise UpdateFailed(
-                translation_domain=DOMAIN,
-                translation_key="api_error",
-                translation_placeholders={"error": str(err)},
-            ) from err
+        except (ApiError, KwiksetConnectionError, ReauthRequiredError) as err:
+            raise _update_error(err) from err
         self._async_remove_stale_devices(locks.keys())
         return KwiksetHomeData(locks=locks)
 
@@ -224,21 +218,19 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
         """
         try:
             return await self.client.history.get(device_id, top=HISTORY_SIZE)
-        except ReauthRequiredError:
-            raise
         except (KwiksetConnectionError, ApiError) as err:
             _LOGGER.debug("Could not read the history of %s: %s", device_id, err)
             return previous
 
     @callback
     def _async_remove_stale_devices(self, device_ids: AbstractSet[str]) -> None:
-        """Detach this entry from each Lock device no longer in the Home."""
+        """Remove each of this entry's Lock devices the Home no longer lists."""
         registry = dr.async_get(self.hass)
         for device in dr.async_entries_for_config_entry(
             registry, self.config_entry.entry_id
         ):
             ids = {value for domain, value in device.identifiers if domain == DOMAIN}
-            if ids and not ids & device_ids and self.home_id not in ids:
+            if ids and not ids & device_ids:
                 _LOGGER.debug("Removing %s, which left the Home", device.name)
                 registry.async_remove_device(device.id)
 
@@ -248,9 +240,14 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
         if (data := self.data_or_none) is None:
             return
         lock = data.locks.get(event.device_id)
-        if lock is None or event.operation in _DEVICE_LIST_CHANGES:
-            # A Lock was added or removed: only the Home's device list has the rest
-            self._async_request_refresh_in_background()
+        if lock is None:
+            # The subscription covers every Home of the account: an unknown Lock is
+            # another Home's, unless it was just added, which only the list can tell
+            if event.operation is DeviceOperation.ADD_DEVICE:
+                self._async_refresh_in_background()
+            return
+        if event.operation is DeviceOperation.REMOVE_DEVICE:
+            self._async_refresh_in_background()
             return
         changes = {
             name: value
@@ -269,6 +266,13 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
             )
         )
 
+    @callback
+    def _async_start_history_read(self) -> None:
+        """Read pending history as entry work, which unloading cancels."""
+        self.config_entry.async_create_background_task(
+            self.hass, self._async_refresh_pending_history(), "kwikset history"
+        )
+
     async def _async_refresh_pending_history(self) -> None:
         """Read the history of each Lock whose Lock status changed live."""
         pending, self._history_pending = self._history_pending, set()
@@ -278,6 +282,7 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
             try:
                 history = await self._async_read_history(device_id, lock.history)
             except ReauthRequiredError:
+                # Reauth reloads the entry, which reads every Lock's history again
                 self.config_entry.async_start_reauth(self.hass)
                 return
             # Read the data again: a live update may have changed it during the read
@@ -299,9 +304,9 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
         match state:
             case ConnectionState.CONNECTED:
                 self.update_interval = CONNECTED_INTERVAL
-                if self._push_lost:
-                    self._push_lost = False
-                    self._async_request_refresh_in_background()
+                if self._live_updates_lost:
+                    self._live_updates_lost = False
+                    self._async_refresh_in_background()
             case ConnectionState.RECONNECTING:
                 self._async_live_updates_lost()
             case ConnectionState.AUTH_FAILED:
@@ -322,17 +327,21 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
         The refresh now also starts the shorter schedule, which would otherwise wait
         for the 15-minute poll already scheduled.
         """
-        if self._push_lost:
+        if self._live_updates_lost:
             return
-        self._push_lost = True
-        self.update_interval = self._fallback_interval
-        self._async_request_refresh_in_background()
+        self._live_updates_lost = True
+        self.update_interval = self._reconnecting_interval
+        self._async_refresh_in_background()
 
     @callback
-    def _async_request_refresh_in_background(self) -> None:
-        """Ask for a debounced refresh without waiting for it."""
+    def _async_refresh_in_background(self) -> None:
+        """Refresh without waiting for it.
+
+        Not async_request_refresh: inside its cooldown it only schedules the refresh,
+        and the next live update (async_set_updated_data) cancels that.
+        """
         self.config_entry.async_create_background_task(
-            self.hass, self.async_request_refresh(), "kwikset refresh"
+            self.hass, self.async_refresh(), "kwikset refresh"
         )
 
     @override

@@ -25,27 +25,17 @@ from custom_components.kwikset.coordinator import (
     HISTORY_SIZE,
 )
 from homeassistant.components.lock import LockState
-from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
-from .common import MOCK_DEVICE_ID, LiveUpdates, device_event, load_model
+from .common import MOCK_DEVICE_ID, LiveUpdates, device_event, load_model, reauth_flows
 
 LOCK_ENTITY = "lock.lock_1"
 NEW_DEVICE_ID = "device-0002"
 
 pytestmark = pytest.mark.usefixtures("mock_setup_library")
-
-
-def _reauth_flows(hass: HomeAssistant, entry: MockConfigEntry) -> int:
-    """Return how many reauth flows are open for ``entry``."""
-    return sum(
-        1
-        for flow in hass.config_entries.flow.async_progress()
-        if flow["context"]["source"] == SOURCE_REAUTH
-        and flow["context"].get("entry_id") == entry.entry_id
-    )
 
 
 def _with_new_lock(home: HomeDevices) -> HomeDevices:
@@ -99,7 +89,7 @@ async def test_first_refresh_fails(
     await hass.async_block_till_done()
 
     assert mock_config_entry.state is state
-    assert _reauth_flows(hass, mock_config_entry) == (
+    assert reauth_flows(hass, mock_config_entry) == (
         1 if state is ConfigEntryState.SETUP_ERROR else 0
     )
     mock_client.close.assert_awaited_once()
@@ -201,7 +191,7 @@ async def test_live_history_read_refused_starts_reauth(
     live_updates.push(device_event(devicestatus="Unlocked"))
     await _advance(hass, freezer, timedelta(seconds=HISTORY_COOLDOWN + 1))
 
-    assert _reauth_flows(hass, init_integration) == 1
+    assert reauth_flows(hass, init_integration) == 1
 
 
 @pytest.mark.usefixtures("init_integration")
@@ -218,6 +208,33 @@ async def test_live_update_for_unknown_lock_reads_the_home(
 
     assert mock_client.homes.get_devices.await_count == 2
     assert hass.states.get("lock.lock_2") is not None
+
+
+@pytest.mark.usefixtures("init_integration")
+async def test_live_update_for_another_home_is_ignored(
+    hass: HomeAssistant, mock_client: AsyncMock, live_updates: LiveUpdates
+) -> None:
+    """The subscription covers every Home; another Home's Lock reads nothing here."""
+    live_updates.push(device_event(NEW_DEVICE_ID, devicestatus="Unlocked"))
+    await hass.async_block_till_done()
+
+    mock_client.homes.get_devices.assert_awaited_once()
+    assert hass.states.get("lock.lock_2") is None
+
+
+@pytest.mark.usefixtures("init_integration")
+async def test_live_removal_reads_the_home(
+    hass: HomeAssistant, mock_client: AsyncMock, live_updates: LiveUpdates
+) -> None:
+    """A Lock removed live is gone once the Home's device list is read again."""
+    home = mock_client.homes.get_devices.return_value
+    mock_client.homes.get_devices.return_value = dataclasses.replace(home, locks=[])
+
+    live_updates.push(device_event(operationtype="RemoveDevice"))
+    await hass.async_block_till_done()
+
+    assert mock_client.homes.get_devices.await_count == 2
+    assert hass.states.get(LOCK_ENTITY) is None
 
 
 async def test_polls_every_15_minutes_while_connected(
@@ -252,13 +269,11 @@ async def test_reconnecting_polls_at_the_refresh_interval(
 
     The interval is the option held to 30 to 900 seconds; 0.8 once allowed 15.
     """
+    mock_config_entry.add_to_hass(hass)
     if option is not None:
-        mock_config_entry.add_to_hass(hass)
         hass.config_entries.async_update_entry(
             mock_config_entry, options={CONF_REFRESH_INTERVAL: option}
         )
-    else:
-        mock_config_entry.add_to_hass(hass)
     await hass.config_entries.async_setup(mock_config_entry.entry_id)
     await hass.async_block_till_done()
 
@@ -334,7 +349,7 @@ async def test_auth_failed_starts_reauth(
     live_updates.set_state(ConnectionState.AUTH_FAILED)
     await hass.async_block_till_done()
 
-    assert _reauth_flows(hass, init_integration) == 1
+    assert reauth_flows(hass, init_integration) == 1
 
 
 @pytest.mark.parametrize(
@@ -372,7 +387,7 @@ async def test_poll_refused_starts_reauth(
 
     await _advance(hass, freezer, CONNECTED_INTERVAL)
 
-    assert _reauth_flows(hass, init_integration) == 1
+    assert reauth_flows(hass, init_integration) == 1
 
 
 async def test_new_lock_is_added(
@@ -404,14 +419,7 @@ async def test_lock_leaving_is_removed(
     device_registry: dr.DeviceRegistry,
     entity_registry: er.EntityRegistry,
 ) -> None:
-    """A Lock gone from the Home loses its device and entities; one coming back returns.
-
-    A device that is not a Lock (the Home's, in a later slice) is kept.
-    """
-    home_device = device_registry.async_get_or_create(
-        config_entry_id=init_integration.entry_id,
-        identifiers={(DOMAIN, init_integration.unique_id or "")},
-    )
+    """A Lock gone from the Home loses its device and entities; one coming back returns."""
     home = mock_client.homes.get_devices.return_value
     mock_client.homes.get_devices.return_value = dataclasses.replace(home, locks=[])
 
@@ -421,7 +429,6 @@ async def test_lock_leaving_is_removed(
         (DOMAIN, MOCK_DEVICE_ID), init_integration.entry_id
     )
     assert entity_registry.async_get(LOCK_ENTITY) is None
-    assert device_registry.async_get(home_device.id) is not None
 
     mock_client.homes.get_devices.return_value = home
     await _advance(hass, freezer, CONNECTED_INTERVAL)

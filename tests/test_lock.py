@@ -26,13 +26,13 @@ from homeassistant.components.lock import (
     SERVICE_UNLOCK,
     LockState,
 )
-from homeassistant.config_entries import SOURCE_REAUTH
 from homeassistant.const import ATTR_ENTITY_ID, STATE_UNKNOWN, Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.core import Event, EventStateChangedData, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.event import async_track_state_change_event
 
-from .common import MOCK_DEVICE_ID, LiveUpdates, device_event
+from .common import MOCK_DEVICE_ID, LiveUpdates, device_event, reauth_flows
 
 LOCK_ENTITY = "lock.lock_1"
 
@@ -74,7 +74,7 @@ async def test_entities(
 
 
 @pytest.mark.parametrize(
-    ("status", "state"),
+    ("lock_status", "state"),
     [
         ("Jammed", LockState.JAMMED),
         ("Unknown", STATE_UNKNOWN),
@@ -83,10 +83,10 @@ async def test_entities(
 )
 @pytest.mark.usefixtures("init_integration")
 async def test_lock_status(
-    hass: HomeAssistant, live_updates: LiveUpdates, status: str, state: str
+    hass: HomeAssistant, live_updates: LiveUpdates, lock_status: str, state: str
 ) -> None:
-    """Each Lock status shows as its lock state."""
-    live_updates.push(device_event(devicestatus=status))
+    """Each Lock status shows as the entity's state."""
+    live_updates.push(device_event(devicestatus=lock_status))
     await hass.async_block_till_done()
 
     assert _state(hass) == state
@@ -102,7 +102,7 @@ async def test_unlock_then_confirmed(
     mock_client.commands.unlock.assert_awaited_once_with(MOCK_DEVICE_ID)
     assert _state(hass) == LockState.UNLOCKED
 
-    # A live update that doesn't carry the new status yet doesn't undo it
+    # A live update that doesn't carry the new Lock status yet doesn't undo it
     live_updates.push(device_event(batterypercentage=44))
     await hass.async_block_till_done()
     assert _state(hass) == LockState.UNLOCKED
@@ -158,6 +158,7 @@ async def test_unconfirmed_command_refreshes_once(
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
     assert mock_client.homes.get_devices.await_count == 1
+    assert _state(hass) == LockState.UNLOCKED
 
     freezer.tick(timedelta(seconds=2))
     async_fire_time_changed(hass)
@@ -218,12 +219,9 @@ async def test_refused_command(
 
     assert raised.value.translation_key == key
     assert _state(hass) == LockState.LOCKED
-    reauth = [
-        flow
-        for flow in hass.config_entries.flow.async_progress()
-        if flow["context"]["source"] == SOURCE_REAUTH
-    ]
-    assert len(reauth) == (1 if key == "reauth_required" else 0)
+    assert reauth_flows(hass, init_integration) == (
+        1 if key == "reauth_required" else 0
+    )
 
 
 async def test_command_failed_carries_the_reason(
@@ -254,4 +252,48 @@ async def test_unload_while_waiting(
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
 
+    mock_client.homes.get_devices.assert_awaited_once()
+
+
+@pytest.mark.usefixtures("init_integration")
+async def test_command_writes_no_stale_state(hass: HomeAssistant) -> None:
+    """An unlock goes unlocking, then unlocked, never back through locked."""
+    states: list[str] = []
+
+    @callback
+    def _record(event: Event[EventStateChangedData]) -> None:
+        if (new := event.data["new_state"]) is not None:
+            states.append(new.state)
+
+    async_track_state_change_event(hass, LOCK_ENTITY, _record)
+    await _call(hass, SERVICE_UNLOCK)
+
+    assert states == [LockState.UNLOCKING, LockState.UNLOCKED]
+
+
+async def test_confirmed_during_command_does_not_wait(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    init_integration: MockConfigEntry,
+    mock_client: AsyncMock,
+    live_updates: LiveUpdates,
+) -> None:
+    """A live update that confirms while the command is out ends the wait at once.
+
+    A later Lock status then shows straight away, and no refresh follows.
+    """
+
+    async def _unlock(device_id: str) -> None:
+        live_updates.push(device_event(device_id, devicestatus="Unlocked"))
+
+    mock_client.commands.unlock.side_effect = _unlock
+    await _call(hass, SERVICE_UNLOCK)
+
+    live_updates.push(device_event(devicestatus="Locked"))
+    await hass.async_block_till_done()
+    assert _state(hass) == LockState.LOCKED
+
+    freezer.tick(timedelta(seconds=CONFIRM_TIMEOUT + 1))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
     mock_client.homes.get_devices.assert_awaited_once()

@@ -8,6 +8,7 @@ from aiokwikset import LockStatus
 
 from homeassistant.components.lock import LockEntity
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.event import async_call_later
 
@@ -39,9 +40,9 @@ class KwiksetLock(KwiksetEntity, LockEntity):
     """Locks and unlocks a Lock, and shows its Lock status.
 
     After a command the entity shows the Lock status it asked for straight away. A live
-    update with that status confirms it; until one does, other updates leave it
-    showing. With no confirmation within 30 seconds the coordinator reads the Home
-    once, and whatever that reports is shown.
+    update with that Lock status confirms it; until one does, other updates (and a
+    stale Lock status) leave it showing, except a jam. With no confirmation within
+    CONFIRM_TIMEOUT the coordinator reads the Home once, and what that reports shows.
     """
 
     # The Lock's main entity takes the device's name
@@ -57,22 +58,25 @@ class KwiksetLock(KwiksetEntity, LockEntity):
     @callback
     @override
     def _async_update_attrs(self, lock: KwiksetLockData) -> None:
-        status = lock.device.lock_status
+        lock_status = lock.device.lock_status
         if self._expected is not None:
-            if status is not self._expected and status is not LockStatus.JAMMED:
+            if (
+                lock_status is not self._expected
+                and lock_status is not LockStatus.JAMMED
+            ):
                 return
             self._async_stop_waiting()
-        self._async_show(status)
+        self._async_show(lock_status)
 
     @callback
-    def _async_show(self, status: LockStatus | None) -> None:
+    def _async_show(self, lock_status: LockStatus | None) -> None:
         """Show a Lock status; unknown and missing leave the state unknown."""
         self._attr_is_locked = (
             None
-            if status is None or status is LockStatus.UNKNOWN
-            else status is LockStatus.LOCKED
+            if lock_status is None or lock_status is LockStatus.UNKNOWN
+            else lock_status is LockStatus.LOCKED
         )
-        self._attr_is_jammed = status is LockStatus.JAMMED
+        self._attr_is_jammed = lock_status is LockStatus.JAMMED
 
     @override
     async def async_lock(self, **kwargs: Any) -> None:
@@ -98,22 +102,30 @@ class KwiksetLock(KwiksetEntity, LockEntity):
         self.async_write_ha_state()
         try:
             await self.async_send_command(command)
-        finally:
+        except HomeAssistantError:
             self._attr_is_locking = self._attr_is_unlocking = False
             self.async_write_ha_state()
+            raise
+        self._attr_is_locking = self._attr_is_unlocking = False
         self._async_stop_waiting()
-        self._expected = expected
-        self._async_show(expected)
-        self._cancel_confirm = async_call_later(
-            self.hass, CONFIRM_TIMEOUT, self._async_confirm_timed_out
-        )
+        lock = self.lock_data
+        if lock is not None and lock.device.lock_status is expected:
+            # A live update confirmed it while the command was out
+            self._async_show(expected)
+        else:
+            self._expected = expected
+            self._async_show(expected)
+            self._cancel_confirm = async_call_later(
+                self.hass, CONFIRM_TIMEOUT, self._async_confirm_timed_out
+            )
         self.async_write_ha_state()
 
     async def _async_confirm_timed_out(self, _now: datetime) -> None:
-        """Read the Home again; what it reports replaces the expected status."""
+        """Read the Home again; what it reports replaces the expected Lock status."""
         self._cancel_confirm = None
         self._expected = None
-        await self.coordinator.async_request_refresh()
+        # Not async_request_refresh: its cooldown could skip this one read
+        await self.coordinator.async_refresh()
         # Unchanged data doesn't reach the entity, so show it here
         if (lock := self.lock_data) is not None:
             self._async_show(lock.device.lock_status)

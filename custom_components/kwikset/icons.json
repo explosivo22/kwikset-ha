@@ -1,18 +1,1 @@
-{
-  "entity": {
-    "lock": {
-      "lock": {
-        "default": "mdi:lock",
-        "state": {
-          "locked": "mdi:lock",
-          "unlocked": "mdi:lock-open",
-          "locking": "mdi:lock-clock",
-          "unlocking": "mdi:lock-clock",
-          "jammed": "mdi:lock-alert",
-          "open": "mdi:lock-open-variant",
-          "opening": "mdi:lock-clock"
-        }
-      }
-    }
-  }
-}
+{}

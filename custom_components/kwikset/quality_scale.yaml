@@ -74,7 +74,7 @@ rules:
     comment: Slice 5.
   config-entry-unloading:
     status: done
-    comment: Unload stops the subscription and state listener, then closes the client and the auth.
+    comment: Unload stops the subscription, removes the state listener and closes the client and the auth, all registered with async_on_unload.
   docs-configuration-parameters:
     status: todo
     comment: Slice 8.
@@ -154,7 +154,7 @@ rules:
     comment: Slices 2 to 7, with each exception they add.
   icon-translations:
     status: todo
-    comment: Slice 4; slice 3's lock icons are in icons.json.
+    comment: Slice 4; slice 3's entities use their domain's icons.
   reconfiguration-flow:
     status: done
     comment: reconfigure signs in with this or another account that shares the Home.

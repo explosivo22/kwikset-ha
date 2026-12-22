@@ -15,6 +15,10 @@ from aiokwikset import (
     SubscriptionError,
     TokenSet,
 )
+from pytest_homeassistant.common import MockConfigEntry
+
+from homeassistant.config_entries import SOURCE_REAUTH
+from homeassistant.core import HomeAssistant
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures" / "aiokwikset"
 
@@ -123,7 +127,7 @@ def device_event(device_id: str = MOCK_DEVICE_ID, **wire: Any) -> DeviceEvent:
     return DeviceEvent.from_api({"email": MOCK_EMAIL, "deviceid": device_id, **wire})
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class LiveUpdates:
     """Drives the callbacks the integration gave the mocked subscription manager."""
 
@@ -140,3 +144,13 @@ class LiveUpdates:
     def fail(self, err: SubscriptionError) -> None:
         """Report an error for the device subscription."""
         self.client.subscriptions.subscribe_device.call_args.kwargs["on_error"](err)
+
+
+def reauth_flows(hass: HomeAssistant, entry: MockConfigEntry) -> int:
+    """Return how many reauth flows are open for ``entry``."""
+    return sum(
+        1
+        for flow in hass.config_entries.flow.async_progress()
+        if flow["context"]["source"] == SOURCE_REAUTH
+        and flow["context"].get("entry_id") == entry.entry_id
+    )
