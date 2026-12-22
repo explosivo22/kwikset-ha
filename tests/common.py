@@ -6,7 +6,7 @@ import logging
 from pathlib import Path
 from typing import Any, Protocol, Self, override
 
-from aiokwikset import TokenSet
+from aiokwikset import MFAChallenge, TokenSet
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures" / "aiokwikset"
 
@@ -21,6 +21,15 @@ MOCK_TOKENS = TokenSet(
     id_token="mock-id-token",
     access_token="mock-access-token",
     refresh_token="mock-refresh-token",
+)
+
+# A pending MFA challenge as the broker opens one: a code went out by email
+MOCK_CHALLENGE = MFAChallenge(
+    session="mock-session",
+    username=MOCK_EMAIL,
+    mediums=("phone", "email"),
+    medium="email",
+    _password="test-password",
 )
 
 
@@ -64,6 +73,8 @@ def load_models[M: ApiModel](model: type[M], name: str) -> list[M]:
 
 
 USAGE_REPORT = "Detected that custom integration 'kwikset'"
+# The logger HA reports a config entry that failed to set up or migrate on
+CONFIG_ENTRIES_LOGGER = "homeassistant.config_entries"
 
 
 class UsageReports(logging.Handler):
@@ -79,3 +90,16 @@ class UsageReports(logging.Handler):
         message = record.getMessage()
         if message.startswith(USAGE_REPORT):
             self.messages.append(message)
+
+
+class ErrorLogs(logging.Handler):
+    """Collects the error-level records of the loggers it is attached to."""
+
+    def __init__(self) -> None:
+        """Start with no records."""
+        super().__init__(logging.ERROR)
+        self.messages: list[str] = []
+
+    @override
+    def emit(self, record: logging.LogRecord) -> None:
+        self.messages.append(record.getMessage())

@@ -1,3 +1,100 @@
 {
-  "title": "Kwikset 智慧鎖"
+  "title": "Kwikset Smart Locks",
+  "config": {
+    "step": {
+      "user": {
+        "title": "登入 Kwikset",
+        "description": "使用你在 Kwikset 或 Weiser App 中使用的帳號登入。",
+        "data": {
+          "email": "電子郵件",
+          "password": "密碼"
+        },
+        "data_description": {
+          "email": "你的 Kwikset 或 Weiser 帳號的電子郵件地址。",
+          "password": "你的 Kwikset 或 Weiser 帳號的密碼。Home Assistant 不會儲存它。"
+        }
+      },
+      "mfa": {
+        "title": "輸入驗證碼",
+        "description": "Kwikset 已透過簡訊或電子郵件傳送驗證碼。請在下方輸入，或勾選此方塊以傳送新的驗證碼。",
+        "data": {
+          "code": "驗證碼",
+          "resend": "傳送新驗證碼"
+        },
+        "data_description": {
+          "code": "Kwikset 傳送的訊息中的驗證碼。",
+          "resend": "傳送新驗證碼，而不是輸入驗證碼。它會以與上次相同的方式傳送。"
+        }
+      },
+      "select_home": {
+        "title": "選擇家庭",
+        "description": "選擇要新增的家庭。若要新增另一個家庭，請再次新增此整合。",
+        "data": {
+          "conf_home_id": "家庭"
+        },
+        "data_description": {
+          "conf_home_id": "Home Assistant 控制其門鎖的家庭。"
+        }
+      },
+      "reauth_confirm": {
+        "title": "重新登入",
+        "description": "Kwikset 不再接受已儲存的登入。請使用有權存取此家庭的帳號重新登入。",
+        "data": {
+          "email": "電子郵件",
+          "password": "密碼"
+        },
+        "data_description": {
+          "email": "你的 Kwikset 或 Weiser 帳號的電子郵件地址。",
+          "password": "你的 Kwikset 或 Weiser 帳號的密碼。Home Assistant 不會儲存它。"
+        }
+      },
+      "reconfigure": {
+        "title": "變更帳號",
+        "description": "使用此帳號或其他有權存取此家庭的帳號登入。",
+        "data": {
+          "email": "電子郵件",
+          "password": "密碼"
+        },
+        "data_description": {
+          "email": "你的 Kwikset 或 Weiser 帳號的電子郵件地址。",
+          "password": "你的 Kwikset 或 Weiser 帳號的密碼。Home Assistant 不會儲存它。"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "電子郵件或密碼錯誤。",
+      "invalid_mfa": "驗證碼錯誤或已過期。請輸入最新的驗證碼，或要求傳送新的驗證碼。",
+      "cannot_connect": "無法連線到 Kwikset 雲端。請檢查網路連線後再試一次。",
+      "unknown": "Kwikset 雲端傳回了非預期的錯誤。請稍後再試。"
+    },
+    "abort": {
+      "already_configured": "此家庭已新增。",
+      "no_available_homes": "此帳號中的所有家庭皆已新增。",
+      "wrong_account": "此帳號無權存取此項目的家庭。請使用有權存取的帳號登入。"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Kwikset 選項",
+        "data": {
+          "refresh_interval": "更新間隔"
+        },
+        "data_description": {
+          "refresh_interval": "即時更新重新連線期間向 Kwikset 雲端查詢更新的頻率，單位為秒（30 到 900）。"
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "reauth_required": {
+      "message": "Kwikset 不再接受已儲存的登入。請重新登入。"
+    },
+    "cannot_connect": {
+      "message": "無法連線到 Kwikset 雲端。"
+    },
+    "api_error": {
+      "message": "Kwikset 雲端傳回錯誤：{error}"
+    }
+  }
 }

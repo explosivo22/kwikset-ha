@@ -1,3 +1,100 @@
 {
-  "title": "Kwikset Smart Locks"
+  "title": "Kwikset Smart Locks",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Sign in to Kwikset",
+        "description": "Sign in with the account you use in the Kwikset or Weiser app.",
+        "data": {
+          "email": "Email",
+          "password": "Password"
+        },
+        "data_description": {
+          "email": "The email address of your Kwikset or Weiser account.",
+          "password": "The password of your Kwikset or Weiser account. Home Assistant does not store it."
+        }
+      },
+      "mfa": {
+        "title": "Enter the verification code",
+        "description": "Kwikset sent a verification code by text message or email. Enter it below, or tick the box to have a new code sent.",
+        "data": {
+          "code": "Verification code",
+          "resend": "Send a new code"
+        },
+        "data_description": {
+          "code": "The code from the message Kwikset sent.",
+          "resend": "Send a new code instead of entering one. It goes the same way as the last one."
+        }
+      },
+      "select_home": {
+        "title": "Choose a home",
+        "description": "Choose the home to add. To add another home, add the integration again.",
+        "data": {
+          "conf_home_id": "Home"
+        },
+        "data_description": {
+          "conf_home_id": "The home whose locks Home Assistant controls."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Sign in again",
+        "description": "Kwikset no longer accepts the saved sign-in. Sign in again with an account that has access to this home.",
+        "data": {
+          "email": "Email",
+          "password": "Password"
+        },
+        "data_description": {
+          "email": "The email address of your Kwikset or Weiser account.",
+          "password": "The password of your Kwikset or Weiser account. Home Assistant does not store it."
+        }
+      },
+      "reconfigure": {
+        "title": "Change the account",
+        "description": "Sign in with this or another account that has access to this home.",
+        "data": {
+          "email": "Email",
+          "password": "Password"
+        },
+        "data_description": {
+          "email": "The email address of your Kwikset or Weiser account.",
+          "password": "The password of your Kwikset or Weiser account. Home Assistant does not store it."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "The email or password is wrong.",
+      "invalid_mfa": "The verification code is wrong or has expired. Enter the latest code, or have a new one sent.",
+      "cannot_connect": "Could not reach the Kwikset cloud. Check your internet connection and try again.",
+      "unknown": "The Kwikset cloud returned an unexpected error. Try again later."
+    },
+    "abort": {
+      "already_configured": "This home is already added.",
+      "no_available_homes": "Every home in this account is already added.",
+      "wrong_account": "This account has no access to the home of this entry. Sign in with an account that does."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Kwikset options",
+        "data": {
+          "refresh_interval": "Refresh interval"
+        },
+        "data_description": {
+          "refresh_interval": "How often to ask the Kwikset cloud for lock updates while live updates are reconnecting, in seconds (30 to 900)."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "reauth_required": {
+      "message": "Kwikset no longer accepts the saved sign-in. Sign in again."
+    },
+    "cannot_connect": {
+      "message": "Could not reach the Kwikset cloud."
+    },
+    "api_error": {
+      "message": "The Kwikset cloud returned an error: {error}"
+    }
+  }
 }

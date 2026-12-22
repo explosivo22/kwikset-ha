@@ -15,6 +15,7 @@ from .common import (
     MOCK_HOME_ID,
     MOCK_TOKENS,
     USAGE_REPORT,
+    ErrorLogs,
     UsageReports,
     load_body,
     load_model,
@@ -101,3 +102,17 @@ def test_usage_reports_collects_only_this_integrations_reports() -> None:
         logger.removeHandler(handler)
 
     assert handler.messages == [f"{USAGE_REPORT} uses a deprecated API"]
+
+
+def test_error_logs_collects_only_errors() -> None:
+    """Only error-level records are collected."""
+    handler = ErrorLogs()
+    logger = logging.getLogger("test_error_logs")
+    logger.addHandler(handler)
+    try:
+        logger.warning("Not ready yet")
+        logger.error("Setup failed for %s", "an entry")
+    finally:
+        logger.removeHandler(handler)
+
+    assert handler.messages == ["Setup failed for an entry"]

@@ -20,11 +20,11 @@ rules:
     status: todo
     comment: Slice 3 adds coordinator.py and entity.py.
   config-flow:
-    status: todo
-    comment: Slice 2 builds the config flow; the skeleton only declares VERSION 7.
+    status: done
+    comment: Every field has a selector and a data_description; options use OptionsFlowWithReload.
   config-flow-test-coverage:
-    status: todo
-    comment: Slice 2.
+    status: done
+    comment: tests/test_config_flow.py covers every step and error, with recovery after each.
   dependency-transparency:
     status: done
     comment: aiokwikset is pinned in manifest.json and published on PyPI.
@@ -56,17 +56,17 @@ rules:
     status: todo
     comment: Slice 3.
   runtime-data:
-    status: todo
-    comment: Slice 3.
+    status: done
+    comment: KwiksetRuntimeData in entry.runtime_data; slice 3 adds the coordinator to it.
   test-before-configure:
-    status: todo
-    comment: Slice 2.
+    status: done
+    comment: The flow signs in and lists the account's Homes before it creates an entry.
   test-before-setup:
-    status: todo
-    comment: Slice 3.
+    status: done
+    comment: Setup reads the signed-in user first and raises ConfigEntryAuthFailed or ConfigEntryNotReady.
   unique-config-entry:
-    status: todo
-    comment: Slice 2.
+    status: done
+    comment: The unique ID is the Home ID; configured Homes are not offered again.
 
   # Silver
   action-exceptions:
@@ -94,8 +94,8 @@ rules:
     status: todo
     comment: Slice 3.
   reauthentication-flow:
-    status: todo
-    comment: Slice 2.
+    status: done
+    comment: reauth_confirm signs in again, with MFA, and aborts if the account lacks the Home.
   test-coverage:
     status: done
     comment: CI fails below 95% branch coverage (pyproject.toml [tool.coverage]).
@@ -156,8 +156,8 @@ rules:
     status: todo
     comment: Slices 3 and 4.
   reconfiguration-flow:
-    status: todo
-    comment: Slice 2.
+    status: done
+    comment: reconfigure signs in with this or another account that shares the Home.
   repair-issues:
     status: todo
     comment: Slice 7 raises the set_autolock deprecation issue.
@@ -170,8 +170,8 @@ rules:
     status: done
     comment: aiokwikset is asyncio and aiohttp throughout.
   inject-websession:
-    status: todo
-    comment: Slices 2 and 3 pass HA's shared session to KwiksetAuth and KwiksetClient.
+    status: done
+    comment: The flow and setup pass HA's shared session to KwiksetAuth and KwiksetClient.
   strict-typing:
     status: done
     comment: The package ships py.typed, and CI blocks on mypy --strict.

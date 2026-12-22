@@ -1,3 +1,100 @@
 {
-  "title": "Kwikset Smart Locks"
+  "title": "Kwikset Smart Locks",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Zaloguj się do Kwikset",
+        "description": "Zaloguj się na konto, którego używasz w aplikacji Kwikset lub Weiser.",
+        "data": {
+          "email": "E-mail",
+          "password": "Hasło"
+        },
+        "data_description": {
+          "email": "Adres e-mail Twojego konta Kwikset lub Weiser.",
+          "password": "Hasło Twojego konta Kwikset lub Weiser. Home Assistant go nie przechowuje."
+        }
+      },
+      "mfa": {
+        "title": "Wpisz kod weryfikacyjny",
+        "description": "Kwikset wysłał kod weryfikacyjny SMS-em lub e-mailem. Wpisz go poniżej lub zaznacz pole, aby otrzymać nowy kod.",
+        "data": {
+          "code": "Kod weryfikacyjny",
+          "resend": "Wyślij nowy kod"
+        },
+        "data_description": {
+          "code": "Kod z wiadomości wysłanej przez Kwikset.",
+          "resend": "Wysyła nowy kod zamiast wpisywania obecnego. Przyjdzie tą samą drogą co poprzedni."
+        }
+      },
+      "select_home": {
+        "title": "Wybierz dom",
+        "description": "Wybierz dom do dodania. Aby dodać kolejny dom, dodaj integrację ponownie.",
+        "data": {
+          "conf_home_id": "Dom"
+        },
+        "data_description": {
+          "conf_home_id": "Dom, którego zamkami steruje Home Assistant."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Zaloguj się ponownie",
+        "description": "Kwikset nie akceptuje już zapisanego logowania. Zaloguj się ponownie na konto z dostępem do tego domu.",
+        "data": {
+          "email": "E-mail",
+          "password": "Hasło"
+        },
+        "data_description": {
+          "email": "Adres e-mail Twojego konta Kwikset lub Weiser.",
+          "password": "Hasło Twojego konta Kwikset lub Weiser. Home Assistant go nie przechowuje."
+        }
+      },
+      "reconfigure": {
+        "title": "Zmień konto",
+        "description": "Zaloguj się na to lub inne konto z dostępem do tego domu.",
+        "data": {
+          "email": "E-mail",
+          "password": "Hasło"
+        },
+        "data_description": {
+          "email": "Adres e-mail Twojego konta Kwikset lub Weiser.",
+          "password": "Hasło Twojego konta Kwikset lub Weiser. Home Assistant go nie przechowuje."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Adres e-mail lub hasło są nieprawidłowe.",
+      "invalid_mfa": "Kod weryfikacyjny jest nieprawidłowy lub wygasł. Wpisz najnowszy kod albo poproś o nowy.",
+      "cannot_connect": "Nie można połączyć się z chmurą Kwikset. Sprawdź połączenie z internetem i spróbuj ponownie.",
+      "unknown": "Chmura Kwikset zwróciła nieoczekiwany błąd. Spróbuj ponownie później."
+    },
+    "abort": {
+      "already_configured": "Ten dom jest już dodany.",
+      "no_available_homes": "Wszystkie domy z tego konta są już dodane.",
+      "wrong_account": "To konto nie ma dostępu do domu tego wpisu. Zaloguj się na konto, które go ma."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opcje Kwikset",
+        "data": {
+          "refresh_interval": "Interwał odświeżania"
+        },
+        "data_description": {
+          "refresh_interval": "Jak często pytać chmurę Kwikset o zmiany, gdy aktualizacje na żywo ponownie się łączą, w sekundach (od 30 do 900)."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "reauth_required": {
+      "message": "Kwikset nie akceptuje już zapisanego logowania. Zaloguj się ponownie."
+    },
+    "cannot_connect": {
+      "message": "Nie można połączyć się z chmurą Kwikset."
+    },
+    "api_error": {
+      "message": "Chmura Kwikset zwróciła błąd: {error}"
+    }
+  }
 }

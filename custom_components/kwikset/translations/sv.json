@@ -1,3 +1,100 @@
 {
-  "title": "Kwikset Smart Locks"
+  "title": "Kwikset Smart Locks",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Logga in på Kwikset",
+        "description": "Logga in med kontot du använder i Kwikset- eller Weiser-appen.",
+        "data": {
+          "email": "E-post",
+          "password": "Lösenord"
+        },
+        "data_description": {
+          "email": "E-postadressen till ditt Kwikset- eller Weiser-konto.",
+          "password": "Lösenordet till ditt Kwikset- eller Weiser-konto. Home Assistant sparar det inte."
+        }
+      },
+      "mfa": {
+        "title": "Ange verifieringskoden",
+        "description": "Kwikset skickade en verifieringskod via sms eller e-post. Ange den nedan, eller markera rutan för att få en ny kod.",
+        "data": {
+          "code": "Verifieringskod",
+          "resend": "Skicka en ny kod"
+        },
+        "data_description": {
+          "code": "Koden i meddelandet som Kwikset skickade.",
+          "resend": "Skicka en ny kod i stället för att ange en. Den kommer på samma sätt som den förra."
+        }
+      },
+      "select_home": {
+        "title": "Välj ett hem",
+        "description": "Välj hemmet som ska läggas till. Lägg till integrationen igen för att lägga till ett till hem.",
+        "data": {
+          "conf_home_id": "Hem"
+        },
+        "data_description": {
+          "conf_home_id": "Hemmet vars lås Home Assistant styr."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Logga in igen",
+        "description": "Kwikset godtar inte längre den sparade inloggningen. Logga in igen med ett konto som har åtkomst till det här hemmet.",
+        "data": {
+          "email": "E-post",
+          "password": "Lösenord"
+        },
+        "data_description": {
+          "email": "E-postadressen till ditt Kwikset- eller Weiser-konto.",
+          "password": "Lösenordet till ditt Kwikset- eller Weiser-konto. Home Assistant sparar det inte."
+        }
+      },
+      "reconfigure": {
+        "title": "Byt konto",
+        "description": "Logga in med det här eller ett annat konto som har åtkomst till det här hemmet.",
+        "data": {
+          "email": "E-post",
+          "password": "Lösenord"
+        },
+        "data_description": {
+          "email": "E-postadressen till ditt Kwikset- eller Weiser-konto.",
+          "password": "Lösenordet till ditt Kwikset- eller Weiser-konto. Home Assistant sparar det inte."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "E-postadressen eller lösenordet är fel.",
+      "invalid_mfa": "Verifieringskoden är fel eller har gått ut. Ange den senaste koden eller be om en ny.",
+      "cannot_connect": "Det gick inte att nå Kwikset-molnet. Kontrollera internetanslutningen och försök igen.",
+      "unknown": "Kwikset-molnet returnerade ett oväntat fel. Försök igen senare."
+    },
+    "abort": {
+      "already_configured": "Det här hemmet är redan tillagt.",
+      "no_available_homes": "Alla hem i det här kontot är redan tillagda.",
+      "wrong_account": "Det här kontot har ingen åtkomst till hemmet för den här posten. Logga in med ett konto som har det."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Kwikset-alternativ",
+        "data": {
+          "refresh_interval": "Uppdateringsintervall"
+        },
+        "data_description": {
+          "refresh_interval": "Hur ofta Kwikset-molnet tillfrågas medan liveuppdateringar återansluter, i sekunder (30 till 900)."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "reauth_required": {
+      "message": "Kwikset godtar inte längre den sparade inloggningen. Logga in igen."
+    },
+    "cannot_connect": {
+      "message": "Det gick inte att nå Kwikset-molnet."
+    },
+    "api_error": {
+      "message": "Kwikset-molnet returnerade ett fel: {error}"
+    }
+  }
 }
