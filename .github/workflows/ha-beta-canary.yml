@@ -52,26 +52,9 @@ jobs:
           uv pip install --system --prerelease=if-necessary-or-explicit "pytest-homeassistant[bluetooth]==$version"
           echo "Testing against Home Assistant **$version**." >> "$GITHUB_STEP_SUMMARY"
 
-      # Every gate runs even when an earlier one fails, so one run shows them all
-      - name: Run ruff check
-        if: ${{ !cancelled() }}
-        run: ruff check custom_components/kwikset tests/ script/
-
-      - name: Run ruff format check
-        if: ${{ !cancelled() }}
-        run: ruff format --check custom_components/kwikset tests/ script/
-
-      - name: Run mypy --strict
-        if: ${{ !cancelled() }}
-        run: mypy --strict custom_components/kwikset tests/ script/
-
-      - name: Run pytest with coverage
-        if: ${{ !cancelled() }}
-        run: pytest tests/ -v --tb=short --cov --cov-report=term-missing --cov-report=json
-
-      - name: Check coverage per module
-        if: ${{ !cancelled() }}
-        run: python script/check_coverage.py coverage.json
+      # gate.sh runs every gate even when an earlier one fails
+      - name: Run the gate
+        run: script/gate.sh
 
   hassfest:
     runs-on: ubuntu-latest

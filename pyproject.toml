@@ -263,6 +263,7 @@ property-decorators = ["propcache.api.cached_property"]
 # extra_checks = false, which --strict, run in CI, turns back on.
 python_version = "3.14"
 platform = "linux"
+# Ours: plain `mypy` runs as strictly as CI's `mypy --strict`
 strict = true
 show_error_codes = true
 follow_imports = "normal"

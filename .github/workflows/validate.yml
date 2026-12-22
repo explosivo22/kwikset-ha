@@ -29,13 +29,13 @@ env:
 
 jobs:
   # ============================================================================
-  # Lint Job - Must pass before any other jobs run
-  # ruff for linting and formatting, mypy --strict for typing; all three block
-  # (CODING_STANDARDS.md §2-3)
+  # Gate Job - ruff, ruff format, mypy --strict, pytest with coverage (total and
+  # per module): script/gate.sh, the one definition of the gate. Must pass
+  # before the validators run.
   # ============================================================================
-  lint:
+  gate:
     runs-on: ubuntu-latest
-    name: Lint & Type Check
+    name: Gate (lint, types, tests, coverage)
     steps:
       - name: Checkout the repository
         uses: actions/checkout@v4
@@ -52,56 +52,17 @@ jobs:
         run: |
           uv pip install --system -r requirements_dev.txt
 
-      - name: Run ruff check
-        run: ruff check custom_components/kwikset tests/ script/
-
-      - name: Run ruff format check
-        run: ruff format --check custom_components/kwikset tests/ script/
-
-      - name: Run mypy --strict
-        run: mypy --strict custom_components/kwikset tests/ script/
-
-  # ============================================================================
-  # Test Job - Runs pytest with branch coverage; fails when the total or any
-  # module is below the fail_under in pyproject.toml [tool.coverage.report]
-  # Depends on lint passing first
-  # ============================================================================
-  test:
-    runs-on: ubuntu-latest
-    name: Run Tests
-    needs: lint
-    steps:
-      - name: Checkout the repository
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: ${{ env.PYTHON_VERSION }}
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@v4
-
-      - name: Install dependencies
-        run: |
-          uv pip install --system -r requirements_dev.txt
-
-      - name: Run pytest with coverage
-        run: pytest tests/ -v --tb=short --cov --cov-report=term-missing --cov-report=json
-
-      # fail_under checks only the total; hold every module to it as well
-      - name: Check coverage per module
-        if: ${{ !cancelled() }}
-        run: python script/check_coverage.py coverage.json
+      - name: Run the gate
+        run: script/gate.sh
 
   # ============================================================================
   # Hassfest Job - Validates manifest.json and integration structure
-  # Depends on lint passing first
+  # Depends on the gate passing first
   # ============================================================================
   hassfest:
     runs-on: ubuntu-latest
     name: Validate with Hassfest
-    needs: lint
+    needs: gate
     steps:
       - name: Checkout the repository
         uses: actions/checkout@v4
@@ -111,12 +72,12 @@ jobs:
 
   # ============================================================================
   # HACS Job - Validates HACS repository structure
-  # Depends on lint passing first
+  # Depends on the gate passing first
   # ============================================================================
   hacs:
     runs-on: ubuntu-latest
     name: Validate with HACS
-    needs: lint
+    needs: gate
     steps:
       - name: Checkout the repository
         uses: actions/checkout@v4
