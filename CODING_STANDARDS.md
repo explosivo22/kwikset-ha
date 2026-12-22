@@ -31,7 +31,8 @@ The rules come from Home Assistant core itself: its `pyproject.toml` and `mypy.i
 - **Our additions to core's set:**
   - `per-file-ignores` for `tests/**` (`S101`, `PLR2004`, `SLF001`).
   - Our package's `const.py` may hold names that look like secrets (`S105`).
-  - `tests/ruff.toml` copies core's own `tests/ruff.toml`, which lifts core's ban on importing `tests` so tests can share `tests/common.py`. Our one change: `custom_components` is first-party.
+  - `tests/ruff.toml` copies core's own `tests/ruff.toml`, which lifts core's ban on importing `tests` so tests can share `tests/common.py`. Our changes: `custom_components` is first-party, and its banned-api table repeats every root ban but `tests` (ruff replaces the table rather than merging it).
+  - `script/*` keeps core's `T20` ignore, so scripts may print.
 - **No blanket `# noqa` or `# type: ignore`.** Each one names its code (`ignore-without-code` is on) and has a comment saying why.
 
 ## 3. Typing
@@ -157,7 +158,7 @@ The rules come from Home Assistant core itself: its `pyproject.toml` and `mypy.i
 
 - **Packages:** `pytest-homeassistant` pinned to the HA minimum (`[bluetooth]` extra). Helpers come from `pytest_homeassistant.common`, snapshots from `syrupy` (`snapshot_platform` for entities, plus diagnostics), and time control from `freezegun`.
 - **Mocking:** the library boundary is mocked, and nothing below it.
-  - `KwiksetAuth` and `KwiksetClient` are `AsyncMock`s with `spec=` the real class, returning **real aiokwikset models** built with `from_dict` from the library's wire fixtures.
+  - `KwiksetAuth` and `KwiksetClient` are `AsyncMock`s with `spec=` the real class, returning **real aiokwikset models** built with `from_api` from the library's wire fixtures (`tests/common.py`).
   - Live updates are tested by calling the captured subscription callback with real `DeviceEvent`s.
   - Patch targets are where our code imports from.
 - **Shape:** tests set up the integration through `MockConfigEntry.add_to_hass` and `hass.config_entries.async_setup`, and assert on states, the registries and action results. They don't reach into coordinator internals. Each test has a docstring.

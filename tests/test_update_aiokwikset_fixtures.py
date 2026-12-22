@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from script.update_aiokwikset_fixtures import _get, find_sdist, vendor
+from script.update_aiokwikset_fixtures import fetch_from_pypi, find_sdist, vendor
 
 
 def _sdist(files: dict[str, bytes]) -> bytes:
@@ -57,11 +57,16 @@ def test_vendor_refuses_an_sdist_without_fixtures(tmp_path: Path) -> None:
 
 
 def test_vendor_refuses_a_fixture_that_is_not_json(tmp_path: Path) -> None:
-    """A fixture that doesn't parse as JSON is refused."""
+    """A fixture that doesn't parse as JSON is refused, and the old ones stay."""
+    target = tmp_path / "fixtures"
+    target.mkdir()
+    (target / "users_me.json").write_text("{}")
     sdist = _sdist({"aiokwikset-9.9.9/tests/fixtures/bad.json": b"{"})
 
     with pytest.raises(json.JSONDecodeError):
-        vendor(sdist, "9.9.9", "abc123", tmp_path / "fixtures")
+        vendor(sdist, "9.9.9", "abc123", target)
+
+    assert [path.name for path in target.iterdir()] == ["users_me.json"]
 
 
 def test_find_sdist() -> None:
@@ -82,7 +87,7 @@ def test_find_sdist_refuses_a_release_without_one() -> None:
         find_sdist({"urls": []})
 
 
-def test_get_refuses_urls_off_pypi() -> None:
+def test_fetch_from_pypi_refuses_other_urls() -> None:
     """Only PyPI is ever fetched from."""
     with pytest.raises(ValueError, match="not a PyPI URL"):
-        _get("https://example.com/aiokwikset.tar.gz")
+        fetch_from_pypi("https://example.com/aiokwikset.tar.gz")

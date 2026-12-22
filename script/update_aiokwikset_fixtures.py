@@ -39,7 +39,7 @@ hand: when the aiokwikset pin moves, refresh them with
 """
 
 
-def _get(url: str) -> bytes:
+def fetch_from_pypi(url: str) -> bytes:
     """Return the body of ``url``, which must be on PyPI over HTTPS."""
     if not url.startswith(("https://pypi.org/", "https://files.pythonhosted.org/")):
         msg = f"refusing to fetch {url}: not a PyPI URL"
@@ -82,11 +82,12 @@ def vendor(sdist: bytes, version: str, sha256: str, target: Path) -> list[str]:
     if not fixtures:
         msg = "the sdist holds no fixtures"
         raise ValueError(msg)
+    for data in fixtures.values():
+        json.loads(data)  # refuse anything that isn't JSON, before touching target
     if target.exists():
         shutil.rmtree(target)
     target.mkdir(parents=True)
     for name, data in fixtures.items():
-        json.loads(data)  # refuse anything that isn't JSON
         (target / name).write_bytes(data)
     (target / "README.md").write_text(README.format(version=version, sha256=sha256))
     return sorted(fixtures)
@@ -97,9 +98,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("version", help="the aiokwikset version, e.g. 0.9.0")
     version = parser.parse_args().version
-    release = json.loads(_get(PYPI_URL.format(version=version)))
+    release = json.loads(fetch_from_pypi(PYPI_URL.format(version=version)))
     url, sha256 = find_sdist(release)
-    sdist = _get(url)
+    sdist = fetch_from_pypi(url)
     if hashlib.sha256(sdist).hexdigest() != sha256:
         msg = f"the sdist's sha256 doesn't match PyPI's ({sha256})"
         raise ValueError(msg)

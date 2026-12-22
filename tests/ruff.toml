@@ -1,6 +1,7 @@
 # Copied from Home Assistant core 2026.12.3's tests/ruff.toml. It lifts core's ban on
 # importing `tests` (which guards the package) so tests can share tests/common.py.
-# Our only change: custom_components is first-party.
+# Our changes: custom_components is first-party, and the banned-api table repeats every
+# root ban except `tests`, because ruff replaces that table here instead of merging it.
 # This extend our general Ruff rules specifically for tests
 extend = "../pyproject.toml"
 
@@ -20,6 +21,13 @@ extend-ignore = [
 "async_timeout".msg = "use asyncio.timeout instead"
 "pytz".msg = "use zoneinfo instead"
 "voluptuous".msg = "use probatio instead"
+"httpx".msg = "use httpx2 instead"
+"httpcore".msg = "use httpcore2 instead"
+"homeassistant.helpers.config_validation.ensure_list".msg = "use probatio.EnsureList() instead"
+"homeassistant.helpers.config_validation.port".msg = "use probatio.Port() instead"
+"homeassistant.helpers.config_validation.has_at_least_one_key".msg = "use probatio.AtLeastOne instead"
+"homeassistant.helpers.config_validation.has_at_most_one_key".msg = "use probatio.AtMostOne instead"
+"__future__.annotations".msg = "It should not be needed because Home Assistant requires Python 3.14+"
 "syrupy.SnapshotAssertion".msg = "use syrupy.assertion.SnapshotAssertion instead"
 
 [lint.isort]
