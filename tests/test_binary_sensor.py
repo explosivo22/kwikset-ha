@@ -49,13 +49,21 @@ async def test_entities(
 
 @pytest.mark.parametrize(
     ("connectivity", "state"),
-    [("disconnected", STATE_OFF), ("Online", STATE_ON), ("connected", STATE_ON)],
+    [
+        ("disconnected", STATE_OFF),
+        ("Online", STATE_ON),
+        ("connected", STATE_ON),
+        ("something-new", STATE_UNKNOWN),
+    ],
 )
 @pytest.mark.usefixtures("init_integration")
 async def test_connectivity_from_live_update(
     hass: HomeAssistant, live_updates: LiveUpdates, connectivity: str, state: str
 ) -> None:
-    """Connectivity follows the cloud's text in live updates."""
+    """Connectivity follows the cloud's text in live updates, and stays available.
+
+    The sensor reports the connection, so an offline Lock reads off, not unavailable.
+    """
     live_updates.push(device_event(connectivitystatus="offline"))
     await hass.async_block_till_done()
     assert _state(hass) == STATE_OFF

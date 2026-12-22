@@ -83,7 +83,7 @@ rules:
     comment: Slice 8.
   entity-unavailable:
     status: done
-    comment: Entities are unavailable when the coordinator's update fails or the Home no longer has the Lock.
+    comment: Entities are unavailable when the coordinator's update fails, the Home no longer has the Lock, or the cloud reports the Lock offline (the connectivity sensor excepted).
   integration-owner:
     status: done
     comment: "@explosivo22 is the code owner in manifest.json."

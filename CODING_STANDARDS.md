@@ -88,7 +88,7 @@ The rules come from Home Assistant core itself: its `pyproject.toml` and `mypy.i
 - **Every entity** sets a `translation_key` (and nothing else names it), a `device_class` where one fits, and an `entity_category` (`CONFIG` or `DIAGNOSTIC`) unless it is primary. Entities few people need set `entity_registry_enabled_default=False`.
 - **Icons** live in `icons.json`, never in `_attr_icon`.
 - **State:** use `_attr_*` attributes, set in `_handle_coordinator_update`. Write a property only when the value has to be computed when it's read.
-- **Availability:** `available` is `super().available` and the Lock is in the coordinator's data.
+- **Availability:** `available` is `super().available`, the Lock is in the coordinator's data, and the cloud doesn't report the Lock offline (HA's `entity-unavailable` rule: a last value shown after the device went offline is lying). The connectivity sensor alone stays available while the Lock is offline, so it can show why the rest are unavailable.
 - **Switches** return `bool` (a `None` from the library becomes `False`). Unknown state never reads as on.
 - **Units** come from the `UnitOf*` enums (`UnitOfRatio.PERCENTAGE` for battery), not the bare constants.
 - **Platforms** set `PARALLEL_UPDATES = 1` (writes go to one cloud; Silver `parallel-updates`). Read-only platforms set `0`.

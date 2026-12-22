@@ -26,7 +26,12 @@ from homeassistant.components.lock import (
     SERVICE_UNLOCK,
     LockState,
 )
-from homeassistant.const import ATTR_ENTITY_ID, STATE_UNKNOWN, Platform
+from homeassistant.const import (
+    ATTR_ENTITY_ID,
+    STATE_UNAVAILABLE,
+    STATE_UNKNOWN,
+    Platform,
+)
 from homeassistant.core import Event, EventStateChangedData, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
@@ -297,3 +302,17 @@ async def test_confirmed_during_command_does_not_wait(
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
     mock_client.homes.get_devices.assert_awaited_once()
+
+
+@pytest.mark.usefixtures("init_integration")
+async def test_offline_lock_is_unavailable(
+    hass: HomeAssistant, live_updates: LiveUpdates
+) -> None:
+    """A Lock the cloud reports offline shows unavailable, not its last Lock status."""
+    live_updates.push(device_event(connectivitystatus="disconnected"))
+    await hass.async_block_till_done()
+    assert _state(hass) == STATE_UNAVAILABLE
+
+    live_updates.push(device_event(connectivitystatus="connected"))
+    await hass.async_block_till_done()
+    assert _state(hass) == LockState.LOCKED

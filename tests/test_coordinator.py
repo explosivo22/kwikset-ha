@@ -44,6 +44,11 @@ def _with_new_lock(home: HomeDevices) -> HomeDevices:
     return dataclasses.replace(home, locks=[*home.locks, second])
 
 
+def _only_new_lock(home: HomeDevices) -> HomeDevices:
+    """Return ``home`` with its Lock replaced by another one."""
+    return dataclasses.replace(home, locks=_with_new_lock(home).locks[1:])
+
+
 async def _advance(
     hass: HomeAssistant, freezer: FrozenDateTimeFactory, delta: timedelta
 ) -> None:
@@ -227,8 +232,9 @@ async def test_live_removal_reads_the_home(
     hass: HomeAssistant, mock_client: AsyncMock, live_updates: LiveUpdates
 ) -> None:
     """A Lock removed live is gone once the Home's device list is read again."""
-    home = mock_client.homes.get_devices.return_value
-    mock_client.homes.get_devices.return_value = dataclasses.replace(home, locks=[])
+    mock_client.homes.get_devices.return_value = _only_new_lock(
+        mock_client.homes.get_devices.return_value
+    )
 
     live_updates.push(device_event(operationtype="RemoveDevice"))
     await hass.async_block_till_done()
@@ -421,7 +427,7 @@ async def test_lock_leaving_is_removed(
 ) -> None:
     """A Lock gone from the Home loses its device and entities; one coming back returns."""
     home = mock_client.homes.get_devices.return_value
-    mock_client.homes.get_devices.return_value = dataclasses.replace(home, locks=[])
+    mock_client.homes.get_devices.return_value = _only_new_lock(home)
 
     await _advance(hass, freezer, CONNECTED_INTERVAL)
 
@@ -433,6 +439,29 @@ async def test_lock_leaving_is_removed(
     mock_client.homes.get_devices.return_value = home
     await _advance(hass, freezer, CONNECTED_INTERVAL)
     assert entity_registry.async_get(LOCK_ENTITY) is not None
+
+
+async def test_empty_lock_list_removes_nothing(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    init_integration: MockConfigEntry,
+    mock_client: AsyncMock,
+    device_registry: dr.DeviceRegistry,
+    entity_registry: er.EntityRegistry,
+) -> None:
+    """A Home answering with no Locks leaves them unavailable but keeps their devices."""
+    home = mock_client.homes.get_devices.return_value
+    mock_client.homes.get_devices.return_value = dataclasses.replace(home, locks=[])
+
+    await _advance(hass, freezer, CONNECTED_INTERVAL)
+
+    assert device_registry.async_get_device_by_identifier(
+        (DOMAIN, MOCK_DEVICE_ID), init_integration.entry_id
+    )
+    assert entity_registry.async_get(LOCK_ENTITY) is not None
+    state = hass.states.get(LOCK_ENTITY)
+    assert state is not None
+    assert state.state == STATE_UNAVAILABLE
 
 
 async def test_remove_device_only_once_gone(

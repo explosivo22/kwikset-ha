@@ -224,7 +224,14 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
 
     @callback
     def _async_remove_stale_devices(self, device_ids: AbstractSet[str]) -> None:
-        """Remove each of this entry's Lock devices the Home no longer lists."""
+        """Remove each of this entry's Lock devices the Home no longer lists.
+
+        An empty list removes nothing: losing every Lock (and its entity settings) to
+        one bad answer costs more than keeping a Lock that really left, which the user
+        can then delete by hand.
+        """
+        if not device_ids:
+            return
         registry = dr.async_get(self.hass)
         for device in dr.async_entries_for_config_entry(
             registry, self.config_entry.entry_id

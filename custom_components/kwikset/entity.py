@@ -1,11 +1,12 @@
 """The base entity every Kwikset entity of a Lock derives from."""
 
 from collections.abc import Awaitable, Callable, Iterable
-from typing import override
+from typing import Final, override
 
 from aiokwikset import (
     ApiError,
     CommandFailedError,
+    Device,
     KwiksetConnectionError,
     ReauthRequiredError,
 )
@@ -22,11 +23,30 @@ from .coordinator import KwiksetConfigEntry, KwiksetCoordinator, KwiksetLockData
 
 MANUFACTURER = "Kwikset"
 
+# The cloud's connectivity texts, as 0.8 read them; anything else is unknown
+_ONLINE: Final = frozenset({"connected", "online", "true"})
+_OFFLINE: Final = frozenset({"disconnected", "offline", "false"})
+
+
+def is_connected(device: Device) -> bool | None:
+    """Return whether the cloud reports the Lock reachable, or None if it can't say."""
+    if device.connectivity is None:
+        return None
+    text = device.connectivity.casefold()
+    if text in _ONLINE:
+        return True
+    if text in _OFFLINE:
+        return False
+    return None
+
 
 class KwiksetEntity(CoordinatorEntity[KwiksetCoordinator]):
     """An entity of one Lock, named ``{device_id}_{key}`` as in 0.8."""
 
     _attr_has_entity_name = True
+    # Most entities show what the Lock last reported, which goes stale once it's
+    # offline; one that reports the connection itself stays available
+    _available_while_offline = False
 
     def __init__(
         self, coordinator: KwiksetCoordinator, device_id: str, key: str
@@ -55,8 +75,16 @@ class KwiksetEntity(CoordinatorEntity[KwiksetCoordinator]):
     @property
     @override
     def available(self) -> bool:
-        """Return whether the last update worked and the Home still has the Lock."""
-        return super().available and self.lock_data is not None
+        """Return whether the Lock's state can be trusted now.
+
+        That needs the last update to have worked, the Home to still list the Lock,
+        and (unless the entity reports the connection) the cloud not to report the
+        Lock offline: HA's entity-unavailable rule says a last value shown after a
+        device went offline is lying.
+        """
+        if not super().available or (lock := self.lock_data) is None:
+            return False
+        return self._available_while_offline or is_connected(lock.device) is not False
 
     @callback
     def _async_update_attrs(self, lock: KwiksetLockData) -> None:

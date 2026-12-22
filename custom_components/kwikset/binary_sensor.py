@@ -16,20 +16,10 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .coordinator import KwiksetConfigEntry, KwiksetCoordinator, KwiksetLockData
-from .entity import KwiksetEntity, async_add_lock_entities
+from .entity import KwiksetEntity, async_add_lock_entities, is_connected
 
 # Read-only: the coordinator does every read
 PARALLEL_UPDATES = 0
-
-# The cloud's connectivity texts that mean the Lock is reachable, as 0.8 read them
-_CONNECTED: Final = frozenset({"connected", "online", "true"})
-
-
-def _connected(device: Device) -> bool | None:
-    """Return whether the cloud can reach the Lock, or None if it didn't say."""
-    if device.connectivity is None:
-        return None
-    return device.connectivity.casefold() in _CONNECTED
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -37,6 +27,7 @@ class KwiksetBinarySensorEntityDescription(BinarySensorEntityDescription):
     """Describes a binary sensor of a Lock."""
 
     value_fn: Callable[[Device], bool | None]
+    available_while_offline: bool = False
 
 
 BINARY_SENSORS: Final = (
@@ -45,7 +36,8 @@ BINARY_SENSORS: Final = (
         translation_key="connectivity",
         device_class=BinarySensorDeviceClass.CONNECTIVITY,
         entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=_connected,
+        value_fn=is_connected,
+        available_while_offline=True,
     ),
 )
 
@@ -80,6 +72,7 @@ class KwiksetBinarySensor(KwiksetEntity, BinarySensorEntity):
     ) -> None:
         """Create the binary sensor ``description`` names for the Lock ``device_id``."""
         self.entity_description = description
+        self._available_while_offline = description.available_while_offline
         super().__init__(coordinator, device_id, description.key)
 
     @callback
