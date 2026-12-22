@@ -13,6 +13,7 @@ import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
 from dataclasses import field
+from datetime import datetime
 from datetime import timedelta
 from typing import Any
 
@@ -57,6 +58,7 @@ from .const import WEBSOCKET_EVENT_MANAGE_DEVICE
 from .const import WEBSOCKET_FALLBACK_POLL_INTERVAL
 from .const import WEBSOCKET_FIELD_DEVICE_ID
 from .device import KwiksetDeviceDataUpdateCoordinator
+from .device import KwiksetHomeDevices
 from .services import async_setup_services
 from .services import async_unload_services
 
@@ -80,6 +82,10 @@ class KwiksetRuntimeData:
         known_devices: Tracked device IDs for stale device detection.
         cancel_device_discovery: Cancellation callback for discovery timer.
         websocket_subscribed: Whether websocket subscription is active.
+        home_users: Cached home user list, refreshed with device discovery.
+        device_discovery_failed: Whether the last device discovery failed,
+            so connection errors are logged once and recovery once.
+        home_devices: The home's shared device list, source of lock state.
 
     """
 
@@ -89,6 +95,8 @@ class KwiksetRuntimeData:
     cancel_device_discovery: Callable[[], None] | None = None
     websocket_subscribed: bool = False
     home_users: list[dict[str, Any]] = field(default_factory=list)
+    device_discovery_failed: bool = False
+    home_devices: KwiksetHomeDevices | None = None
 
 
 # Type alias for typed ConfigEntry access (PEP 695)
@@ -217,6 +225,7 @@ def _create_coordinator(
     *,
     access_code_store: Store | None = None,
     access_code_data: dict[str, dict[str, Any]] | None = None,
+    home_devices: KwiksetHomeDevices | None = None,
 ) -> KwiksetDeviceDataUpdateCoordinator:
     """Create a coordinator for a device.
 
@@ -228,6 +237,7 @@ def _create_coordinator(
         entry: Config entry for the integration.
         access_code_store: Shared access code persistent store.
         access_code_data: Shared access code store data dict.
+        home_devices: The home's shared device list, source of lock state.
 
     Returns:
         Configured coordinator for the device.
@@ -242,6 +252,7 @@ def _create_coordinator(
         config_entry=entry,
         access_code_store=access_code_store,
         access_code_data=access_code_data,
+        home_devices=home_devices,
     )
 
 
@@ -253,6 +264,7 @@ async def _build_device_coordinators(
     *,
     access_code_store: Store | None = None,
     access_code_data: dict[str, dict[str, Any]] | None = None,
+    home_devices: KwiksetHomeDevices | None = None,
 ) -> dict[str, KwiksetDeviceDataUpdateCoordinator]:
     """Build coordinators for all devices and perform first refresh.
 
@@ -263,6 +275,7 @@ async def _build_device_coordinators(
         api_devices: List of device data from API.
         access_code_store: Shared access code persistent store.
         access_code_data: Shared access code store data dict.
+        home_devices: The home's shared device list, source of lock state.
 
     Returns:
         Dictionary mapping device IDs to their coordinators.
@@ -283,6 +296,7 @@ async def _build_device_coordinators(
                 entry,
                 access_code_store=access_code_store,
                 access_code_data=access_code_data,
+                home_devices=home_devices,
             ),
         )
         for device in api_devices
@@ -504,6 +518,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: KwiksetConfigEntry) -> b
         _async_get_access_code_store(hass),
     )
 
+    home_devices = KwiksetHomeDevices(client, entry.data[CONF_HOME_ID])
     devices = await _build_device_coordinators(
         hass,
         entry,
@@ -511,6 +526,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: KwiksetConfigEntry) -> b
         api_devices,
         access_code_store=access_code_store,
         access_code_data=access_code_data,
+        home_devices=home_devices,
     )
 
     # Fetch home user list for sensor
@@ -527,6 +543,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: KwiksetConfigEntry) -> b
         devices=devices,
         known_devices=set(devices.keys()),
         home_users=home_users,
+        home_devices=home_devices,
     )
 
     # Set up platforms
@@ -535,7 +552,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: KwiksetConfigEntry) -> b
     # Register access code management services (idempotent — safe for multiple entries)
     async_setup_services(hass)
 
-    async def _async_check_devices(_now) -> None:
+    async def _async_check_devices(_now: datetime) -> None:
         """Periodically check for new or removed devices."""
         await _async_update_devices(hass, entry)
 
@@ -630,6 +647,7 @@ async def _async_add_new_devices(
                 entry,
                 access_code_store=ac_store,
                 access_code_data=ac_data,
+                home_devices=runtime_data.home_devices,
             )
             await coordinator.async_config_entry_first_refresh()
             runtime_data.devices[device_id] = coordinator
@@ -716,13 +734,24 @@ async def _async_update_devices(hass: HomeAssistant, entry: KwiksetConfigEntry) 
         except Exception:
             LOGGER.debug("Failed to refresh home users", exc_info=True)
 
-    except (
-        TokenExpiredError,
-        Unauthenticated,
-        RequestError,
-        KwiksetConnectionError,
-    ):
-        LOGGER.exception("Error checking for device changes")
+    except (TokenExpiredError, Unauthenticated) as err:
+        # Discovery runs on a timer, outside any coordinator, so raising
+        # ConfigEntryAuthFailed would only be logged. Try the stored password
+        # first, then start reauth explicitly (issue #133).
+        LOGGER.warning("Authentication failed while checking for devices: %s", err)
+        if not await async_relogin_with_stored_password(
+            hass, entry, runtime_data.client
+        ):
+            _create_auth_issue(hass, entry)
+            entry.async_start_reauth(hass)
+    except (RequestError, KwiksetConnectionError) as err:
+        if not runtime_data.device_discovery_failed:
+            runtime_data.device_discovery_failed = True
+            LOGGER.warning("Unable to check for device changes: %s", err)
+    else:
+        if runtime_data.device_discovery_failed:
+            runtime_data.device_discovery_failed = False
+            LOGGER.info("Device discovery recovered")
 
 
 # =============================================================================

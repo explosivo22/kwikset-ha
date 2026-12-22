@@ -3,13 +3,13 @@
 
 [project]
 name = "kwikset-ha"
-version = "0.4.0"
+version = "0.8.0"
 description = "Kwikset Smart Locks integration for Home Assistant"
-requires-python = ">=3.14"
+requires-python = ">=3.14.2"
 
 [tool.ruff]
-# Target Python 3.12 (Home Assistant minimum version)
-target-version = "py312"
+# Target Python 3.14 (Home Assistant minimum version)
+target-version = "py314"
 line-length = 88
 
 # Include custom_components and tests directories
@@ -79,8 +79,8 @@ quote-style = "double"
 indent-style = "space"
 
 [tool.mypy]
-# Target Python 3.12
-python_version = "3.12"
+# Target Python 3.14
+python_version = "3.14"
 # Enable strict optional checking
 strict_optional = true
 # Warn about unused ignores — disabled because aiokwikset's type stubs

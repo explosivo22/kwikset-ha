@@ -117,7 +117,7 @@ This integration uses **cloud polling** to fetch device status from the Kwikset 
 
 ### How It Works
 
-1. **State Polling**: The integration polls the Kwikset cloud API at your configured interval (default: 30 seconds) to fetch the current lock state, battery level, and settings.
+1. **State Polling**: The integration polls the Kwikset cloud API at your configured interval (default: 30 seconds) to fetch the current lock state, battery level, and settings. The lock state is the same `lockstatus` the Kwikset app shows, read from one request per home that all its locks share.
 
 2. **Command Execution**: When you lock/unlock via Home Assistant, the command is sent to the Kwikset cloud, which then relays it to your lock over WiFi. The UI immediately shows "Locking" or "Unlocking" state for instant feedback.
 
@@ -196,7 +196,7 @@ To enable: **Settings** → **Devices & Services** → **Kwikset** → Select yo
 1. **Kwikset Account**: A valid Kwikset account with your locks registered
    - Weiser (Canada) accounts are supported: sign in with the same email and password you use in the Weiser app. No region or brand selection is needed.
 2. **Kwikset Home**: You must create a "Home" in the Kwikset app and add your locks to it
-3. **Home Assistant**: Version 2026.10.0 or newer
+3. **Home Assistant**: Version 2026.12.0 or newer
 4. **HACS**: For easy installation (optional but recommended)
 
 ### Important Notes

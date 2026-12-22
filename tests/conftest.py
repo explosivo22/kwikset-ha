@@ -14,7 +14,6 @@ Quality Scale: Platinum tier - comprehensive test infrastructure.
 
 from __future__ import annotations
 
-import asyncio
 import base64
 import json
 import time
@@ -25,36 +24,11 @@ from unittest.mock import MagicMock
 from unittest.mock import patch
 
 import pytest
+from aiokwikset import CommandResult
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_EMAIL
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import MockConfigEntry
-
-# =============================================================================
-# Pytest-asyncio Fixtures
-# =============================================================================
-
-
-@pytest.fixture
-def event_loop() -> Generator[asyncio.AbstractEventLoop, None, None]:
-    """Create an event loop for async tests.
-
-    Required by pytest-homeassistant-custom-component.
-    """
-    loop = asyncio.new_event_loop()
-    yield loop
-    loop.close()
-
-
-@pytest.fixture(autouse=True)
-def auto_enable_custom_integrations(enable_custom_integrations: None) -> None:
-    """Enable loading custom integrations in all tests.
-
-    This fixture is automatically applied to all tests, enabling
-    the custom Kwikset integration to be loaded.
-    """
-    return
-
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.kwikset.const import CONF_ACCESS_TOKEN
 from custom_components.kwikset.const import CONF_HOME_ID
@@ -116,6 +90,22 @@ MOCK_DEVICE_INFO_2 = {
     "securescreenstatus": "true",
     "autolockstate": "false",
 }
+
+# homes_v2 device list: lockstatus is the lock state the app shows (#133)
+MOCK_HOME_DEVICES_V2 = [
+    {
+        "deviceid": MOCK_DEVICE_ID,
+        "devicename": MOCK_DEVICE_NAME,
+        "lockstatus": "Locked",
+        "doorstatus": "Locked",
+    },
+    {
+        "deviceid": MOCK_DEVICE_ID_2,
+        "devicename": MOCK_DEVICE_NAME_2,
+        "lockstatus": "Unlocked",
+        "doorstatus": "Unlocked",
+    },
+]
 
 MOCK_USER_INFO = {
     "userid": "user_abc123",
@@ -236,7 +226,7 @@ MOCK_HOME_USERS: list[dict[str, Any]] = [
 
 
 @pytest.fixture
-def mock_api() -> Generator[MagicMock, None, None]:
+def mock_api() -> Generator[MagicMock]:
     """Create a mock aiokwikset API client for __init__.py tests.
 
     Patches the API class in the main integration module.
@@ -275,13 +265,17 @@ def mock_api() -> Generator[MagicMock, None, None]:
             # Device namespace
             api.device = MagicMock()
             api.device.get_devices = AsyncMock(return_value=MOCK_DEVICES)
+            api.device.get_devices_v2 = AsyncMock(return_value=MOCK_HOME_DEVICES_V2)
             api.device.get_device_info = AsyncMock(return_value=MOCK_DEVICE_INFO)
-            api.device.lock_device = AsyncMock()
-            api.device.unlock_device = AsyncMock()
-            api.device.set_led_enabled = AsyncMock()
-            api.device.set_audio_enabled = AsyncMock()
-            api.device.set_secure_screen_enabled = AsyncMock()
-            api.device.set_autolock_enabled = AsyncMock()
+            # Commands return a CommandResult; success=False means rejected
+            api.device.lock_device = AsyncMock(return_value=CommandResult())
+            api.device.unlock_device = AsyncMock(return_value=CommandResult())
+            api.device.set_led_enabled = AsyncMock(return_value=CommandResult())
+            api.device.set_audio_enabled = AsyncMock(return_value=CommandResult())
+            api.device.set_secure_screen_enabled = AsyncMock(
+                return_value=CommandResult()
+            )
+            api.device.set_autolock_enabled = AsyncMock(return_value=CommandResult())
             # Legacy methods for backwards compatibility
             api.device.set_ledstatus = AsyncMock()
             api.device.set_audiostatus = AsyncMock()
@@ -326,7 +320,7 @@ def mock_api() -> Generator[MagicMock, None, None]:
 
 
 @pytest.fixture
-def mock_api_config_flow() -> Generator[MagicMock, None, None]:
+def mock_api_config_flow() -> Generator[MagicMock]:
     """Create a mock aiokwikset API client for config_flow.py tests.
 
     Patches the API class and async_get_clientsession in the config_flow module.
@@ -368,6 +362,7 @@ def mock_api_config_flow() -> Generator[MagicMock, None, None]:
             # Device namespace
             api.device = MagicMock()
             api.device.get_devices = AsyncMock(return_value=MOCK_DEVICES)
+            api.device.get_devices_v2 = AsyncMock(return_value=MOCK_HOME_DEVICES_V2)
             api.device.get_device_info = AsyncMock(return_value=MOCK_DEVICE_INFO)
             api.device.get_device_history = AsyncMock(return_value=MOCK_DEVICE_HISTORY)
 
@@ -384,7 +379,7 @@ def mock_api_config_flow() -> Generator[MagicMock, None, None]:
 
 
 @pytest.fixture
-def mock_api_device() -> Generator[MagicMock, None, None]:
+def mock_api_device() -> Generator[MagicMock]:
     """Create a mock aiokwikset API client for device.py coordinator tests.
 
     Patches the API at the device module level.

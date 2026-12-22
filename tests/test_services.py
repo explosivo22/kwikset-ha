@@ -55,7 +55,7 @@ async def _setup_entry_with_device(
         Tuple of (HA device registry ID, mock coordinator).
 
     """
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     entry = MockConfigEntry(
         domain=DOMAIN,
@@ -120,7 +120,7 @@ class TestServiceRegistration:
         self, hass: HomeAssistant, mock_api: MagicMock
     ) -> None:
         """Test services removed when last config entry is unloaded."""
-        from pytest_homeassistant_custom_component.common import MockConfigEntry
+        from pytest_homeassistant.common import MockConfigEntry
 
         entry = MockConfigEntry(
             domain=DOMAIN,
@@ -254,7 +254,7 @@ class TestDeviceResolution:
     async def test_resolve_non_kwikset_device_raises(self, hass: HomeAssistant) -> None:
         """Test HomeAssistantError for non-Kwikset device."""
         device_registry = dr.async_get(hass)
-        from pytest_homeassistant_custom_component.common import MockConfigEntry
+        from pytest_homeassistant.common import MockConfigEntry
 
         entry = MockConfigEntry(domain="other_domain")
         entry.add_to_hass(hass)
@@ -269,7 +269,7 @@ class TestDeviceResolution:
     async def test_resolve_unloaded_device_raises(self, hass: HomeAssistant) -> None:
         """Test HomeAssistantError when device exists but integration not loaded."""
         device_registry = dr.async_get(hass)
-        from pytest_homeassistant_custom_component.common import MockConfigEntry
+        from pytest_homeassistant.common import MockConfigEntry
 
         entry = MockConfigEntry(domain=DOMAIN)
         entry.add_to_hass(hass)
@@ -1190,7 +1190,7 @@ class TestConfigEntryResolution:
 
     async def test_resolve_wrong_domain_raises(self, hass: HomeAssistant) -> None:
         """Test HomeAssistantError for entry from a different domain."""
-        from pytest_homeassistant_custom_component.common import MockConfigEntry
+        from pytest_homeassistant.common import MockConfigEntry
 
         entry = MockConfigEntry(domain="other_domain")
         entry.add_to_hass(hass)
@@ -1201,7 +1201,7 @@ class TestConfigEntryResolution:
 
     async def test_resolve_not_loaded_entry_raises(self, hass: HomeAssistant) -> None:
         """Test HomeAssistantError when entry exists but not loaded."""
-        from pytest_homeassistant_custom_component.common import MockConfigEntry
+        from pytest_homeassistant.common import MockConfigEntry
 
         entry = MockConfigEntry(
             domain=DOMAIN,
