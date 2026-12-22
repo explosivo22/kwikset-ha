@@ -73,6 +73,8 @@ def load_models[M: ApiModel](model: type[M], name: str) -> list[M]:
 
 
 USAGE_REPORT = "Detected that custom integration 'kwikset'"
+# The logger HA reports a config entry that failed to set up or migrate on
+CONFIG_ENTRIES_LOGGER = "homeassistant.config_entries"
 
 
 class UsageReports(logging.Handler):
@@ -88,3 +90,16 @@ class UsageReports(logging.Handler):
         message = record.getMessage()
         if message.startswith(USAGE_REPORT):
             self.messages.append(message)
+
+
+class ErrorLogs(logging.Handler):
+    """Collects the error-level records of the loggers it is attached to."""
+
+    def __init__(self) -> None:
+        """Start with no records."""
+        super().__init__(logging.ERROR)
+        self.messages: list[str] = []
+
+    @override
+    def emit(self, record: logging.LogRecord) -> None:
+        self.messages.append(record.getMessage())

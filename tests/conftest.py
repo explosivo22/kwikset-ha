@@ -34,10 +34,12 @@ from custom_components.kwikset.const import CONF_HOME_ID, CONF_TOKENS, DOMAIN
 from homeassistant.const import CONF_EMAIL
 
 from .common import (
+    CONFIG_ENTRIES_LOGGER,
     MOCK_EMAIL,
     MOCK_HOME_ID,
     MOCK_HOME_NAME,
     MOCK_TOKENS,
+    ErrorLogs,
     UsageReports,
     load_model,
     load_models,
@@ -62,6 +64,29 @@ def fail_on_usage_report() -> Generator[None]:
     if handler.messages:
         pytest.fail(
             "Home Assistant reported the integration's API usage:\n"
+            + "\n".join(handler.messages)
+        )
+
+
+@pytest.fixture(autouse=True)
+def fail_on_setup_error(request: pytest.FixtureRequest) -> Generator[None]:
+    """Fail any test in which a config entry fails to set up or migrate, unexpectedly.
+
+    HA logs the failure and carries on, so a test that creates an entry passes even
+    when setting the entry up fails, such as a flow test that leaves the library
+    unpatched and reaches the real cloud. Mark a test ``expect_setup_error`` when the
+    failure is what it checks.
+    """
+    handler = ErrorLogs()
+    config_entries_logger = logging.getLogger(CONFIG_ENTRIES_LOGGER)
+    config_entries_logger.addHandler(handler)
+    try:
+        yield
+    finally:
+        config_entries_logger.removeHandler(handler)
+    if handler.messages and not request.node.get_closest_marker("expect_setup_error"):
+        pytest.fail(
+            "A config entry failed to set up or migrate:\n"
             + "\n".join(handler.messages)
         )
 

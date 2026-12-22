@@ -273,6 +273,7 @@ async def test_migrate_without_usable_tokens(
     mock_client.homes.get_user.assert_not_awaited()
 
 
+@pytest.mark.expect_setup_error
 async def test_migrate_from_a_newer_version_is_refused(hass: HomeAssistant) -> None:
     """An entry written by a newer release is left alone, as HA does for downgrades."""
     entry = MockConfigEntry(domain=DOMAIN, version=8, unique_id=MOCK_HOME_ID)

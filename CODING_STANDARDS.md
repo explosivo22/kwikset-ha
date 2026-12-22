@@ -65,7 +65,7 @@ The rules come from Home Assistant core itself: its `pyproject.toml` and `mypy.i
   Every raise carries a `translation_domain` and `translation_key`. Unload is `await hass.config_entries.async_unload_platforms_or_raise(entry, PLATFORMS)`.
 - **Runtime state lives in `entry.runtime_data`**, a typed dataclass: client, auth, user and coordinator. There is no `hass.data[DOMAIN]`. Anything that must outlive one setup attempt uses a typed `HassKey`.
 - **Test before setup:** the first refresh (`async_config_entry_first_refresh`) runs before platforms are forwarded.
-- **Cleanup:** every listener, subscription and timer is registered through `entry.async_on_unload`. Background work runs through `entry.async_create_background_task`, never a bare `asyncio.create_task`.
+- **Cleanup:** every listener, subscription and timer is registered through `entry.async_on_unload`. HA also runs these callbacks when `async_setup_entry` raises, so cleanup registered before the first library call covers a failed setup too. Background work runs through `entry.async_create_background_task`, never a bare `asyncio.create_task`.
 - **HTTP:** HA's shared session (`async_get_clientsession(hass)`) goes to both `KwiksetAuth` and `KwiksetClient` (Platinum `inject-websession`).
 
 ## 6. Coordinator
@@ -98,14 +98,14 @@ The rules come from Home Assistant core itself: its `pyproject.toml` and `mypy.i
 ## 8. Config flow
 
 - **`VERSION` and `MINOR_VERSION` are both set.** A data change bumps `VERSION` and adds a step to `async_migrate_entry`. The migration raises `ConfigEntry*` exceptions rather than returning `False`.
-- **Unique ID:** `await self.async_set_unique_id(home_id)`, then `self._abort_if_unique_id_configured()`. Reauth and reconfigure use `_abort_if_unique_id_mismatch()`.
+- **Unique ID:** `await self.async_set_unique_id(home_id)`, then `self._abort_if_unique_id_configured()`. Reauth and reconfigure use `_abort_if_unique_id_mismatch()`. When the account signed in lacks the entry's Home, set the unique ID to `None`; the mismatch check then aborts.
 - **Reauth and reconfigure** use `self._get_reauth_entry()` / `self._get_reconfigure_entry()` and finish with `self.async_update_reload_and_abort(entry, data_updates=...)`.
 - **Options flow** subclasses `OptionsFlowWithReload`. No update listener that also reloads (an error since 2026.12).
 - **Every `async_show_form` and `async_show_menu` passes `step_id`.** Leaving it out is deprecated and stops working in 2027.5.
 - **No advanced-mode checks** (`show_advanced_options` is deprecated). Use `section()` or conditionally visible fields instead.
 - **Schemas** use `probatio.Schema` with HA selectors. Secrets are marked `probatio.Secret` where the form takes a password.
 - **Errors** map to the keys `invalid_auth`, `invalid_mfa`, `cannot_connect` and `unknown`. Only the last `except` of a step may catch `Exception`: it logs with `_LOGGER.exception` and shows `unknown`.
-- **Abort reasons** that HA translates centrally (`reauth_successful`, `reconfigure_successful`, `already_in_progress`; since 2026.10) are not repeated in our `strings.json`. hassfest flags duplicates.
+- **Abort reasons** that HA translates centrally (`reauth_successful`, `reconfigure_successful`, `already_in_progress`; since 2026.10) are not repeated in our `strings.json`. hassfest flags duplicates. `already_configured` is not among them, so it stays in ours.
 
 ## 9. Actions
 
@@ -130,7 +130,7 @@ The rules come from Home Assistant core itself: its `pyproject.toml` and `mypy.i
 
 ## 11. Translations
 
-- Every user-facing string lives in `strings.json`: entity names and states, exceptions, config-flow text, actions and repair issues. All 15 files in `translations/` have the same keys. English is copied wherever a translation is missing.
+- Every user-facing string lives in `strings.json`: entity names and states, exceptions, config-flow text, actions and repair issues. All 15 files in `translations/` have the same keys. English is copied wherever a translation is missing: after changing `strings.json`, run `python script/sync_translations.py`, which does that copy and lists the keys left to translate.
 - Placeholders are named (`{name}`). Values a user should not translate (URLs, codes) are passed as placeholders.
 
 ## 12. Async and I/O
@@ -149,6 +149,7 @@ The rules come from Home Assistant core itself: its `pyproject.toml` and `mypy.i
 - **Shape:** tests set up the integration through `MockConfigEntry.add_to_hass` and `hass.config_entries.async_setup`, and assert on states, the registries and action results. They don't reach into coordinator internals. Each test has a docstring.
 - **Coverage:** `pytest --cov=custom_components.kwikset --cov-branch` with `fail_under = 95` for every module (Silver `test-coverage`). coverage.py's `fail_under` checks only the total, so `script/check_coverage.py` holds each module to it from the JSON report. The config flow is covered 100%, including recovery from each error (Bronze `config-flow-test-coverage`).
 - **No deprecation sneaks in:** an autouse fixture fails any test that logs HA's "Detected that custom integration 'kwikset' …" usage report. `pytest.ini` no longer ignores `DeprecationWarning`.
+- **No setup fails unnoticed:** another autouse fixture fails any test in which a config entry fails to set up or migrate, since HA only logs it. A test that checks such a failure carries `@pytest.mark.expect_setup_error`. Conventions that are fixed patterns (log message style, `probatio.Secret` on password and code fields) are checked by `tests/test_conventions.py`.
 - **Migrations:** each config entry version (v1–v6) and the Store version have a test.
 
 ## 14. Versioning, docs and review
