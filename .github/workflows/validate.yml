@@ -62,8 +62,8 @@ jobs:
         run: mypy --strict custom_components/kwikset tests/ script/
 
   # ============================================================================
-  # Test Job - Runs pytest with branch coverage; fails below the fail_under
-  # in pyproject.toml [tool.coverage.report]
+  # Test Job - Runs pytest with branch coverage; fails when the total or any
+  # module is below the fail_under in pyproject.toml [tool.coverage.report]
   # Depends on lint passing first
   # ============================================================================
   test:
@@ -87,7 +87,12 @@ jobs:
           uv pip install --system -r requirements_dev.txt
 
       - name: Run pytest with coverage
-        run: pytest tests/ -v --tb=short --cov --cov-report=term-missing
+        run: pytest tests/ -v --tb=short --cov --cov-report=term-missing --cov-report=json
+
+      # fail_under checks only the total; hold every module to it as well
+      - name: Check coverage per module
+        if: ${{ !cancelled() }}
+        run: python script/check_coverage.py coverage.json
 
   # ============================================================================
   # Hassfest Job - Validates manifest.json and integration structure

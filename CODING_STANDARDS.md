@@ -162,13 +162,20 @@ The rules come from Home Assistant core itself: its `pyproject.toml` and `mypy.i
   - Live updates are tested by calling the captured subscription callback with real `DeviceEvent`s.
   - Patch targets are where our code imports from.
 - **Shape:** tests set up the integration through `MockConfigEntry.add_to_hass` and `hass.config_entries.async_setup`, and assert on states, the registries and action results. They don't reach into coordinator internals. Each test has a docstring.
-- **Coverage:** `pytest --cov=custom_components.kwikset --cov-branch` with `fail_under = 95` for every module (Silver `test-coverage`). The config flow is covered 100%, including recovery from each error (Bronze `config-flow-test-coverage`).
+- **Coverage:** `pytest --cov=custom_components.kwikset --cov-branch` with `fail_under = 95` for every module (Silver `test-coverage`). coverage.py's `fail_under` checks only the total, so `script/check_coverage.py` holds each module to it from the JSON report. The config flow is covered 100%, including recovery from each error (Bronze `config-flow-test-coverage`).
 - **No deprecation sneaks in:** an autouse fixture fails any test that logs HA's "Detected that custom integration 'kwikset' …" usage report. `pytest.ini` no longer ignores `DeprecationWarning`.
 - **Migrations:** each config entry version (v1–v6) and the Store version have a test.
 
 ## 14. Versioning, docs and review
 
-- **SimVer** as described in CLAUDE.md. `manifest.json`, `CHANGELOG.md` and the tag agree.
-- **`quality_scale.yaml`** states every rule as `done` or `exempt` with a reason, and changes in the same PR as the code that changes the rule.
+- **SimVer** ([simversion.github.io](https://simversion.github.io/)):
+  - Until the first feature-complete release the version is `0.MAJOR.UPDATE`. `1.0.0` is the first feature-complete release; after it the version is `MAJOR.MINOR.PATCH`.
+  - In 0.x, MAJOR (the middle number) moves only for a breaking change; UPDATE (the last number) moves for everything else: fixes, compatible features, docs.
+  - From 1.0, MAJOR is for breaking changes, MINOR for compatible features, PATCH for fixes and docs.
+  - MAJOR never moves for a compatible change. Deprecating is not breaking; removing is.
+  - No pre-release identifiers (`-alpha`, `b1`) and no tags for unstable releases. Pre-release work lives on a branch; only a tag marks a release.
+  - The version lives in `manifest.json`. It, `CHANGELOG.md` and the git tag agree.
+  - Older tags with SemVer-style bumps are left as they are.
+- **`quality_scale.yaml`** states every rule as `done` or `exempt` with a reason, and changes in the same PR as the code that changes the rule. On a branch that rebuilds the integration (the 0.9.0 rewrite), a rule may be `todo` while the slice that meets it is open, with a comment naming that slice. A `todo` rule blocks the release: the version is not tagged until every rule is `done` or `exempt` at Platinum.
 - **README** covers each feature, entity, action and known limitation (the Gold `docs-*` rules). Each breaking change is in CHANGELOG and MIGRATION.md.
-- **A change is done when** all of these pass: `ruff check`, `ruff format --check`, `mypy --strict`, `pytest` at coverage, hassfest and HACS validation. CI runs all of them, and the weekly canary runs them against the newest HA beta.
+- **A change is done when** all of these pass: `ruff check`, `ruff format --check`, `mypy --strict`, `pytest` at coverage, hassfest and HACS validation. CI runs all of them, and the weekly canary (`ha-beta-canary.yml`) runs all of them against the newest HA release, betas included.
