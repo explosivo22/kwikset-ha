@@ -1,0 +1,39 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "users/me/homes",
+    "params": {
+      "top": "200"
+    }
+  },
+  "ok": true,
+  "body": {
+    "data": [
+      {
+        "useraccesslevel": "Admin",
+        "ownername": "Name1",
+        "useraccesslevelstatus": "enabled",
+        "homename": "Home 1",
+        "sharedwithname": "Name2",
+        "sharedbyname": "Name1",
+        "email": "user1@example.com",
+        "isshared": true,
+        "createddate": "1650458910",
+        "homeid": "home-0001"
+      },
+      {
+        "useraccesslevel": "Admin",
+        "ownername": "Name1",
+        "homename": "Home 2",
+        "useraccesslevelstatus": "enabled",
+        "homeid": "home-0002",
+        "sharedwithname": "Name2",
+        "sharedbyname": "Name1",
+        "email": "user1@example.com",
+        "createddate": "1650652907",
+        "isshared": true
+      }
+    ],
+    "total": 2
+  }
+}

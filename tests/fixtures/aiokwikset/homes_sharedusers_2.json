@@ -1,0 +1,11 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "homes/home-0002/sharedusers"
+  },
+  "ok": true,
+  "body": {
+    "data": [],
+    "total": 0
+  }
+}

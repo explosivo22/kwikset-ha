@@ -1,11 +1,12 @@
 name: Home Assistant beta canary
 
-# Early warning: run mypy and the test suite against the newest Home Assistant
-# on PyPI, betas included, instead of the version pinned in
+# Early warning: run every gate (CODING_STANDARDS.md §14) against the newest
+# Home Assistant on PyPI, betas included, instead of the version pinned in
 # requirements_dev.txt. pytest-homeassistant is released with every Home
 # Assistant version, betas too, and pins it exactly, so installing its newest
-# release brings the matching Home Assistant. A failure here does not block
-# anything; it shows what will break when the pin moves.
+# release brings the matching Home Assistant. hassfest and HACS run their
+# newest validators. A failure here does not block anything; it shows what
+# will break when the pin moves.
 
 on:
   schedule:
@@ -51,9 +52,45 @@ jobs:
           uv pip install --system --prerelease=if-necessary-or-explicit "pytest-homeassistant[bluetooth]==$version"
           echo "Testing against Home Assistant **$version**." >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Run mypy
-        run: mypy custom_components/kwikset --ignore-missing-imports
-
-      - name: Run pytest
+      # Every gate runs even when an earlier one fails, so one run shows them all
+      - name: Run ruff check
         if: ${{ !cancelled() }}
-        run: pytest tests/ -v --tb=short
+        run: ruff check custom_components/kwikset tests/ script/
+
+      - name: Run ruff format check
+        if: ${{ !cancelled() }}
+        run: ruff format --check custom_components/kwikset tests/ script/
+
+      - name: Run mypy --strict
+        if: ${{ !cancelled() }}
+        run: mypy --strict custom_components/kwikset tests/ script/
+
+      - name: Run pytest with coverage
+        if: ${{ !cancelled() }}
+        run: pytest tests/ -v --tb=short --cov --cov-report=term-missing --cov-report=json
+
+      - name: Check coverage per module
+        if: ${{ !cancelled() }}
+        run: python script/check_coverage.py coverage.json
+
+  hassfest:
+    runs-on: ubuntu-latest
+    name: Validate with newest hassfest
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@v4
+
+      - name: Hassfest validation
+        uses: home-assistant/actions/hassfest@master
+
+  hacs:
+    runs-on: ubuntu-latest
+    name: Validate with newest HACS action
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@v4
+
+      - name: HACS validation
+        uses: hacs/action@main
+        with:
+          category: integration

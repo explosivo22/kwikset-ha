@@ -30,7 +30,8 @@ env:
 jobs:
   # ============================================================================
   # Lint Job - Must pass before any other jobs run
-  # Uses ruff for linting/formatting, mypy for type checking
+  # ruff for linting and formatting, mypy --strict for typing; all three block
+  # (CODING_STANDARDS.md §2-3)
   # ============================================================================
   lint:
     runs-on: ubuntu-latest
@@ -38,13 +39,6 @@ jobs:
     steps:
       - name: Checkout the repository
         uses: actions/checkout@v4
-
-      - name: Align integration directory
-        run: |
-          # Rename kwikset-ha to kwikset for valid Python package name
-          if [ -d "custom_components/kwikset-ha" ]; then
-            cp -r custom_components/kwikset-ha custom_components/kwikset
-          fi
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -59,16 +53,17 @@ jobs:
           uv pip install --system -r requirements_dev.txt
 
       - name: Run ruff check
-        run: ruff check custom_components/kwikset tests/
+        run: ruff check custom_components/kwikset tests/ script/
 
       - name: Run ruff format check
-        run: ruff format --check custom_components/kwikset tests/
+        run: ruff format --check custom_components/kwikset tests/ script/
 
-      - name: Run mypy
-        run: mypy custom_components/kwikset --ignore-missing-imports
+      - name: Run mypy --strict
+        run: mypy --strict custom_components/kwikset tests/ script/
 
   # ============================================================================
-  # Test Job - Runs pytest suite
+  # Test Job - Runs pytest with branch coverage; fails when the total or any
+  # module is below the fail_under in pyproject.toml [tool.coverage.report]
   # Depends on lint passing first
   # ============================================================================
   test:
@@ -78,13 +73,6 @@ jobs:
     steps:
       - name: Checkout the repository
         uses: actions/checkout@v4
-
-      - name: Align integration directory
-        run: |
-          # Rename kwikset-ha to kwikset for valid Python package name
-          if [ -d "custom_components/kwikset-ha" ]; then
-            cp -r custom_components/kwikset-ha custom_components/kwikset
-          fi
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -98,8 +86,13 @@ jobs:
         run: |
           uv pip install --system -r requirements_dev.txt
 
-      - name: Run pytest
-        run: pytest tests/ -v --tb=short
+      - name: Run pytest with coverage
+        run: pytest tests/ -v --tb=short --cov --cov-report=term-missing --cov-report=json
+
+      # fail_under checks only the total; hold every module to it as well
+      - name: Check coverage per module
+        if: ${{ !cancelled() }}
+        run: python script/check_coverage.py coverage.json
 
   # ============================================================================
   # Hassfest Job - Validates manifest.json and integration structure
@@ -112,13 +105,6 @@ jobs:
     steps:
       - name: Checkout the repository
         uses: actions/checkout@v4
-
-      - name: Align integration directory
-        run: |
-          # Rename kwikset-ha to kwikset for valid Python package name
-          if [ -d "custom_components/kwikset-ha" ]; then
-            mv custom_components/kwikset-ha custom_components/kwikset
-          fi
 
       - name: Hassfest validation
         uses: home-assistant/actions/hassfest@master
@@ -134,13 +120,6 @@ jobs:
     steps:
       - name: Checkout the repository
         uses: actions/checkout@v4
-
-      - name: Align integration directory
-        run: |
-          # Rename kwikset-ha to kwikset for valid Python package name
-          if [ -d "custom_components/kwikset-ha" ]; then
-            mv custom_components/kwikset-ha custom_components/kwikset
-          fi
 
       - name: HACS validation
         uses: hacs/action@main

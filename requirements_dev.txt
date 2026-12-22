@@ -4,10 +4,13 @@
 # pytest-asyncio exactly, so those are not listed here.
 # The bluetooth extra pins the bluetooth stack its autouse fixtures patch;
 # without it, newer habluetooth releases break every test's setup.
-pytest-homeassistant[bluetooth]==2026.12.2
+pytest-homeassistant[bluetooth]==2026.12.3
 
 # Integration requirement: keep in step with custom_components/kwikset/manifest.json
-aiokwikset==0.8.1
+aiokwikset==0.9.0
+
+# Coverage gate (pytest --cov); pytest-homeassistant does not bring it
+pytest-cov==7.1.0
 
 # Lint and type checking
 ruff==0.17.7
