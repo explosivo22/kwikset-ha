@@ -1,0 +1,59 @@
+name: Home Assistant beta canary
+
+# Early warning: run mypy and the test suite against the newest Home Assistant
+# on PyPI, betas included, instead of the version pinned in
+# requirements_dev.txt. pytest-homeassistant is released with every Home
+# Assistant version, betas too, and pins it exactly, so installing its newest
+# release brings the matching Home Assistant. A failure here does not block
+# anything; it shows what will break when the pin moves.
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.14"
+
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    name: Test against newest Home Assistant
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+
+      - name: Install pinned dependencies
+        run: uv pip install --system -r requirements_dev.txt
+
+      # Find the newest release, betas included, without resolving its
+      # dependencies, then install exactly that one. Pre-releases are allowed
+      # only where pinned, so unrelated dependencies stay on stable releases.
+      - name: Upgrade to the newest Home Assistant
+        run: |
+          version=$(echo pytest-homeassistant | uv pip compile --python "$(command -v python)" \
+            --prerelease=allow --no-deps --no-header --no-annotate --quiet - | sed 's/.*==//')
+          uv pip install --system --prerelease=if-necessary-or-explicit "pytest-homeassistant[bluetooth]==$version"
+          echo "Testing against Home Assistant **$version**." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Run mypy
+        run: mypy custom_components/kwikset --ignore-missing-imports
+
+      - name: Run pytest
+        if: ${{ !cancelled() }}
+        run: pytest tests/ -v --tb=short

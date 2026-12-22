@@ -24,6 +24,10 @@ CONF_HOME_ID: Final = "conf_home_id"
 CONF_ID_TOKEN: Final = "conf_id_token"
 CONF_ACCESS_TOKEN: Final = "conf_access_token"
 CONF_REFRESH_TOKEN: Final = "conf_refresh_token"
+# Backup-region tokens (optional - absent on entries created before aiokwikset 0.8.0)
+CONF_ID_TOKEN_SECONDARY: Final = "conf_id_token_secondary"
+CONF_ACCESS_TOKEN_SECONDARY: Final = "conf_access_token_secondary"
+CONF_REFRESH_TOKEN_SECONDARY: Final = "conf_refresh_token_secondary"
 
 # Password storage (optional - for automatic re-authentication)
 CONF_SAVE_PASSWORD: Final = "save_password"

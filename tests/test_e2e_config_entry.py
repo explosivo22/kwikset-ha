@@ -19,12 +19,14 @@ from unittest.mock import MagicMock
 from unittest.mock import patch
 
 import pytest
+from aiokwikset import CommandResult
 from aiokwikset.api import Unauthenticated
 from aiokwikset.errors import RequestError
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.kwikset import KwiksetRuntimeData
 from custom_components.kwikset import async_migrate_entry
@@ -106,7 +108,7 @@ class TestEntrySetup:
         mock_api: MagicMock,
     ) -> None:
         """Test setup creates a coordinator for each device."""
-        from pytest_homeassistant_custom_component.common import MockConfigEntry
+        from pytest_homeassistant.common import MockConfigEntry
 
         entry = MockConfigEntry(
             domain=DOMAIN,
@@ -196,7 +198,7 @@ class TestEntrySetup:
         mock_api: MagicMock,
     ) -> None:
         """Test token callback saves refreshed tokens to config entry."""
-        from pytest_homeassistant_custom_component.common import MockConfigEntry
+        from pytest_homeassistant.common import MockConfigEntry
 
         entry = MockConfigEntry(
             domain=DOMAIN,
@@ -342,7 +344,7 @@ class TestMigration:
         hass: HomeAssistant,
     ) -> None:
         """Test migration from version 1 to 6."""
-        from pytest_homeassistant_custom_component.common import MockConfigEntry
+        from pytest_homeassistant.common import MockConfigEntry
 
         entry = MockConfigEntry(
             domain=DOMAIN,
@@ -366,7 +368,7 @@ class TestMigration:
         hass: HomeAssistant,
     ) -> None:
         """Test migration from version 2 to 6."""
-        from pytest_homeassistant_custom_component.common import MockConfigEntry
+        from pytest_homeassistant.common import MockConfigEntry
 
         entry = MockConfigEntry(
             domain=DOMAIN,
@@ -391,7 +393,7 @@ class TestMigration:
         hass: HomeAssistant,
     ) -> None:
         """Test migration from version 3 to 6."""
-        from pytest_homeassistant_custom_component.common import MockConfigEntry
+        from pytest_homeassistant.common import MockConfigEntry
 
         entry = MockConfigEntry(
             domain=DOMAIN,
@@ -532,3 +534,153 @@ class TestPlatformSetup:
         assert "switch" in [
             p.value if hasattr(p, "value") else str(p) for p in platforms
         ]
+
+
+# =============================================================================
+# Offline Lock Tests (issue #127)
+# =============================================================================
+
+
+class TestOfflineLock:
+    """A lock that lost power is shown unavailable, not as its last state."""
+
+    async def test_offline_lock_is_unavailable_and_connectivity_off(
+        self,
+        hass: HomeAssistant,
+        mock_api: MagicMock,
+    ) -> None:
+        """Full setup against an offline payload reproduces the reporter's case."""
+        from homeassistant.helpers import entity_registry as er
+        from pytest_homeassistant.common import MockConfigEntry
+
+        mock_api.device.get_device_info = AsyncMock(
+            return_value={**MOCK_DEVICE_INFO, "connectivitystatus": "Offline"}
+        )
+        entry = MockConfigEntry(
+            domain=DOMAIN,
+            data=MOCK_ENTRY_DATA.copy(),
+            options=MOCK_ENTRY_OPTIONS.copy(),
+            title="Test Home",
+            unique_id=MOCK_HOME_ID,
+            version=6,
+        )
+        entry.add_to_hass(hass)
+
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+        assert entry.state is ConfigEntryState.LOADED
+        registry = er.async_get(hass)
+
+        def state_of(domain: str, suffix: str) -> str:
+            entity_id = registry.async_get_entity_id(
+                domain, DOMAIN, f"{MOCK_DEVICE_ID}_{suffix}"
+            )
+            assert entity_id is not None
+            state = hass.states.get(entity_id)
+            assert state is not None
+            return state.state
+
+        assert state_of("lock", "lock") == "unavailable"
+        assert state_of("binary_sensor", "connectivity") == "off"
+
+
+class TestRejectedLockCommand:
+    """A lock command the cloud rejects fails at once instead of hanging (#133)."""
+
+    @staticmethod
+    async def _setup(hass: HomeAssistant) -> str:
+        """Set up the entry and return the entity ID of the unlocked lock."""
+        from homeassistant.helpers import entity_registry as er
+        from pytest_homeassistant.common import MockConfigEntry
+
+        entry = MockConfigEntry(
+            domain=DOMAIN,
+            data=MOCK_ENTRY_DATA.copy(),
+            options=MOCK_ENTRY_OPTIONS.copy(),
+            title="Test Home",
+            unique_id=MOCK_HOME_ID,
+            version=6,
+        )
+        entry.add_to_hass(hass)
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+        entity_id = er.async_get(hass).async_get_entity_id(
+            "lock", DOMAIN, f"{MOCK_DEVICE_ID_2}_lock"
+        )
+        assert entity_id is not None
+        assert hass.states.get(entity_id).state == "unlocked"
+        return entity_id
+
+    async def test_rejected_lock_raises_and_reverts_immediately(
+        self,
+        hass: HomeAssistant,
+        mock_api: MagicMock,
+    ) -> None:
+        """The service call fails and the lock is not left in "locking"."""
+        mock_api.device.get_device_info = AsyncMock(return_value=MOCK_DEVICE_INFO_2)
+        mock_api.device.lock_device = AsyncMock(
+            return_value=CommandResult(success=False, error_message="400 Bad Request")
+        )
+        entity_id = await self._setup(hass)
+
+        with pytest.raises(HomeAssistantError) as exc_info:
+            await hass.services.async_call(
+                "lock", "lock", {"entity_id": entity_id}, blocking=True
+            )
+
+        assert exc_info.value.translation_key == "lock_failed"
+        assert hass.states.get(entity_id).state == "unlocked"
+
+    async def test_accepted_lock_shows_locking(
+        self,
+        hass: HomeAssistant,
+        mock_api: MagicMock,
+    ) -> None:
+        """An accepted command shows "locking" until the lock confirms it."""
+        mock_api.device.get_device_info = AsyncMock(return_value=MOCK_DEVICE_INFO_2)
+        entity_id = await self._setup(hass)
+
+        await hass.services.async_call(
+            "lock", "lock", {"entity_id": entity_id}, blocking=True
+        )
+
+        mock_api.device.lock_device.assert_awaited_once()
+        assert hass.states.get(entity_id).state == "locking"
+
+
+class TestLockStateSource:
+    """The lock shows lockstatus from homes_v2, as the official app does (#133)."""
+
+    async def test_stale_doorstatus_does_not_hide_locked_state(
+        self,
+        hass: HomeAssistant,
+        mock_api: MagicMock,
+    ) -> None:
+        """doorstatus stuck at Unlocked; lockstatus says Locked: HA shows locked."""
+        from homeassistant.helpers import entity_registry as er
+        from pytest_homeassistant.common import MockConfigEntry
+
+        mock_api.device.get_device_info = AsyncMock(
+            return_value={**MOCK_DEVICE_INFO, "doorstatus": "Unlocked"}
+        )
+        entry = MockConfigEntry(
+            domain=DOMAIN,
+            data=MOCK_ENTRY_DATA.copy(),
+            options=MOCK_ENTRY_OPTIONS.copy(),
+            title="Test Home",
+            unique_id=MOCK_HOME_ID,
+            version=6,
+        )
+        entry.add_to_hass(hass)
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+        entity_id = er.async_get(hass).async_get_entity_id(
+            "lock", DOMAIN, f"{MOCK_DEVICE_ID}_lock"
+        )
+        assert entity_id is not None
+        assert hass.states.get(entity_id).state == "locked"
+        # Both locks were set up from a single homes_v2 call
+        mock_api.device.get_devices_v2.assert_awaited_once_with(MOCK_HOME_ID)

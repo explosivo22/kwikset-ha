@@ -18,6 +18,7 @@ from unittest.mock import MagicMock
 from unittest.mock import patch
 
 import pytest
+from aiokwikset import CommandResult
 from aiokwikset.errors import ConnectionError as KwiksetConnectionError
 from aiokwikset.errors import RequestError
 from aiokwikset.errors import TokenExpiredError
@@ -28,12 +29,17 @@ from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.kwikset.const import MAX_RETRY_ATTEMPTS
 from custom_components.kwikset.device import KwiksetDeviceDataUpdateCoordinator
+from custom_components.kwikset.device import KwiksetHomeDevices
 
 from .conftest import MOCK_ACCESS_CODE_RESULT
 from .conftest import MOCK_DEVICE_HISTORY
 from .conftest import MOCK_DEVICE_ID
+from .conftest import MOCK_DEVICE_ID_2
 from .conftest import MOCK_DEVICE_INFO
+from .conftest import MOCK_DEVICE_INFO_2
 from .conftest import MOCK_DEVICE_NAME
+from .conftest import MOCK_DEVICE_NAME_2
+from .conftest import MOCK_HOME_ID
 from .conftest import MOCK_USER_INFO
 
 # =============================================================================
@@ -617,6 +623,92 @@ class TestDeviceActions:
         assert exc_info.value.translation_key == "api_error"
 
 
+# Each command: (coordinator method, its arguments, the aiokwikset call it makes)
+_COMMANDS = [
+    ("lock", (), "lock_device"),
+    ("unlock", (), "unlock_device"),
+    ("set_led", (True,), "set_led_enabled"),
+    ("set_audio", (False,), "set_audio_enabled"),
+    ("set_secure_screen", (True,), "set_secure_screen_enabled"),
+    ("set_autolock", (True, 30), "set_autolock_enabled"),
+]
+
+
+class TestCommandResult:
+    """A command the Kwikset cloud rejects must not look successful (issue #133)."""
+
+    @staticmethod
+    async def _coordinator(
+        hass: HomeAssistant, mock_config_entry: MagicMock, api_call: str, result
+    ) -> tuple[KwiksetDeviceDataUpdateCoordinator, MagicMock]:
+        api = MagicMock()
+        api.user.get_info = AsyncMock(return_value=MOCK_USER_INFO)
+        api.device.get_device_info = AsyncMock(return_value=MOCK_DEVICE_INFO)
+        setattr(api.device, api_call, AsyncMock(return_value=result))
+        coordinator = KwiksetDeviceDataUpdateCoordinator(
+            hass=hass,
+            api_client=api,
+            device_id=MOCK_DEVICE_ID,
+            device_name=MOCK_DEVICE_NAME,
+            update_interval=30,
+            config_entry=mock_config_entry,
+        )
+        await coordinator.async_config_entry_first_refresh()
+        return coordinator, api
+
+    @pytest.mark.parametrize("command", _COMMANDS, ids=[c[0] for c in _COMMANDS])
+    async def test_rejected_command_raises_and_skips_refresh(
+        self,
+        hass: HomeAssistant,
+        mock_config_entry: MagicMock,
+        caplog: pytest.LogCaptureFixture,
+        command: tuple[str, tuple, str],
+    ) -> None:
+        """A success=False result raises, logs the reason and skips the refresh."""
+        method, args, api_call = command
+        coordinator, api = await self._coordinator(
+            hass,
+            mock_config_entry,
+            api_call,
+            CommandResult(success=False, error_message="500 Internal Server Error"),
+        )
+
+        with (
+            patch.object(
+                coordinator, "async_request_refresh", new_callable=AsyncMock
+            ) as mock_refresh,
+            pytest.raises(HomeAssistantError) as exc_info,
+        ):
+            await getattr(coordinator, method)(*args)
+
+        assert exc_info.value.translation_key == "api_error"
+        getattr(api.device, api_call).assert_awaited_once()
+        mock_refresh.assert_not_awaited()
+        assert "rejected" in caplog.text
+        assert "500 Internal Server Error" in caplog.text
+
+    @pytest.mark.parametrize("command", _COMMANDS, ids=[c[0] for c in _COMMANDS])
+    async def test_accepted_command_refreshes(
+        self,
+        hass: HomeAssistant,
+        mock_config_entry: MagicMock,
+        command: tuple[str, tuple, str],
+    ) -> None:
+        """A success=True result requests a refresh and raises nothing."""
+        method, args, api_call = command
+        coordinator, api = await self._coordinator(
+            hass, mock_config_entry, api_call, CommandResult(success=True)
+        )
+
+        with patch.object(
+            coordinator, "async_request_refresh", new_callable=AsyncMock
+        ) as mock_refresh:
+            await getattr(coordinator, method)(*args)
+
+        getattr(api.device, api_call).assert_awaited_once()
+        mock_refresh.assert_awaited_once()
+
+
 # =============================================================================
 # Access Code Action Tests
 # =============================================================================
@@ -1021,6 +1113,216 @@ class TestDataUpdate:
 
 
 # =============================================================================
+# Connectivity Tests
+# =============================================================================
+
+
+def _make_coordinator(
+    hass: HomeAssistant,
+    config_entry: MagicMock,
+    device_info: dict,
+) -> KwiksetDeviceDataUpdateCoordinator:
+    """Build a coordinator whose REST device info is ``device_info``."""
+    api = MagicMock()
+    api.device = MagicMock()
+    api.device.get_device_info = AsyncMock(return_value=device_info)
+    api.device.get_device_history = AsyncMock(
+        return_value={"data": [], "total": 0, "issues": []}
+    )
+    return KwiksetDeviceDataUpdateCoordinator(
+        hass=hass,
+        api_client=api,
+        device_id=MOCK_DEVICE_ID,
+        device_name=MOCK_DEVICE_NAME,
+        update_interval=30,
+        config_entry=config_entry,
+    )
+
+
+class TestConnectivityRest:
+    """Connectivity parsed from the REST device info (issue #127)."""
+
+    async def test_offline_status_marks_lock_offline(
+        self,
+        hass: HomeAssistant,
+        mock_config_entry: MagicMock,
+    ) -> None:
+        """A device reporting connectivitystatus=offline is not online."""
+        info = {**MOCK_DEVICE_INFO, "connectivitystatus": "Offline"}
+        coordinator = _make_coordinator(hass, mock_config_entry, info)
+
+        await coordinator.async_config_entry_first_refresh()
+
+        assert coordinator.data["online"] is False
+        assert coordinator.is_online is False
+
+    @pytest.mark.parametrize("value", ["Online", "connected", True, None])
+    async def test_online_values_keep_lock_online(
+        self,
+        hass: HomeAssistant,
+        mock_config_entry: MagicMock,
+        value: object,
+    ) -> None:
+        """Recognized online values keep the lock online."""
+        info = {**MOCK_DEVICE_INFO, "connectivitystatus": value}
+        coordinator = _make_coordinator(hass, mock_config_entry, info)
+
+        await coordinator.async_config_entry_first_refresh()
+
+        assert coordinator.data["online"] is True
+
+    async def test_missing_field_fails_open(
+        self,
+        hass: HomeAssistant,
+        mock_config_entry: MagicMock,
+    ) -> None:
+        """No connectivitystatus at all counts as online."""
+        coordinator = _make_coordinator(hass, mock_config_entry, MOCK_DEVICE_INFO)
+
+        await coordinator.async_config_entry_first_refresh()
+
+        assert coordinator.is_online is True
+
+    async def test_unrecognized_value_fails_open_and_logs_once(
+        self,
+        hass: HomeAssistant,
+        mock_config_entry: MagicMock,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """An unknown value counts as online and is debug-logged once."""
+        info = {**MOCK_DEVICE_INFO, "connectivitystatus": "banana"}
+        coordinator = _make_coordinator(hass, mock_config_entry, info)
+
+        with caplog.at_level("DEBUG", logger="custom_components.kwikset"):
+            await coordinator.async_config_entry_first_refresh()
+            await coordinator.async_refresh()
+
+        assert coordinator.is_online is True
+        assert caplog.text.count("Unrecognized connectivitystatus") == 1
+
+
+class TestConnectivityRealtime:
+    """Connectivity changes arriving over the websocket (issue #127)."""
+
+    async def _setup(
+        self, hass: HomeAssistant, config_entry: MagicMock
+    ) -> KwiksetDeviceDataUpdateCoordinator:
+        coordinator = _make_coordinator(hass, config_entry, MOCK_DEVICE_INFO)
+        await coordinator.async_config_entry_first_refresh()
+        return coordinator
+
+    async def test_event_marks_lock_offline(
+        self, hass: HomeAssistant, mock_config_entry: MagicMock
+    ) -> None:
+        """An event with connectivitystatus=offline flips the lock offline."""
+        coordinator = await self._setup(hass, mock_config_entry)
+
+        coordinator.handle_realtime_event({"connectivitystatus": "offline"})
+
+        assert coordinator.data["online"] is False
+        assert coordinator.is_online is False
+
+    async def test_event_without_field_keeps_state(
+        self, hass: HomeAssistant, mock_config_entry: MagicMock
+    ) -> None:
+        """Events lacking connectivitystatus (None) leave online untouched."""
+        coordinator = await self._setup(hass, mock_config_entry)
+        coordinator.handle_realtime_event({"connectivitystatus": "offline"})
+
+        coordinator.handle_realtime_event(
+            {"connectivitystatus": None, "batterypercentage": 50}
+        )
+
+        assert coordinator.is_online is False
+        assert coordinator.data["battery_percentage"] == 50
+
+    async def test_transitions_log_once_each(
+        self,
+        hass: HomeAssistant,
+        mock_config_entry: MagicMock,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """One warning going offline, one info coming back, no repeats."""
+        coordinator = await self._setup(hass, mock_config_entry)
+
+        with (
+            caplog.at_level("INFO", logger="custom_components.kwikset"),
+            patch.object(coordinator, "async_request_refresh"),
+        ):
+            coordinator.handle_realtime_event({"connectivitystatus": "offline"})
+            coordinator.handle_realtime_event({"connectivitystatus": "offline"})
+            coordinator.handle_realtime_event({"connectivitystatus": "online"})
+            coordinator.handle_realtime_event({"connectivitystatus": "online"})
+
+        warnings = [r for r in caplog.records if r.levelname == "WARNING"]
+        infos = [r for r in caplog.records if "back online" in r.getMessage()]
+        assert len(warnings) == 1
+        assert "offline" in warnings[0].getMessage()
+        assert len(infos) == 1
+
+    async def test_reconnect_requests_refresh(
+        self, hass: HomeAssistant, mock_config_entry: MagicMock
+    ) -> None:
+        """Coming back online schedules a refresh to fetch the real state."""
+        coordinator = await self._setup(hass, mock_config_entry)
+        coordinator.handle_realtime_event({"connectivitystatus": "offline"})
+
+        with patch.object(
+            coordinator, "async_request_refresh", new_callable=AsyncMock
+        ) as refresh:
+            coordinator.handle_realtime_event({"connectivitystatus": "online"})
+            await hass.async_block_till_done()
+
+        refresh.assert_awaited_once()
+
+    async def test_going_offline_does_not_request_refresh(
+        self, hass: HomeAssistant, mock_config_entry: MagicMock
+    ) -> None:
+        """Only a reconnect triggers a refresh."""
+        coordinator = await self._setup(hass, mock_config_entry)
+
+        with patch.object(
+            coordinator, "async_request_refresh", new_callable=AsyncMock
+        ) as refresh:
+            coordinator.handle_realtime_event({"connectivitystatus": "offline"})
+            await hass.async_block_till_done()
+
+        refresh.assert_not_awaited()
+
+
+class TestConnectivityRestAfterRealtime:
+    """A REST poll lacking the field must not undo a websocket offline event."""
+
+    async def test_poll_without_field_keeps_offline(
+        self, hass: HomeAssistant, mock_config_entry: MagicMock
+    ) -> None:
+        """Websocket says offline; the next poll has no connectivitystatus."""
+        coordinator = _make_coordinator(hass, mock_config_entry, MOCK_DEVICE_INFO)
+        await coordinator.async_config_entry_first_refresh()
+        coordinator.handle_realtime_event({"connectivitystatus": "offline"})
+
+        await coordinator.async_refresh()
+
+        assert coordinator.is_online is False
+
+    async def test_poll_with_online_value_recovers(
+        self, hass: HomeAssistant, mock_config_entry: MagicMock
+    ) -> None:
+        """An explicit online value in a poll still clears the offline state."""
+        coordinator = _make_coordinator(hass, mock_config_entry, MOCK_DEVICE_INFO)
+        await coordinator.async_config_entry_first_refresh()
+        coordinator.handle_realtime_event({"connectivitystatus": "offline"})
+        coordinator.api_client.device.get_device_info.return_value = {
+            **MOCK_DEVICE_INFO,
+            "connectivitystatus": "Online",
+        }
+
+        await coordinator.async_refresh()
+
+        assert coordinator.is_online is True
+
+
+# =============================================================================
 # History Property Tests
 # =============================================================================
 
@@ -1343,6 +1645,46 @@ class TestHistoryProperties:
         # Cached history preserved
         assert len(coordinator.history_events) == 2
         assert coordinator.history_events[0]["event"] == "Locked"
+
+    async def test_history_failure_warning_includes_reason(
+        self,
+        hass: HomeAssistant,
+        mock_config_entry: MagicMock,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """Test the one-time history warning names the error, and recovery logs once."""
+        api = MagicMock()
+        api.device = MagicMock()
+        api.device.get_device_info = AsyncMock(return_value=MOCK_DEVICE_INFO)
+        api.device.get_device_history = AsyncMock(
+            side_effect=RequestError("504 Gateway Timeout")
+        )
+
+        coordinator = KwiksetDeviceDataUpdateCoordinator(
+            hass=hass,
+            api_client=api,
+            device_id=MOCK_DEVICE_ID,
+            device_name=MOCK_DEVICE_NAME,
+            update_interval=30,
+            config_entry=mock_config_entry,
+        )
+
+        await coordinator.async_config_entry_first_refresh()
+        with patch("custom_components.kwikset.device.asyncio.sleep"):
+            await coordinator.async_refresh()
+            await coordinator.async_refresh()
+
+        warnings = [
+            r
+            for r in caplog.records
+            if r.levelname == "WARNING" and "History fetch failed" in r.message
+        ]
+        assert len(warnings) == 1
+        assert "504 Gateway Timeout" in warnings[0].message
+
+        api.device.get_device_history = AsyncMock(return_value=MOCK_DEVICE_HISTORY)
+        await coordinator.async_refresh()
+        assert "History fetch recovered" in caplog.text
 
     async def test_history_fetch_retries_limited_times(
         self,
@@ -2418,3 +2760,225 @@ class TestPreserveDoorStatus:
 
         # Flag should still be cleared even though no data was preserved
         assert coordinator._preserve_door_status is False
+
+
+# =============================================================================
+# Lock State Source Tests (issue #133)
+# =============================================================================
+
+
+def _v2_record(device_id: str, lock_status: str | None) -> dict:
+    """Return a homes_v2 record whose doorstatus disagrees with lockstatus."""
+    record = {"deviceid": device_id, "doorstatus": "Unlocked"}
+    if lock_status is not None:
+        record["lockstatus"] = lock_status
+    return record
+
+
+class TestLockStatusSource:
+    """Lock state comes from homes_v2 lockstatus, as in the official app."""
+
+    @staticmethod
+    def _api(v2_devices) -> MagicMock:
+        api = MagicMock()
+        api.user.get_info = AsyncMock(return_value=MOCK_USER_INFO)
+        api.device.get_device_info = AsyncMock(
+            side_effect=lambda device_id: (
+                MOCK_DEVICE_INFO_2
+                if device_id == MOCK_DEVICE_ID_2
+                else {**MOCK_DEVICE_INFO, "doorstatus": "Unlocked"}
+            )
+        )
+        if isinstance(v2_devices, Exception):
+            api.device.get_devices_v2 = AsyncMock(side_effect=v2_devices)
+        else:
+            api.device.get_devices_v2 = AsyncMock(return_value=v2_devices)
+        api.device.lock_device = AsyncMock(return_value=CommandResult())
+        api.device.get_device_history = AsyncMock(return_value=MOCK_DEVICE_HISTORY)
+        return api
+
+    @staticmethod
+    def _coordinator(
+        hass: HomeAssistant,
+        entry: MagicMock,
+        api: MagicMock,
+        home_devices: KwiksetHomeDevices | None,
+        device_id: str = MOCK_DEVICE_ID,
+    ) -> KwiksetDeviceDataUpdateCoordinator:
+        return KwiksetDeviceDataUpdateCoordinator(
+            hass=hass,
+            api_client=api,
+            device_id=device_id,
+            device_name=(
+                MOCK_DEVICE_NAME_2
+                if device_id == MOCK_DEVICE_ID_2
+                else MOCK_DEVICE_NAME
+            ),
+            update_interval=30,
+            config_entry=entry,
+            home_devices=home_devices,
+        )
+
+    async def test_lockstatus_wins_over_stale_doorstatus(
+        self, hass: HomeAssistant, mock_config_entry: MagicMock
+    ) -> None:
+        """#133: doorstatus stays Unlocked while lockstatus says Locked."""
+        api = self._api([_v2_record(MOCK_DEVICE_ID, "Locked")])
+        coordinator = self._coordinator(
+            hass, mock_config_entry, api, KwiksetHomeDevices(api, MOCK_HOME_ID)
+        )
+
+        await coordinator.async_config_entry_first_refresh()
+
+        assert coordinator.status == "Locked"
+        api.device.get_devices_v2.assert_awaited_once_with(MOCK_HOME_ID)
+
+    async def test_without_home_devices_uses_doorstatus(
+        self, hass: HomeAssistant, mock_config_entry: MagicMock
+    ) -> None:
+        """A coordinator built without the shared list keeps reading doorstatus."""
+        api = self._api([_v2_record(MOCK_DEVICE_ID, "Locked")])
+        coordinator = self._coordinator(hass, mock_config_entry, api, None)
+
+        await coordinator.async_config_entry_first_refresh()
+
+        assert coordinator.status == "Unlocked"
+        api.device.get_devices_v2.assert_not_awaited()
+
+    @pytest.mark.parametrize(
+        "v2_devices",
+        [[], [_v2_record(MOCK_DEVICE_ID, None)], [_v2_record(MOCK_DEVICE_ID, "")]],
+        ids=["device_missing", "no_lockstatus", "empty_lockstatus"],
+    )
+    async def test_missing_lockstatus_falls_back_and_logs_once(
+        self,
+        hass: HomeAssistant,
+        mock_config_entry: MagicMock,
+        caplog: pytest.LogCaptureFixture,
+        v2_devices: list,
+    ) -> None:
+        """Without a lockstatus, doorstatus is used; warned once, recovery once."""
+        api = self._api(v2_devices)
+        home_devices = KwiksetHomeDevices(api, MOCK_HOME_ID)
+        coordinator = self._coordinator(hass, mock_config_entry, api, home_devices)
+
+        await coordinator.async_config_entry_first_refresh()
+        home_devices.invalidate()
+        await coordinator.async_refresh()
+
+        assert coordinator.status == "Unlocked"
+        assert caplog.text.count("No lock status for") == 1
+
+        api.device.get_devices_v2.return_value = [_v2_record(MOCK_DEVICE_ID, "Locked")]
+        home_devices.invalidate()
+        await coordinator.async_refresh()
+
+        assert coordinator.status == "Locked"
+        assert caplog.text.count("is reported again") == 1
+
+    @pytest.mark.parametrize(
+        "error",
+        [
+            RequestError("boom"),
+            KwiksetConnectionError("down"),
+            TimeoutError(),
+            Unauthenticated("403"),
+        ],
+        ids=["request", "connection", "timeout", "auth"],
+    )
+    async def test_fetch_failure_falls_back_and_logs_once(
+        self,
+        hass: HomeAssistant,
+        mock_config_entry: MagicMock,
+        caplog: pytest.LogCaptureFixture,
+        error: Exception,
+    ) -> None:
+        """A failed homes_v2 call keeps the poll working on doorstatus."""
+        api = self._api(error)
+        home_devices = KwiksetHomeDevices(api, MOCK_HOME_ID)
+        coordinator = self._coordinator(hass, mock_config_entry, api, home_devices)
+
+        await coordinator.async_config_entry_first_refresh()
+        home_devices.invalidate()
+        await coordinator.async_refresh()
+
+        assert coordinator.last_update_success
+        assert coordinator.status == "Unlocked"
+        assert home_devices.failed
+        assert caplog.text.count("Unable to fetch lock status") == 1
+        # The home-level failure is not repeated per device
+        assert "No lock status for" not in caplog.text
+
+        api.device.get_devices_v2.side_effect = None
+        api.device.get_devices_v2.return_value = [_v2_record(MOCK_DEVICE_ID, "Locked")]
+        home_devices.invalidate()
+        await coordinator.async_refresh()
+
+        assert coordinator.status == "Locked"
+        assert not home_devices.failed
+        assert caplog.text.count("recovered") == 1
+
+    async def test_one_call_shared_by_all_locks(
+        self, hass: HomeAssistant, mock_config_entry: MagicMock
+    ) -> None:
+        """Every lock in the home reads one homes_v2 response."""
+        api = self._api(
+            [
+                _v2_record(MOCK_DEVICE_ID, "Locked"),
+                _v2_record(MOCK_DEVICE_ID_2, "Jammed"),
+            ]
+        )
+        home_devices = KwiksetHomeDevices(api, MOCK_HOME_ID)
+        first = self._coordinator(hass, mock_config_entry, api, home_devices)
+        second = self._coordinator(
+            hass, mock_config_entry, api, home_devices, MOCK_DEVICE_ID_2
+        )
+
+        await asyncio.gather(
+            first.async_config_entry_first_refresh(),
+            second.async_config_entry_first_refresh(),
+        )
+
+        assert first.status == "Locked"
+        assert second.status == "Jammed"
+        api.device.get_devices_v2.assert_awaited_once()
+
+    async def test_list_is_refetched_once_older_than_half_interval(
+        self, hass: HomeAssistant, mock_config_entry: MagicMock
+    ) -> None:
+        """A cached list is reused within half a poll interval, then refetched."""
+        api = self._api([_v2_record(MOCK_DEVICE_ID, "Locked")])
+        coordinator = self._coordinator(
+            hass, mock_config_entry, api, KwiksetHomeDevices(api, MOCK_HOME_ID)
+        )
+
+        # Patch the module reference only: the event loop needs the real clock.
+        with patch("custom_components.kwikset.device.time") as clock:
+            clock.monotonic.return_value = 1000.0
+            await coordinator.async_config_entry_first_refresh()
+            clock.monotonic.return_value = 1014.0
+            await coordinator.async_refresh()
+            assert api.device.get_devices_v2.await_count == 1
+            clock.monotonic.return_value = 1015.0
+            await coordinator.async_refresh()
+
+        assert api.device.get_devices_v2.await_count == 2
+
+    async def test_accepted_command_refetches_lock_status(
+        self, hass: HomeAssistant, mock_config_entry: MagicMock
+    ) -> None:
+        """After a command the refresh reads a fresh list, not the cached one."""
+        api = self._api([_v2_record(MOCK_DEVICE_ID, "Unlocked")])
+        coordinator = self._coordinator(
+            hass, mock_config_entry, api, KwiksetHomeDevices(api, MOCK_HOME_ID)
+        )
+        await coordinator.async_config_entry_first_refresh()
+        api.device.get_devices_v2.return_value = [_v2_record(MOCK_DEVICE_ID, "Locked")]
+
+        with patch.object(
+            coordinator, "async_request_refresh", coordinator.async_refresh
+        ):
+            await coordinator.lock()
+
+        assert coordinator.status == "Locked"
+        assert api.device.get_devices_v2.await_count == 2

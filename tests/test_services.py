@@ -8,7 +8,7 @@ Quality Scale: Platinum tier - comprehensive service testing infrastructure.
 
 from __future__ import annotations
 
-import datetime
+import datetime as dt
 from unittest.mock import AsyncMock
 from unittest.mock import MagicMock
 
@@ -55,7 +55,7 @@ async def _setup_entry_with_device(
         Tuple of (HA device registry ID, mock coordinator).
 
     """
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     entry = MockConfigEntry(
         domain=DOMAIN,
@@ -80,8 +80,8 @@ async def _setup_entry_with_device(
 
     # Look up the HA device registry ID
     device_registry = dr.async_get(hass)
-    device_entry = device_registry.async_get_device(
-        identifiers={(DOMAIN, MOCK_DEVICE_ID)}
+    device_entry = device_registry.async_get_device_by_identifier(
+        (DOMAIN, MOCK_DEVICE_ID), entry.entry_id
     )
     assert device_entry is not None
 
@@ -120,7 +120,7 @@ class TestServiceRegistration:
         self, hass: HomeAssistant, mock_api: MagicMock
     ) -> None:
         """Test services removed when last config entry is unloaded."""
-        from pytest_homeassistant_custom_component.common import MockConfigEntry
+        from pytest_homeassistant.common import MockConfigEntry
 
         entry = MockConfigEntry(
             domain=DOMAIN,
@@ -171,10 +171,10 @@ class TestScheduleBuilder:
         """Test building a date-range schedule with dates and times."""
         data = {
             "schedule_type": "date_range",
-            "start_date": datetime.date(2026, 3, 1),
-            "end_date": datetime.date(2026, 3, 7),
-            "start_time": datetime.time(8, 0),
-            "end_time": datetime.time(22, 0),
+            "start_date": dt.date(2026, 3, 1),
+            "end_date": dt.date(2026, 3, 7),
+            "start_time": dt.time(8, 0),
+            "end_time": dt.time(22, 0),
         }
         schedule = _build_schedule(data)
         assert schedule.schedule_type == ScheduleType.DATE_RANGE
@@ -192,8 +192,8 @@ class TestScheduleBuilder:
         data = {
             "schedule_type": "weekly",
             "days_of_week": ["monday", "wednesday", "friday"],
-            "start_time": datetime.time(9, 0),
-            "end_time": datetime.time(17, 0),
+            "start_time": dt.time(9, 0),
+            "end_time": dt.time(17, 0),
         }
         schedule = _build_schedule(data)
         assert schedule.schedule_type == ScheduleType.WEEKLY
@@ -254,7 +254,7 @@ class TestDeviceResolution:
     async def test_resolve_non_kwikset_device_raises(self, hass: HomeAssistant) -> None:
         """Test HomeAssistantError for non-Kwikset device."""
         device_registry = dr.async_get(hass)
-        from pytest_homeassistant_custom_component.common import MockConfigEntry
+        from pytest_homeassistant.common import MockConfigEntry
 
         entry = MockConfigEntry(domain="other_domain")
         entry.add_to_hass(hass)
@@ -269,7 +269,7 @@ class TestDeviceResolution:
     async def test_resolve_unloaded_device_raises(self, hass: HomeAssistant) -> None:
         """Test HomeAssistantError when device exists but integration not loaded."""
         device_registry = dr.async_get(hass)
-        from pytest_homeassistant_custom_component.common import MockConfigEntry
+        from pytest_homeassistant.common import MockConfigEntry
 
         entry = MockConfigEntry(domain=DOMAIN)
         entry.add_to_hass(hass)
@@ -1190,7 +1190,7 @@ class TestConfigEntryResolution:
 
     async def test_resolve_wrong_domain_raises(self, hass: HomeAssistant) -> None:
         """Test HomeAssistantError for entry from a different domain."""
-        from pytest_homeassistant_custom_component.common import MockConfigEntry
+        from pytest_homeassistant.common import MockConfigEntry
 
         entry = MockConfigEntry(domain="other_domain")
         entry.add_to_hass(hass)
@@ -1201,7 +1201,7 @@ class TestConfigEntryResolution:
 
     async def test_resolve_not_loaded_entry_raises(self, hass: HomeAssistant) -> None:
         """Test HomeAssistantError when entry exists but not loaded."""
-        from pytest_homeassistant_custom_component.common import MockConfigEntry
+        from pytest_homeassistant.common import MockConfigEntry
 
         entry = MockConfigEntry(
             domain=DOMAIN,
@@ -1834,14 +1834,14 @@ class TestSetAutolockService:
     async def test_invalid_delay_rejected_by_schema(
         self, hass: HomeAssistant, mock_api: MagicMock
     ) -> None:
-        """Test unsupported delay values raise vol.Invalid via schema."""
-        import voluptuous as vol
+        """Test unsupported delay values raise probatio.Invalid via schema."""
+        import probatio
 
         from custom_components.kwikset.const import SERVICE_SET_AUTOLOCK
 
         ha_device_id, _coordinator = await _setup_entry_with_device(hass, mock_api)
 
-        with pytest.raises(vol.Invalid):
+        with pytest.raises(probatio.Invalid):
             await hass.services.async_call(
                 DOMAIN,
                 SERVICE_SET_AUTOLOCK,

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 from collections.abc import Awaitable
 from collections.abc import Callable
 from datetime import UTC
@@ -26,11 +27,12 @@ from typing import TypedDict
 from typing import TypeVar
 
 from aiokwikset import API
-from aiokwikset import AccessCodeResult  # type: ignore[attr-defined]
-from aiokwikset import AccessCodeSchedule  # type: ignore[attr-defined]
-from aiokwikset import MqttCommandType  # type: ignore[attr-defined]
-from aiokwikset import parse_lock_mq_response  # type: ignore[attr-defined]
-from aiokwikset import parse_single_access_code_crc  # type: ignore[attr-defined]
+from aiokwikset import AccessCodeResult
+from aiokwikset import AccessCodeSchedule
+from aiokwikset import CommandResult
+from aiokwikset import MqttCommandType
+from aiokwikset import parse_lock_mq_response
+from aiokwikset import parse_single_access_code_crc
 from aiokwikset.errors import ConnectionError as KwiksetConnectionError
 from aiokwikset.errors import RequestError
 from aiokwikset.errors import TokenExpiredError
@@ -44,6 +46,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from .const import AUTH_CALL_TIMEOUT_SECONDS
+from .const import DEFAULT_REFRESH_INTERVAL
 from .const import DOMAIN
 from .const import HISTORY_FETCH_TIMEOUT_SECONDS
 from .const import HISTORY_MAX_RETRY_ATTEMPTS
@@ -60,6 +63,8 @@ _T = TypeVar("_T")
 
 # API response keys (avoid magic strings throughout the code)
 _KEY_DOOR_STATUS = "doorstatus"
+_KEY_LOCK_STATUS = "lockstatus"
+_KEY_DEVICE_ID = "deviceid"
 _KEY_BATTERY = "batterypercentage"
 _KEY_MODEL = "modelnumber"
 _KEY_SERIAL = "serialnumber"
@@ -68,6 +73,13 @@ _KEY_LED = "ledstatus"
 _KEY_AUDIO = "audiostatus"
 _KEY_SECURE_SCREEN = "securescreenstatus"
 _KEY_AUTOLOCK = "autolockstate"
+_KEY_CONNECTIVITY = "connectivitystatus"
+
+# connectivitystatus values meaning the lock is unreachable.  Anything else
+# (including a missing field) counts as online so an unexpected payload never
+# makes a working lock unavailable.
+_OFFLINE_VALUES: frozenset[str] = frozenset({"offline", "disconnected", "false"})
+_ONLINE_VALUES: frozenset[str] = frozenset({"online", "connected", "true"})
 
 # API response keys for access code fields
 _KEY_ACCESS_CODE_CRC = "accesscodecrc"
@@ -113,7 +125,87 @@ class KwiksetDeviceData(TypedDict, total=False):
     audio_status: bool | None
     secure_screen_status: bool | None
     autolock_status: bool | None
+    online: bool
     history_events: list[dict[str, Any]]
+
+
+class KwiksetHomeDevices:
+    """The home's ``homes_v2`` device list, shared by its device coordinators.
+
+    The official app shows ``lockstatus`` from this list as the lock state, not
+    ``doorstatus`` from ``devices_v2``, which can stay stale (#133). One call
+    covers every lock in the home, so coordinators reuse a recent result instead
+    of each fetching it.
+    """
+
+    __slots__ = (
+        "_api_client",
+        "_fetched_at",
+        "_home_id",
+        "_lock",
+        "_records",
+        "failed",
+    )
+
+    def __init__(self, api_client: API, home_id: str) -> None:
+        """Initialize the shared device list."""
+        self._api_client = api_client
+        self._home_id = home_id
+        self._lock = asyncio.Lock()
+        self._records: dict[str, dict[str, Any]] = {}
+        self._fetched_at: float | None = None
+        self.failed = False
+
+    def invalidate(self) -> None:
+        """Make the next lookup fetch the list again."""
+        self._fetched_at = None
+
+    async def async_get(self, device_id: str, max_age: float) -> dict[str, Any] | None:
+        """Return the device's record, fetching the list if it is older than max_age.
+
+        Returns None when the list can't be fetched or doesn't include the device.
+        """
+        async with self._lock:
+            if (
+                self._fetched_at is None
+                or time.monotonic() - self._fetched_at >= max_age
+            ):
+                await self._async_fetch()
+        return self._records.get(device_id)
+
+    async def _async_fetch(self) -> None:
+        """Fetch the list; on failure clear it so callers fall back to doorstatus."""
+        assert self._api_client.device is not None  # Set after authentication
+        try:
+            async with asyncio.timeout(AUTH_CALL_TIMEOUT_SECONDS):
+                devices = await self._api_client.device.get_devices_v2(self._home_id)
+        except (
+            TimeoutError,
+            RequestError,
+            KwiksetConnectionError,
+            TokenExpiredError,
+            Unauthenticated,
+        ) as err:
+            self._records = {}
+            if not self.failed:
+                self.failed = True
+                LOGGER.warning(
+                    "Unable to fetch lock status for home %s, using door status "
+                    "until it recovers: %s",
+                    self._home_id,
+                    str(err) or type(err).__name__,
+                )
+        else:
+            self._records = {
+                device[_KEY_DEVICE_ID]: device
+                for device in devices
+                if device.get(_KEY_DEVICE_ID)
+            }
+            if self.failed:
+                self.failed = False
+                LOGGER.info("Lock status for home %s recovered", self._home_id)
+        # A failure also counts as a fetch, so coordinators don't each retry it.
+        self._fetched_at = time.monotonic()
 
 
 class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData]):
@@ -131,6 +223,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
     def __init__(
         self,
         hass: HomeAssistant,
+        *,
         api_client: API,
         device_id: str,
         device_name: str,
@@ -138,6 +231,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         config_entry: KwiksetConfigEntry,
         access_code_store: Store | None = None,
         access_code_data: dict[str, dict[str, Any]] | None = None,
+        home_devices: KwiksetHomeDevices | None = None,
     ) -> None:
         """Initialize the coordinator."""
         super().__init__(
@@ -160,6 +254,10 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         self._device_reported_slots: dict[int, AccessCodeSlotData] = {}
         self._first_refresh_done: bool = False
         self._preserve_door_status: bool = False
+        self._logged_unknown_connectivity: bool = False
+        self._last_online: bool = True
+        self._home_devices = home_devices
+        self._lock_status_missing: bool = False
 
     # -------------------------------------------------------------------------
     # API Call Wrapper
@@ -268,6 +366,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         """
         history_events = self._last_history_events
         history_fetched = False
+        last_error: str = "unexpected response format"
 
         for attempt in range(HISTORY_MAX_RETRY_ATTEMPTS):
             try:
@@ -293,6 +392,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
                     list(history_response.keys()) if history_response else None,
                 )
             except TimeoutError:
+                last_error = f"timed out after {HISTORY_FETCH_TIMEOUT_SECONDS}s"
                 LOGGER.debug(
                     "History fetch timed out for %s (attempt %d/%d)",
                     self.device_id,
@@ -300,6 +400,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
                     HISTORY_MAX_RETRY_ATTEMPTS,
                 )
             except (RequestError, KwiksetConnectionError) as err:
+                last_error = str(err) or type(err).__name__
                 LOGGER.debug(
                     "History fetch failed for %s (attempt %d/%d): %s",
                     self.device_id,
@@ -307,7 +408,8 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
                     HISTORY_MAX_RETRY_ATTEMPTS,
                     err,
                 )
-            except Exception:
+            except Exception as err:
+                last_error = f"{type(err).__name__}: {err}"
                 LOGGER.debug(
                     "Unexpected error fetching history for %s (attempt %d/%d)",
                     self.device_id,
@@ -333,9 +435,10 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
             self._history_failure_count += 1
             if self._history_failure_count == 1:
                 LOGGER.warning(
-                    "History fetch failed for %s — event sensors will show "
+                    "History fetch failed for %s (%s) — event sensors will show "
                     "unavailable until history data can be retrieved",
                     self.device_id,
+                    last_error,
                 )
             elif self._history_failure_count % 10 == 0:
                 LOGGER.warning(
@@ -373,13 +476,24 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
             )
         info = result if result is not None else {}
         self._device_info = info
+        raw_connectivity = info.get(_KEY_CONNECTIVITY)
+        if raw_connectivity is None and self.data:
+            # The poll didn't report connectivity; keep what a websocket event
+            # last told us rather than flipping an offline lock back to online.
+            online = self.data.get("online", True)
+        else:
+            online = self._parse_online(raw_connectivity)
+        self._track_connectivity(online)
 
         # Parse access code slot data from device info
         self._device_reported_slots = self._discover_device_slots(info)
         self._log_access_code_fields(info)
 
-        # Determine door_status from API response
-        door_status = info.get(_KEY_DOOR_STATUS, "Unknown")
+        # Lock state comes from lockstatus, as in the official app; doorstatus
+        # is the fallback when the home's device list can't provide it (#133).
+        door_status = await self._async_get_lock_status() or info.get(
+            _KEY_DOOR_STATUS, "Unknown"
+        )
 
         # If a WebSocket event just provided an authoritative door_status,
         # preserve it instead of using potentially stale REST API data.
@@ -408,8 +522,34 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
             audio_status=self._parse_bool(info.get(_KEY_AUDIO)),
             secure_screen_status=self._parse_bool(info.get(_KEY_SECURE_SCREEN)),
             autolock_status=self._parse_bool(info.get(_KEY_AUTOLOCK)),
+            online=online,
             history_events=history_events,
         )
+
+    async def _async_get_lock_status(self) -> str | None:
+        """Return lockstatus from the home's device list, or None to fall back."""
+        if self._home_devices is None:
+            return None
+        interval = (
+            self.update_interval.total_seconds()
+            if self.update_interval
+            else DEFAULT_REFRESH_INTERVAL
+        )
+        record = await self._home_devices.async_get(self.device_id, interval / 2)
+        lock_status = record.get(_KEY_LOCK_STATUS) if record else None
+        if lock_status:
+            if self._lock_status_missing:
+                self._lock_status_missing = False
+                LOGGER.info("Lock status for %s is reported again", self.device_id)
+            return str(lock_status)
+        # A failed fetch is logged once for the whole home by KwiksetHomeDevices.
+        if not self._home_devices.failed and not self._lock_status_missing:
+            self._lock_status_missing = True
+            LOGGER.warning(
+                "No lock status for %s in the home's device list, using door status",
+                self.device_id,
+            )
+        return None
 
     @staticmethod
     def _parse_bool(value: Any) -> bool | None:
@@ -419,6 +559,38 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         if isinstance(value, bool):
             return value
         return str(value).lower() in ("true", "1", "yes", "on")
+
+    def _parse_online(self, value: Any) -> bool:
+        """Parse connectivitystatus; only a clearly offline value is False."""
+        if value is None:
+            return True
+        normalized = str(value).strip().lower()
+        if normalized in _OFFLINE_VALUES:
+            return False
+        if normalized not in _ONLINE_VALUES and not self._logged_unknown_connectivity:
+            self._logged_unknown_connectivity = True
+            LOGGER.debug(
+                "Unrecognized connectivitystatus %r for %s; treating as online",
+                value,
+                self.device_id,
+            )
+        return True
+
+    def _track_connectivity(self, online: bool) -> bool:
+        """Log connectivity transitions once; return True on a reconnect."""
+        previous = self._last_online
+        self._last_online = online
+        if online == previous:
+            return False
+        if online:
+            LOGGER.info("Lock %s is back online", self.device_id)
+            return True
+        LOGGER.warning(
+            "Lock %s is offline (no battery power or out of range); "
+            "its entities are unavailable until it reconnects",
+            self.device_id,
+        )
+        return False
 
     # -------------------------------------------------------------------------
     # Real-Time Event Handling
@@ -481,6 +653,13 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         if device_status is not None:
             updated["door_status"] = device_status
 
+        reconnected = False
+        connectivity = event_data.get(_KEY_CONNECTIVITY)
+        if connectivity is not None:
+            online = self._parse_online(connectivity)
+            updated["online"] = online
+            reconnected = self._track_connectivity(online)
+
         # Detect whether door status changed so we can request a history
         # refresh from the REST API.  The websocket does not carry event
         # history, so the only reliable source for the Event entity and
@@ -530,6 +709,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
                 new_door_status,
             )
             self._preserve_door_status = True  # Protect against stale REST data
+        if door_status_changed or reconnected:
             self.hass.async_create_task(self.async_request_refresh(), eager_start=False)
 
     # -------------------------------------------------------------------------
@@ -578,6 +758,13 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
     def status(self) -> str:
         """Return lock status (Locked/Unlocked/Jammed/Unknown)."""
         return self._get_value("door_status", _KEY_DOOR_STATUS)
+
+    @property
+    def is_online(self) -> bool:
+        """Return True unless the lock reports itself offline."""
+        if self.data:
+            return self.data.get("online", True)
+        return self._parse_online(self._device_info.get(_KEY_CONNECTIVITY))
 
     @property
     def led_status(self) -> bool | None:
@@ -705,7 +892,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
                     created_at=entry_data.get("created_at"),
                     last_updated=entry_data.get("last_updated"),
                 )
-            except (ValueError, TypeError):
+            except ValueError, TypeError:
                 continue
 
         return merged
@@ -805,7 +992,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
                     raw,
                 )
                 return {}
-        except (ValueError, TypeError):
+        except ValueError, TypeError:
             LOGGER.debug(
                 "Could not parse access code bitmap for %s: %r",
                 self.device_id,
@@ -854,7 +1041,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
                     return self._parse_abi_dict(parsed)
                 if isinstance(parsed, list):
                     return self._parse_abi_list(parsed)
-            except (json.JSONDecodeError, ValueError):
+            except json.JSONDecodeError, ValueError:
                 pass
 
             # Attempt 3: CSV — log and skip for now
@@ -879,7 +1066,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
                     crc_token=None,
                     raw_data=str(value)[:100],
                 )
-            except (ValueError, TypeError):
+            except ValueError, TypeError:
                 continue
         return slots
 
@@ -1145,6 +1332,42 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
     # Device Actions (called by entity platforms)
     # -------------------------------------------------------------------------
 
+    async def _async_send_command(
+        self,
+        action: str,
+        api_call: Callable[..., Awaitable[CommandResult]],
+        *args: Any,
+    ) -> None:
+        """Send a lock or settings command and refresh only if it was accepted.
+
+        aiokwikset raises for authentication failures but reports every other
+        rejection (an HTTP error from the cloud, a network failure) as a
+        ``CommandResult`` with ``success=False``. Ignoring that made a rejected
+        command look successful: the lock sat in "locking" until the
+        optimistic timeout reverted it, with nothing in the integration's log
+        (issue #133).
+
+        Raises:
+            HomeAssistantError: If the Kwikset cloud rejected the command.
+
+        """
+        result = await self._api_call_with_retry(api_call, *args)
+        if not result.success:
+            LOGGER.warning(
+                "Kwikset cloud rejected the %s command for %s: %s",
+                action,
+                self.device_id,
+                result.error_message or "no reason given",
+            )
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="api_error",
+            )
+        LOGGER.debug("%s command accepted for %s", action, self.device_id)
+        if self._home_devices is not None:
+            self._home_devices.invalidate()
+        await self.async_request_refresh()
+
     async def _get_user_info(self) -> dict[str, Any]:
         """Get user info required for lock/unlock commands."""
         assert self.api_client.user is not None  # Set after authentication
@@ -1155,58 +1378,47 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         """Lock the device."""
         assert self.api_client.device is not None  # Set after authentication
         user_info = await self._get_user_info()
-        await self._api_call_with_retry(
-            self.api_client.device.lock_device,
-            self._device_info,
-            user_info,
+        await self._async_send_command(
+            "lock", self.api_client.device.lock_device, self._device_info, user_info
         )
-        LOGGER.debug("Lock command sent for %s", self.device_id)
-        await self.async_request_refresh()
 
     async def unlock(self) -> None:
         """Unlock the device."""
         assert self.api_client.device is not None  # Set after authentication
         user_info = await self._get_user_info()
-        await self._api_call_with_retry(
-            self.api_client.device.unlock_device,
-            self._device_info,
-            user_info,
+        await self._async_send_command(
+            "unlock", self.api_client.device.unlock_device, self._device_info, user_info
         )
-        LOGGER.debug("Unlock command sent for %s", self.device_id)
-        await self.async_request_refresh()
 
     async def set_led(self, enabled: bool) -> None:
         """Set LED status using convenience method."""
         assert self.api_client.device is not None  # Set after authentication
-        await self._api_call_with_retry(
+        await self._async_send_command(
+            f"LED {'on' if enabled else 'off'}",
             self.api_client.device.set_led_enabled,
             self._device_info,
             enabled,
         )
-        LOGGER.debug("LED set to %s for %s", enabled, self.device_id)
-        await self.async_request_refresh()
 
     async def set_audio(self, enabled: bool) -> None:
         """Set audio status using convenience method."""
         assert self.api_client.device is not None  # Set after authentication
-        await self._api_call_with_retry(
+        await self._async_send_command(
+            f"audio {'on' if enabled else 'off'}",
             self.api_client.device.set_audio_enabled,
             self._device_info,
             enabled,
         )
-        LOGGER.debug("Audio set to %s for %s", enabled, self.device_id)
-        await self.async_request_refresh()
 
     async def set_secure_screen(self, enabled: bool) -> None:
         """Set secure screen status using convenience method."""
         assert self.api_client.device is not None  # Set after authentication
-        await self._api_call_with_retry(
+        await self._async_send_command(
+            f"secure screen {'on' if enabled else 'off'}",
             self.api_client.device.set_secure_screen_enabled,
             self._device_info,
             enabled,
         )
-        LOGGER.debug("Secure screen set to %s for %s", enabled, self.device_id)
-        await self.async_request_refresh()
 
     async def set_autolock(self, enabled: bool, delay: int | None = None) -> None:
         """Set autolock status using convenience method.
@@ -1220,16 +1432,13 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
 
         """
         assert self.api_client.device is not None  # Set after authentication
-        await self._api_call_with_retry(
+        await self._async_send_command(
+            f"auto-lock {'on' if enabled else 'off'} (delay={delay})",
             self.api_client.device.set_autolock_enabled,
             self._device_info,
             enabled,
             delay,
         )
-        LOGGER.debug(
-            "Autolock set to %s (delay=%s) for %s", enabled, delay, self.device_id
-        )
-        await self.async_request_refresh()
 
     # -------------------------------------------------------------------------
     # Access Code Actions
@@ -1246,7 +1455,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         """Create an access code on the device."""
         assert self.api_client.device is not None
         result = await self._api_call_with_retry(
-            self.api_client.device.create_access_code,  # type: ignore[attr-defined]
+            self.api_client.device.create_access_code,
             self.device_id,
             code,
             name,
@@ -1270,7 +1479,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         """Edit an existing access code on the device."""
         assert self.api_client.device is not None
         result = await self._api_call_with_retry(
-            self.api_client.device.edit_access_code,  # type: ignore[attr-defined]
+            self.api_client.device.edit_access_code,
             self.device_id,
             code,
             name,
@@ -1291,7 +1500,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         """Disable an access code on the device."""
         assert self.api_client.device is not None
         result = await self._api_call_with_retry(
-            self.api_client.device.disable_access_code,  # type: ignore[attr-defined]
+            self.api_client.device.disable_access_code,
             self.device_id,
             code,
             name,
@@ -1311,7 +1520,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         """Enable an access code on the device."""
         assert self.api_client.device is not None
         result = await self._api_call_with_retry(
-            self.api_client.device.enable_access_code,  # type: ignore[attr-defined]
+            self.api_client.device.enable_access_code,
             self.device_id,
             code,
             name,
@@ -1325,7 +1534,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         """Delete a single access code from the device."""
         assert self.api_client.device is not None
         result = await self._api_call_with_retry(
-            self.api_client.device.delete_access_code,  # type: ignore[attr-defined]
+            self.api_client.device.delete_access_code,
             self.device_id,
             slot,
         )
@@ -1336,7 +1545,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         """Delete all access codes from the device."""
         assert self.api_client.device is not None
         result = await self._api_call_with_retry(
-            self.api_client.device.delete_all_access_codes,  # type: ignore[attr-defined]
+            self.api_client.device.delete_all_access_codes,
             self.device_id,
         )
         LOGGER.debug("All access codes deleted from %s", self.device_id)

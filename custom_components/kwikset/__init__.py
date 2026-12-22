@@ -13,6 +13,7 @@ import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
 from dataclasses import field
+from datetime import datetime
 from datetime import timedelta
 from typing import Any
 
@@ -38,10 +39,13 @@ from homeassistant.helpers.storage import Store
 
 from .const import AUTH_CALL_TIMEOUT_SECONDS
 from .const import CONF_ACCESS_TOKEN
+from .const import CONF_ACCESS_TOKEN_SECONDARY
 from .const import CONF_HOME_ID
 from .const import CONF_ID_TOKEN
+from .const import CONF_ID_TOKEN_SECONDARY
 from .const import CONF_REFRESH_INTERVAL
 from .const import CONF_REFRESH_TOKEN
+from .const import CONF_REFRESH_TOKEN_SECONDARY
 from .const import CONF_STORED_PASSWORD
 from .const import DEFAULT_REFRESH_INTERVAL
 from .const import DOMAIN
@@ -54,10 +58,12 @@ from .const import WEBSOCKET_EVENT_MANAGE_DEVICE
 from .const import WEBSOCKET_FALLBACK_POLL_INTERVAL
 from .const import WEBSOCKET_FIELD_DEVICE_ID
 from .device import KwiksetDeviceDataUpdateCoordinator
+from .device import KwiksetHomeDevices
 from .services import async_setup_services
 from .services import async_unload_services
 
 PLATFORMS: list[Platform] = [
+    Platform.BINARY_SENSOR,
     Platform.EVENT,
     Platform.LOCK,
     Platform.SENSOR,
@@ -76,6 +82,10 @@ class KwiksetRuntimeData:
         known_devices: Tracked device IDs for stale device detection.
         cancel_device_discovery: Cancellation callback for discovery timer.
         websocket_subscribed: Whether websocket subscription is active.
+        home_users: Cached home user list, refreshed with device discovery.
+        device_discovery_failed: Whether the last device discovery failed,
+            so connection errors are logged once and recovery once.
+        home_devices: The home's shared device list, source of lock state.
 
     """
 
@@ -85,6 +95,8 @@ class KwiksetRuntimeData:
     cancel_device_discovery: Callable[[], None] | None = None
     websocket_subscribed: bool = False
     home_users: list[dict[str, Any]] = field(default_factory=list)
+    device_discovery_failed: bool = False
+    home_devices: KwiksetHomeDevices | None = None
 
 
 # Type alias for typed ConfigEntry access (PEP 695)
@@ -124,6 +136,10 @@ async def _async_update_tokens(
     id_token: str,
     access_token: str,
     refresh_token: str,
+    *,
+    id_token_secondary: str | None = None,
+    access_token_secondary: str | None = None,
+    refresh_token_secondary: str | None = None,
 ) -> None:
     """Update config entry with new tokens.
 
@@ -135,6 +151,9 @@ async def _async_update_tokens(
         id_token: New ID token.
         access_token: New access token.
         refresh_token: New refresh token.
+        id_token_secondary: New backup-region ID token, if the library holds one.
+        access_token_secondary: New backup-region access token, if any.
+        refresh_token_secondary: New backup-region refresh token, if any.
 
     """
     hass.config_entries.async_update_entry(
@@ -144,6 +163,9 @@ async def _async_update_tokens(
             CONF_ID_TOKEN: id_token,
             CONF_ACCESS_TOKEN: access_token,
             CONF_REFRESH_TOKEN: refresh_token,
+            CONF_ID_TOKEN_SECONDARY: id_token_secondary,
+            CONF_ACCESS_TOKEN_SECONDARY: access_token_secondary,
+            CONF_REFRESH_TOKEN_SECONDARY: refresh_token_secondary,
         },
     )
     LOGGER.debug("Tokens refreshed and saved to config entry")
@@ -187,6 +209,9 @@ async def async_relogin_with_stored_password(
         client.id_token or "",
         client.access_token or "",
         client.refresh_token or "",
+        id_token_secondary=client.id_token_secondary,
+        access_token_secondary=client.access_token_secondary,
+        refresh_token_secondary=client.refresh_token_secondary,
     )
     return True
 
@@ -197,8 +222,10 @@ def _create_coordinator(
     device: dict[str, Any],
     update_interval: int,
     entry: KwiksetConfigEntry,
+    *,
     access_code_store: Store | None = None,
     access_code_data: dict[str, dict[str, Any]] | None = None,
+    home_devices: KwiksetHomeDevices | None = None,
 ) -> KwiksetDeviceDataUpdateCoordinator:
     """Create a coordinator for a device.
 
@@ -210,6 +237,7 @@ def _create_coordinator(
         entry: Config entry for the integration.
         access_code_store: Shared access code persistent store.
         access_code_data: Shared access code store data dict.
+        home_devices: The home's shared device list, source of lock state.
 
     Returns:
         Configured coordinator for the device.
@@ -224,6 +252,7 @@ def _create_coordinator(
         config_entry=entry,
         access_code_store=access_code_store,
         access_code_data=access_code_data,
+        home_devices=home_devices,
     )
 
 
@@ -232,8 +261,10 @@ async def _build_device_coordinators(
     entry: KwiksetConfigEntry,
     client: API,
     api_devices: list[dict[str, Any]],
+    *,
     access_code_store: Store | None = None,
     access_code_data: dict[str, dict[str, Any]] | None = None,
+    home_devices: KwiksetHomeDevices | None = None,
 ) -> dict[str, KwiksetDeviceDataUpdateCoordinator]:
     """Build coordinators for all devices and perform first refresh.
 
@@ -244,6 +275,7 @@ async def _build_device_coordinators(
         api_devices: List of device data from API.
         access_code_store: Shared access code persistent store.
         access_code_data: Shared access code store data dict.
+        home_devices: The home's shared device list, source of lock state.
 
     Returns:
         Dictionary mapping device IDs to their coordinators.
@@ -264,6 +296,7 @@ async def _build_device_coordinators(
                 entry,
                 access_code_store=access_code_store,
                 access_code_data=access_code_data,
+                home_devices=home_devices,
             ),
         )
         for device in api_devices
@@ -345,8 +378,8 @@ async def _async_setup_websocket(
         for coord in entry.runtime_data.devices.values():
             hass.async_create_task(coord.async_request_refresh(), eager_start=False)
 
-    client.subscriptions.set_on_disconnect(_on_websocket_disconnect)  # type: ignore[attr-defined]
-    client.subscriptions.set_on_reconnect(_on_websocket_reconnect)  # type: ignore[attr-defined]
+    client.subscriptions.set_on_disconnect(_on_websocket_disconnect)
+    client.subscriptions.set_on_reconnect(_on_websocket_reconnect)
 
     try:
         await client.subscriptions.async_subscribe_device(email)
@@ -433,7 +466,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: KwiksetConfigEntry) -> b
         id_token: str, access_token: str, refresh_token: str
     ) -> None:
         """Update tokens when the library refreshes them."""
-        await _async_update_tokens(hass, entry, id_token, access_token, refresh_token)
+        # The callback signature carries only the primary tokens; the backup
+        # region tokens are read from the client (aiokwikset 0.8.0+).
+        await _async_update_tokens(
+            hass,
+            entry,
+            id_token,
+            access_token,
+            refresh_token,
+            id_token_secondary=client.id_token_secondary,
+            access_token_secondary=client.access_token_secondary,
+            refresh_token_secondary=client.refresh_token_secondary,
+        )
 
     # Create API client with websession and token callback
     client = API(
@@ -448,6 +492,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: KwiksetConfigEntry) -> b
                 id_token=entry.data.get(CONF_ID_TOKEN, ""),
                 access_token=entry.data[CONF_ACCESS_TOKEN],
                 refresh_token=entry.data[CONF_REFRESH_TOKEN],
+                refresh_token_secondary=entry.data.get(CONF_REFRESH_TOKEN_SECONDARY),
             )
         assert client.user is not None  # Set after authentication
         async with asyncio.timeout(AUTH_CALL_TIMEOUT_SECONDS):
@@ -473,6 +518,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: KwiksetConfigEntry) -> b
         _async_get_access_code_store(hass),
     )
 
+    home_devices = KwiksetHomeDevices(client, entry.data[CONF_HOME_ID])
     devices = await _build_device_coordinators(
         hass,
         entry,
@@ -480,13 +526,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: KwiksetConfigEntry) -> b
         api_devices,
         access_code_store=access_code_store,
         access_code_data=access_code_data,
+        home_devices=home_devices,
     )
 
     # Fetch home user list for sensor
     home_users: list[dict[str, Any]] = []
     try:
-        if client.home_user is not None:  # type: ignore[attr-defined]
-            home_users = await client.home_user.get_users(entry.data[CONF_HOME_ID])  # type: ignore[attr-defined]
+        if client.home_user is not None:
+            home_users = await client.home_user.get_users(entry.data[CONF_HOME_ID])
     except Exception:
         LOGGER.debug("Failed to fetch home users during setup", exc_info=True)
 
@@ -496,6 +543,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: KwiksetConfigEntry) -> b
         devices=devices,
         known_devices=set(devices.keys()),
         home_users=home_users,
+        home_devices=home_devices,
     )
 
     # Set up platforms
@@ -504,10 +552,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: KwiksetConfigEntry) -> b
     # Register access code management services (idempotent — safe for multiple entries)
     async_setup_services(hass)
 
-    # Register listeners
-    entry.async_on_unload(entry.add_update_listener(_async_options_updated))
-
-    async def _async_check_devices(_now) -> None:
+    async def _async_check_devices(_now: datetime) -> None:
         """Periodically check for new or removed devices."""
         await _async_update_devices(hass, entry)
 
@@ -602,6 +647,7 @@ async def _async_add_new_devices(
                 entry,
                 access_code_store=ac_store,
                 access_code_data=ac_data,
+                home_devices=runtime_data.home_devices,
             )
             await coordinator.async_config_entry_first_refresh()
             runtime_data.devices[device_id] = coordinator
@@ -632,7 +678,9 @@ async def _async_remove_stale_devices(
 
     for device_id in removed_device_ids:
         # Remove from device registry (cascades to entity removal)
-        device = device_registry.async_get_device(identifiers={(DOMAIN, device_id)})
+        device = device_registry.async_get_device_by_identifier(
+            (DOMAIN, device_id), entry.entry_id
+        )
         if device:
             device_registry.async_update_device(
                 device_id=device.id,
@@ -679,66 +727,36 @@ async def _async_update_devices(hass: HomeAssistant, entry: KwiksetConfigEntry) 
 
         # Refresh home user list alongside device discovery
         try:
-            if runtime_data.client.home_user is not None:  # type: ignore[attr-defined]
-                runtime_data.home_users = await runtime_data.client.home_user.get_users(  # type: ignore[attr-defined]
+            if runtime_data.client.home_user is not None:
+                runtime_data.home_users = await runtime_data.client.home_user.get_users(
                     entry.data[CONF_HOME_ID]
                 )
         except Exception:
             LOGGER.debug("Failed to refresh home users", exc_info=True)
 
-    except (
-        TokenExpiredError,
-        Unauthenticated,
-        RequestError,
-        KwiksetConnectionError,
-    ):
-        LOGGER.exception("Error checking for device changes")
+    except (TokenExpiredError, Unauthenticated) as err:
+        # Discovery runs on a timer, outside any coordinator, so raising
+        # ConfigEntryAuthFailed would only be logged. Try the stored password
+        # first, then start reauth explicitly (issue #133).
+        LOGGER.warning("Authentication failed while checking for devices: %s", err)
+        if not await async_relogin_with_stored_password(
+            hass, entry, runtime_data.client
+        ):
+            _create_auth_issue(hass, entry)
+            entry.async_start_reauth(hass)
+    except (RequestError, KwiksetConnectionError) as err:
+        if not runtime_data.device_discovery_failed:
+            runtime_data.device_discovery_failed = True
+            LOGGER.warning("Unable to check for device changes: %s", err)
+    else:
+        if runtime_data.device_discovery_failed:
+            runtime_data.device_discovery_failed = False
+            LOGGER.info("Device discovery recovered")
 
 
 # =============================================================================
 # Options & Device Removal
 # =============================================================================
-
-
-async def _async_options_updated(
-    hass: HomeAssistant, entry: KwiksetConfigEntry
-) -> None:
-    """Handle options update by applying new polling interval to coordinators.
-
-    If the websocket is active, the user's new interval is saved but not
-    applied until the websocket disconnects. The safety-net heartbeat
-    interval remains in effect.
-    """
-    devices = entry.runtime_data.devices
-    if not devices:
-        return
-
-    # When websocket is active, keep the heartbeat interval — the user's
-    # preference is persisted in options and will be applied if websocket drops.
-    if entry.runtime_data.websocket_subscribed:
-        LOGGER.debug(
-            "WebSocket active — user interval saved but heartbeat polling unchanged"
-        )
-        return
-
-    new_interval = _get_update_interval(entry)
-    new_interval_td = timedelta(seconds=new_interval)
-
-    for coordinator in devices.values():
-        if coordinator.update_interval != new_interval_td:
-            old_seconds = (
-                coordinator.update_interval.total_seconds()
-                if coordinator.update_interval
-                else None
-            )
-            coordinator.set_update_interval(new_interval_td)
-            LOGGER.debug(
-                "Updated refresh interval for %s from %s to %s seconds",
-                coordinator.device_name,
-                old_seconds,
-                new_interval,
-            )
-            await coordinator.async_request_refresh()
 
 
 async def async_remove_config_entry_device(

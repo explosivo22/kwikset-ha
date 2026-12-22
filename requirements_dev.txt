@@ -1,0 +1,14 @@
+# Development and CI dependencies: the single source of tool pins.
+# pytest-homeassistant is Home Assistant's own test package, released with
+# every Home Assistant version. It pins homeassistant, pytest and
+# pytest-asyncio exactly, so those are not listed here.
+# The bluetooth extra pins the bluetooth stack its autouse fixtures patch;
+# without it, newer habluetooth releases break every test's setup.
+pytest-homeassistant[bluetooth]==2026.12.2
+
+# Integration requirement: keep in step with custom_components/kwikset/manifest.json
+aiokwikset==0.8.1
+
+# Lint and type checking
+ruff==0.17.7
+mypy==2.4.1

@@ -57,6 +57,7 @@ A custom Home Assistant integration for [Kwikset Smart Locks](https://www.kwikse
 - **Lock/Unlock**: Control your Kwikset smart locks remotely
 - **Real-time Status**: View lock state (locked/unlocked) with automatic polling
 - **Battery Monitoring**: Track battery percentage with low battery alerts
+- **Offline Detection**: A lock that loses power or connectivity (for example dead batteries) is shown as unavailable instead of its last known state
 
 ### Device Settings
 - **LED Indicator**: Toggle the LED status light on/off
@@ -116,7 +117,7 @@ This integration uses **cloud polling** to fetch device status from the Kwikset 
 
 ### How It Works
 
-1. **State Polling**: The integration polls the Kwikset cloud API at your configured interval (default: 30 seconds) to fetch the current lock state, battery level, and settings.
+1. **State Polling**: The integration polls the Kwikset cloud API at your configured interval (default: 30 seconds) to fetch the current lock state, battery level, and settings. The lock state is the same `lockstatus` the Kwikset app shows, read from one request per home that all its locks share.
 
 2. **Command Execution**: When you lock/unlock via Home Assistant, the command is sent to the Kwikset cloud, which then relays it to your lock over WiFi. The UI immediately shows "Locking" or "Unlocking" state for instant feedback.
 
@@ -172,6 +173,7 @@ This section describes known limitations of the integration (not bugs).
 
 | Limitation | Description |
 |------------|-------------|
+| **Offline Detection** | Offline status relies on the connectivity flag the Kwikset cloud reports for the lock. If the cloud does not report it, the lock is treated as online. |
 | **WiFi Required** | Locks must be connected to WiFi (directly or via bridge) for remote control. |
 | **Home Required** | Locks must be assigned to a "Home" in the Kwikset app before they appear in this integration. |
 | **Single Account** | Each Home Assistant instance should use one Kwikset account per home to avoid token conflicts. |
@@ -192,8 +194,9 @@ To enable: **Settings** → **Devices & Services** → **Kwikset** → Select yo
 ### Prerequisites
 
 1. **Kwikset Account**: A valid Kwikset account with your locks registered
+   - Weiser (Canada) accounts are supported: sign in with the same email and password you use in the Weiser app. No region or brand selection is needed.
 2. **Kwikset Home**: You must create a "Home" in the Kwikset app and add your locks to it
-3. **Home Assistant**: Version 2024.1.0 or newer recommended
+3. **Home Assistant**: Version 2026.12.0 or newer
 4. **HACS**: For easy installation (optional but recommended)
 
 ### Important Notes
@@ -343,6 +346,13 @@ Each Kwikset lock creates the following entities:
 | Entity | Type | Category | Description |
 |--------|------|----------|-------------|
 | `sensor.<device_name>_battery` | Sensor | Diagnostic | Battery percentage (0-100%) |
+
+### Binary Sensor Entities
+| Entity | Type | Category | Description |
+|--------|------|----------|-------------|
+| `binary_sensor.<device_name>_connectivity` | Binary sensor | Diagnostic | Whether the lock is connected. Turns off when the lock is offline, while it stays available so you can automate on it |
+
+> **Offline locks**: when the lock reports itself offline, all of its other entities become `unavailable` and lock/unlock requests are rejected. They recover automatically when the lock reconnects.
 
 ### Switch Entities
 | Entity | Type | Category | Description |
@@ -527,6 +537,14 @@ automation:
 3. Check lock battery level
 4. Restart the integration
 
+#### Halo Touch Screen shows "Locking"/"Unlocking" but the lock does not move
+
+**Cause**: Halo Touch Screen locks on firmware `02.09.00.10` accept commands from the Kwikset cloud but do not act on them. The Kwikset app still works, and nothing is logged in Home Assistant ([#124](https://github.com/explosivo22/kwikset-ha/issues/124)).
+
+**Solutions**:
+1. Open the Kwikset (or Weiser) app and update the lock to firmware `02.09.10.10` or later
+2. After the update, lock/unlock from Home Assistant works again, with no integration change needed
+
 #### Actions fail with "Failed to lock/unlock"
 
 **Cause**: API error or lock offline
@@ -610,7 +628,7 @@ git clone https://github.com/explosivo22/kwikset-ha.git
 cd kwikset-ha
 
 # Install dependencies
-pip install -r requirements_test.txt
+pip install -r requirements_dev.txt
 
 # Run tests
 pytest tests/

@@ -6,7 +6,6 @@ Tests the async_setup_entry and async_unload_entry functions including:
 - Connection failure handling
 - Device discovery and coordinator creation
 - Platform forwarding
-- Options update listener registration
 - Clean unload and resource cleanup
 - Discovery timer cancellation
 
@@ -23,25 +22,30 @@ from unittest.mock import patch
 import pytest
 from aiokwikset.api import Unauthenticated
 from aiokwikset.errors import RequestError
+from aiokwikset.errors import TokenExpiredError
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import MockConfigEntry
-from pytest_homeassistant_custom_component.common import async_fire_time_changed
+from pytest_homeassistant.common import MockConfigEntry
+from pytest_homeassistant.common import async_fire_time_changed
 
 from custom_components.kwikset import PLATFORMS
 from custom_components.kwikset import KwiksetRuntimeData
+from custom_components.kwikset import _async_update_devices
 from custom_components.kwikset import async_migrate_entry
 from custom_components.kwikset import async_setup_entry
 from custom_components.kwikset import async_unload_entry
 from custom_components.kwikset.const import CONF_ACCESS_TOKEN
+from custom_components.kwikset.const import CONF_ACCESS_TOKEN_SECONDARY
 from custom_components.kwikset.const import CONF_HOME_ID
 from custom_components.kwikset.const import CONF_ID_TOKEN
+from custom_components.kwikset.const import CONF_ID_TOKEN_SECONDARY
 from custom_components.kwikset.const import CONF_REFRESH_INTERVAL
 from custom_components.kwikset.const import CONF_REFRESH_TOKEN
+from custom_components.kwikset.const import CONF_REFRESH_TOKEN_SECONDARY
 from custom_components.kwikset.const import CONF_STORED_PASSWORD
 from custom_components.kwikset.const import DEFAULT_REFRESH_INTERVAL
 from custom_components.kwikset.const import DOMAIN
@@ -285,36 +289,6 @@ class TestAsyncSetupEntry:
         assert Platform.SENSOR in forwarded_platforms
         assert Platform.SWITCH in forwarded_platforms
 
-    async def test_setup_registers_options_listener(
-        self,
-        hass: HomeAssistant,
-        mock_api: MagicMock,
-    ) -> None:
-        """Test setup registers options update listener."""
-        entry = MagicMock()
-        entry.state = ConfigEntryState.SETUP_IN_PROGRESS
-        entry.entry_id = "test_entry_id"
-        entry.data = MOCK_ENTRY_DATA.copy()
-        entry.options = MOCK_ENTRY_OPTIONS.copy()
-        entry.async_on_unload = MagicMock()
-        entry.add_update_listener = MagicMock()
-
-        with (
-            patch(
-                "custom_components.kwikset.async_track_time_interval",
-                return_value=MagicMock(),
-            ),
-            patch.object(
-                hass.config_entries,
-                "async_forward_entry_setups",
-                new_callable=AsyncMock,
-            ),
-        ):
-            await async_setup_entry(hass, entry)
-
-        # Should register listener via async_on_unload
-        entry.async_on_unload.assert_called()
-
     async def test_setup_starts_device_discovery_timer(
         self,
         hass: HomeAssistant,
@@ -463,6 +437,90 @@ class TestSetupErrorHandling:
         # Verify tokens were updated via callback
         assert entry.data.get(CONF_ACCESS_TOKEN) == "new_access_token"
         assert entry.data.get(CONF_REFRESH_TOKEN) == "new_refresh_token"
+        # No backup-region tokens held: stored as None
+        assert entry.data.get(CONF_REFRESH_TOKEN_SECONDARY) is None
+
+    async def test_setup_persists_and_restores_secondary_tokens(
+        self,
+        hass: HomeAssistant,
+        mock_api: MagicMock,
+    ) -> None:
+        """Backup-region tokens are persisted by the callback and passed on setup."""
+        entry = MockConfigEntry(
+            domain=DOMAIN,
+            entry_id="test_entry_id",
+            data={**MOCK_ENTRY_DATA, CONF_REFRESH_TOKEN_SECONDARY: "stored_secondary"},
+            options=MOCK_ENTRY_OPTIONS.copy(),
+            version=6,
+        )
+        entry.add_to_hass(hass)
+        entry._async_set_state(hass, ConfigEntryState.SETUP_IN_PROGRESS, None)
+
+        captured_callback = None
+
+        def capture_callback(*args, **kwargs):
+            nonlocal captured_callback
+            captured_callback = kwargs.get("token_update_callback")
+            return mock_api
+
+        with (
+            patch("custom_components.kwikset.API", side_effect=capture_callback),
+            patch(
+                "custom_components.kwikset.async_track_time_interval",
+                return_value=MagicMock(),
+            ),
+            patch.object(
+                hass.config_entries,
+                "async_forward_entry_setups",
+                new_callable=AsyncMock,
+            ),
+        ):
+            await async_setup_entry(hass, entry)
+
+        # Stored secondary refresh token is handed to the library
+        kwargs = mock_api.async_authenticate_with_tokens.call_args.kwargs
+        assert kwargs["refresh_token_secondary"] == "stored_secondary"
+
+        # Callback reads the backup tokens off the client
+        mock_api.id_token_secondary = "sec_id"
+        mock_api.access_token_secondary = "sec_access"
+        mock_api.refresh_token_secondary = "sec_refresh"
+        assert captured_callback is not None
+        await captured_callback("new_id_token", "new_access_token", "new_refresh_token")
+        assert entry.data[CONF_ID_TOKEN_SECONDARY] == "sec_id"
+        assert entry.data[CONF_ACCESS_TOKEN_SECONDARY] == "sec_access"
+        assert entry.data[CONF_REFRESH_TOKEN_SECONDARY] == "sec_refresh"
+
+    async def test_setup_without_secondary_token_passes_none(
+        self,
+        hass: HomeAssistant,
+        mock_api: MagicMock,
+    ) -> None:
+        """Entries created before aiokwikset 0.8.0 have no secondary token."""
+        entry = MockConfigEntry(
+            domain=DOMAIN,
+            entry_id="test_entry_id",
+            data=MOCK_ENTRY_DATA.copy(),
+            options=MOCK_ENTRY_OPTIONS.copy(),
+            version=6,
+        )
+        entry.add_to_hass(hass)
+        entry._async_set_state(hass, ConfigEntryState.SETUP_IN_PROGRESS, None)
+        with (
+            patch("custom_components.kwikset.API", return_value=mock_api),
+            patch(
+                "custom_components.kwikset.async_track_time_interval",
+                return_value=MagicMock(),
+            ),
+            patch.object(
+                hass.config_entries,
+                "async_forward_entry_setups",
+                new_callable=AsyncMock,
+            ),
+        ):
+            await async_setup_entry(hass, entry)
+        kwargs = mock_api.async_authenticate_with_tokens.call_args.kwargs
+        assert kwargs["refresh_token_secondary"] is None
 
 
 # =============================================================================
@@ -776,8 +834,9 @@ class TestPlatformsConstant:
         assert Platform.EVENT in PLATFORMS
 
     def test_platforms_count(self) -> None:
-        """Test PLATFORMS has exactly 4 platforms."""
-        assert len(PLATFORMS) == 4
+        """Test PLATFORMS has exactly 5 platforms."""
+        assert len(PLATFORMS) == 5
+        assert Platform.BINARY_SENSOR in PLATFORMS
 
 
 # =============================================================================
@@ -988,138 +1047,6 @@ class TestMigrateV5ToV6:
 
         assert result is True
         assert entry.version == 6
-
-
-# =============================================================================
-# Options Update Callback Tests
-# =============================================================================
-
-
-class TestOptionsUpdateCallback:
-    """Tests for _async_options_updated callback."""
-
-    async def test_options_update_changes_coordinator_interval(
-        self,
-        hass: HomeAssistant,
-        mock_api: MagicMock,
-    ) -> None:
-        """Test _async_options_updated changes coordinator update intervals."""
-        from custom_components.kwikset import _async_options_updated
-
-        entry = MagicMock()
-        entry.state = ConfigEntryState.SETUP_IN_PROGRESS
-        entry.entry_id = "test_entry_id"
-        entry.data = MOCK_ENTRY_DATA.copy()
-        entry.options = MOCK_ENTRY_OPTIONS.copy()
-        entry.async_on_unload = MagicMock()
-
-        # Disable websocket so polling stays at user interval
-        mock_api.subscriptions.async_subscribe_device.side_effect = Exception(
-            "disabled"
-        )
-
-        with (
-            patch(
-                "custom_components.kwikset.async_track_time_interval",
-                return_value=MagicMock(),
-            ),
-            patch.object(
-                hass.config_entries,
-                "async_forward_entry_setups",
-                new_callable=AsyncMock,
-            ),
-        ):
-            await async_setup_entry(hass, entry)
-
-        assert entry.runtime_data.websocket_subscribed is False
-
-        # Verify initial interval is the user-configured default
-        for coordinator in entry.runtime_data.devices.values():
-            assert coordinator.update_interval == timedelta(
-                seconds=DEFAULT_REFRESH_INTERVAL
-            )
-
-        # Change options to new interval
-        new_interval = 45
-        entry.options = {CONF_REFRESH_INTERVAL: new_interval}
-
-        # Mock async_request_refresh to prevent lingering debouncer timers
-        for coordinator in entry.runtime_data.devices.values():
-            coordinator.async_request_refresh = AsyncMock()
-
-        await _async_options_updated(hass, entry)
-
-        # Verify interval was updated
-        for coordinator in entry.runtime_data.devices.values():
-            assert coordinator.update_interval == timedelta(seconds=new_interval)
-
-    @pytest.mark.needs_real_websocket
-    async def test_options_update_skipped_when_websocket_active(
-        self,
-        hass: HomeAssistant,
-        mock_api: MagicMock,
-    ) -> None:
-        """Test _async_options_updated skips interval change when websocket is active."""
-        from custom_components.kwikset import _async_options_updated
-        from custom_components.kwikset.const import WEBSOCKET_FALLBACK_POLL_INTERVAL
-
-        entry = MagicMock()
-        entry.state = ConfigEntryState.SETUP_IN_PROGRESS
-        entry.entry_id = "test_entry_id"
-        entry.data = MOCK_ENTRY_DATA.copy()
-        entry.options = MOCK_ENTRY_OPTIONS.copy()
-        entry.async_on_unload = MagicMock()
-        # Wire up background task so _async_setup_websocket actually runs
-        entry.async_create_background_task = lambda h, coro, name=None, **kw: (
-            h.async_create_task(coro)
-        )
-
-        with (
-            patch(
-                "custom_components.kwikset.async_track_time_interval",
-                return_value=MagicMock(),
-            ),
-            patch.object(
-                hass.config_entries,
-                "async_forward_entry_setups",
-                new_callable=AsyncMock,
-            ),
-        ):
-            await async_setup_entry(hass, entry)
-            await hass.async_block_till_done()
-
-        assert entry.runtime_data.websocket_subscribed is True
-
-        # Coordinators should be at the websocket heartbeat interval
-        for coordinator in entry.runtime_data.devices.values():
-            assert coordinator.update_interval == timedelta(
-                seconds=WEBSOCKET_FALLBACK_POLL_INTERVAL
-            )
-
-        # Change options — should be saved but not applied
-        entry.options = {CONF_REFRESH_INTERVAL: 60}
-
-        await _async_options_updated(hass, entry)
-
-        # Interval should still be the websocket heartbeat
-        for coordinator in entry.runtime_data.devices.values():
-            assert coordinator.update_interval == timedelta(
-                seconds=WEBSOCKET_FALLBACK_POLL_INTERVAL
-            )
-
-    async def test_options_update_no_devices_does_nothing(
-        self,
-        hass: HomeAssistant,
-    ) -> None:
-        """Test _async_options_updated with no devices returns without error."""
-        from custom_components.kwikset import _async_options_updated
-
-        entry = MagicMock()
-        entry.state = ConfigEntryState.SETUP_IN_PROGRESS
-        entry.runtime_data = KwiksetRuntimeData(client=MagicMock())
-
-        # Should not raise
-        await _async_options_updated(hass, entry)
 
 
 # =============================================================================
@@ -1707,3 +1634,94 @@ class TestWebSocketSubscription:
         # triggered by the door status change (Locked → Unlocked).
         async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=15))
         await hass.async_block_till_done()
+
+
+# =============================================================================
+# Periodic Device Discovery Error Handling (issue #133)
+# =============================================================================
+
+
+def _discovery_entry(client: MagicMock, data: dict | None = None) -> MagicMock:
+    """Build a config entry mock with runtime data for discovery tests."""
+    entry = MagicMock()
+    entry.entry_id = "test_entry_id"
+    entry.title = "Test Home"
+    entry.data = data or MOCK_ENTRY_DATA.copy()
+    entry.runtime_data = KwiksetRuntimeData(
+        client=client, known_devices={device["deviceid"] for device in MOCK_DEVICES}
+    )
+    return entry
+
+
+class TestDeviceDiscoveryErrors:
+    """Tests for errors raised by the periodic device discovery timer."""
+
+    @pytest.mark.parametrize(
+        "error", [Unauthenticated("Forbidden"), TokenExpiredError("expired")]
+    )
+    async def test_auth_error_starts_reauth(
+        self,
+        hass: HomeAssistant,
+        mock_api: MagicMock,
+        error: Exception,
+    ) -> None:
+        """Test an auth error during discovery creates a repair and starts reauth."""
+        mock_api.device.get_devices = AsyncMock(side_effect=error)
+        entry = _discovery_entry(mock_api)
+
+        with patch("custom_components.kwikset._create_auth_issue") as mock_issue:
+            await _async_update_devices(hass, entry)
+
+        mock_issue.assert_called_once_with(hass, entry)
+        entry.async_start_reauth.assert_called_once_with(hass)
+
+    async def test_auth_error_relogin_with_stored_password(
+        self,
+        hass: HomeAssistant,
+        mock_api: MagicMock,
+    ) -> None:
+        """Test a stored password re-login avoids reauth during discovery."""
+        mock_api.device.get_devices = AsyncMock(
+            side_effect=Unauthenticated("Forbidden")
+        )
+        entry = _discovery_entry(
+            mock_api, {**MOCK_ENTRY_DATA, CONF_STORED_PASSWORD: MOCK_PASSWORD}
+        )
+
+        with (
+            patch(
+                "custom_components.kwikset.async_relogin_with_stored_password",
+                new_callable=AsyncMock,
+                return_value=True,
+            ) as mock_relogin,
+            patch("custom_components.kwikset._create_auth_issue") as mock_issue,
+        ):
+            await _async_update_devices(hass, entry)
+
+        mock_relogin.assert_awaited_once_with(hass, entry, mock_api)
+        mock_issue.assert_not_called()
+        entry.async_start_reauth.assert_not_called()
+
+    async def test_connection_error_logs_once_and_recovery_once(
+        self,
+        hass: HomeAssistant,
+        mock_api: MagicMock,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """Test repeated connection errors log one warning, then one recovery."""
+        mock_api.device.get_devices = AsyncMock(side_effect=RequestError("timeout"))
+        entry = _discovery_entry(mock_api)
+
+        await _async_update_devices(hass, entry)
+        await _async_update_devices(hass, entry)
+
+        assert caplog.text.count("Unable to check for device changes") == 1
+        assert entry.runtime_data.device_discovery_failed is True
+        entry.async_start_reauth.assert_not_called()
+
+        mock_api.device.get_devices = AsyncMock(return_value=MOCK_DEVICES)
+        await _async_update_devices(hass, entry)
+        await _async_update_devices(hass, entry)
+
+        assert caplog.text.count("Device discovery recovered") == 1
+        assert entry.runtime_data.device_discovery_failed is False

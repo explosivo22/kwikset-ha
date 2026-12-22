@@ -4,19 +4,28 @@ on:
   push:
     branches:
       - main
+      - dev
+    tags:
+      - "*"
+  # Every pull request, whatever its target branch
   pull_request:
-    branches:
-      - main
+  # Weekly run catches drift in the hassfest and HACS actions
   schedule:
-    - cron: "0 0 * * *"
+    - cron: "0 0 * * 1"
   workflow_dispatch:
+
+# Cancel superseded runs for the same pull request; branch, tag and
+# scheduled runs always complete.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 env:
-  # Use Python 3.12 across all jobs for consistency
-  PYTHON_VERSION: "3.12"
+  # Use the same Python version across all jobs
+  PYTHON_VERSION: "3.14"
 
 jobs:
   # ============================================================================
@@ -47,8 +56,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          uv pip install --system ruff mypy
-          uv pip install --system -r requirements_test.txt
+          uv pip install --system -r requirements_dev.txt
 
       - name: Run ruff check
         run: ruff check custom_components/kwikset tests/
@@ -88,7 +96,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          uv pip install --system -r requirements_test.txt
+          uv pip install --system -r requirements_dev.txt
 
       - name: Run pytest
         run: pytest tests/ -v --tb=short
