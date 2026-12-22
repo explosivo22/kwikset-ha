@@ -1,0 +1,16 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "devices/device-0001/proofofstatus"
+  },
+  "ok": true,
+  "body": {
+    "data": [
+      {
+        "token": "REDACTED-TOKEN-1",
+        "lastupdatestatus": 1797430041
+      }
+    ],
+    "total": 1
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "devices/device-0001/accesscode"
+  },
+  "ok": false,
+  "status": 403,
+  "error": {
+    "code": null,
+    "message": "Invalid key=value pair (missing equal-sign) in Authorization header (hashed with SHA-256 and encoded with Base64): 'YI6LXueeD6lKRCi7CBeB2J1bLPjE/kZy/n6nL3z2OkQ='."
+  }
+}

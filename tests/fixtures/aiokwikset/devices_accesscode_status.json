@@ -1,0 +1,11 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "devices/device-0001/accesscode/REDACTED-TOKEN-1"
+  },
+  "ok": true,
+  "body": {
+    "message": "03011E",
+    "lastupdatestatus": 1797890289
+  }
+}

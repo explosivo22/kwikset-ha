@@ -1,0 +1,17 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "homes_v2/home-0002/devices"
+  },
+  "ok": true,
+  "body": {
+    "halo": {
+      "haloDevices": [],
+      "total": 0
+    },
+    "havasu": {
+      "havDevices": [],
+      "total": 0
+    }
+  }
+}

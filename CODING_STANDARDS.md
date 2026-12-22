@@ -31,6 +31,7 @@ The rules come from Home Assistant core itself: its `pyproject.toml` and `mypy.i
 - **Our additions to core's set:**
   - `per-file-ignores` for `tests/**` (`S101`, `PLR2004`, `SLF001`).
   - Our package's `const.py` may hold names that look like secrets (`S105`).
+  - `tests/ruff.toml` copies core's own `tests/ruff.toml`, which lifts core's ban on importing `tests` so tests can share `tests/common.py`. Our one change: `custom_components` is first-party.
 - **No blanket `# noqa` or `# type: ignore`.** Each one names its code (`ignore-without-code` is on) and has a comment saying why.
 
 ## 3. Typing
@@ -41,6 +42,7 @@ The rules come from Home Assistant core itself: its `pyproject.toml` and `mypy.i
   - `warn_redundant_casts`, `warn_unused_ignores`, `warn_return_any`, `warn_unreachable`
   - `check_untyped_defs`, `disallow_incomplete_defs`, `disallow_subclassing_any`, `disallow_untyped_calls`, `disallow_untyped_decorators`, `disallow_untyped_defs`
   - `enable_error_code = deprecated, explicit-override, ignore-without-code, redundant-self, truthy-bool, truthy-iterable`
+  - Ours: `strict = true` and `explicit_package_bases = true` (`custom_components/` has no `__init__.py`).
 - **`deprecated` is an error code**, so mypy fails on any HA or library API marked `@deprecated`. That is how deprecations are kept out.
 - **Tests are typed too:** every fixture and test parameter (`hass: HomeAssistant`, `mock_client: AsyncMock`).
 - `Any` only at a real boundary (a `ServiceCall`'s data, diagnostics output), never to quiet the checker.

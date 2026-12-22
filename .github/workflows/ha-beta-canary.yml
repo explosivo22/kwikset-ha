@@ -51,8 +51,8 @@ jobs:
           uv pip install --system --prerelease=if-necessary-or-explicit "pytest-homeassistant[bluetooth]==$version"
           echo "Testing against Home Assistant **$version**." >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Run mypy
-        run: mypy custom_components/kwikset --ignore-missing-imports
+      - name: Run mypy --strict
+        run: mypy --strict custom_components/kwikset tests/ script/
 
       - name: Run pytest
         if: ${{ !cancelled() }}
