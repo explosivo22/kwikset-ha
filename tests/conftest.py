@@ -26,6 +26,7 @@ from aiokwikset import (
     SubscriptionManager,
     User,
 )
+from freezegun.api import FrozenDateTimeFactory
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -213,8 +214,13 @@ async def init_integration(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
     mock_setup_library: PatchedLibrary,
+    freezer: FrozenDateTimeFactory,
 ) -> MockConfigEntry:
-    """Set up ``mock_config_entry`` on the mocked library, and return it loaded."""
+    """Set up ``mock_config_entry`` on the mocked library, and return it loaded.
+
+    It takes ``freezer`` so the clock is frozen before setup: a timer scheduled on
+    the real clock reads as overdue once a test freezes it, and fires at once.
+    """
     mock_config_entry.add_to_hass(hass)
     await hass.config_entries.async_setup(mock_config_entry.entry_id)
     await hass.async_block_till_done()

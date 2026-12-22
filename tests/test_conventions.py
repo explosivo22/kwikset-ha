@@ -5,6 +5,7 @@ schemas. Review is left with the rules that need judgement.
 """
 
 import ast
+import itertools
 from pathlib import Path
 
 import probatio
@@ -89,3 +90,128 @@ def test_secret_fields_are_marked_secret(name: str, schema: probatio.Schema) -> 
         if str(key) in SECRET_FIELDS and not isinstance(key.schema, probatio.Secret)
     ]
     assert not unmarked, f"{name} leaves {unmarked} out of probatio.Secret"
+
+
+# Calls that start work Home Assistant doesn't tie to the config entry, so unloading
+# leaves it running (§5), as (object name, attribute)
+UNTIED_TASKS = frozenset(
+    {
+        ("asyncio", "create_task"),
+        ("hass", "async_create_task"),
+        ("hass", "async_create_background_task"),
+    }
+)
+
+# Identifiers GLOSSARY.md's Avoid lists rule out, as whole words of a snake_case name
+AVOIDED_WORDS = frozenset({"status", "passcode", "usercode"})
+AVOIDED_PHRASES = (("user", "code"), ("home", "user"), ("door", "status"))
+# Names that hold the term the glossary prefers: lock_status is "Lock status"
+GLOSSARY_NAMES = frozenset({"lock_status", "LockStatus"})
+
+
+def _owner_name(node: ast.expr) -> str | None:
+    """Return the last name in ``a.b.owner``, or None for anything else."""
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Attribute):
+        return node.attr
+    return None
+
+
+def _untied_tasks(source: str) -> list[str]:
+    """Return each call in ``source`` that starts background work outside the entry."""
+    found: list[str] = []
+    for node in ast.walk(ast.parse(source)):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        if (
+            isinstance(func, ast.Attribute)
+            and (_owner_name(func.value), func.attr) in UNTIED_TASKS
+        ):
+            found.append(f"{node.lineno}: {_owner_name(func.value)}.{func.attr}")
+        if (
+            isinstance(func, ast.Name)
+            and func.id == "Debouncer"
+            and any(
+                keyword.arg == "background"
+                and isinstance(keyword.value, ast.Constant)
+                and keyword.value.value is True
+                for keyword in node.keywords
+            )
+        ):
+            found.append(f"{node.lineno}: Debouncer(background=True)")
+    return found
+
+
+def _avoided(name: str) -> bool:
+    """Return whether an identifier uses a word or phrase the glossary avoids."""
+    if name in GLOSSARY_NAMES:
+        return False
+    words = name.lower().strip("_").split("_")
+    pairs = set(itertools.pairwise(words))
+    return bool(AVOIDED_WORDS & set(words) and "lock" not in words) or any(
+        pair in pairs for pair in AVOIDED_PHRASES
+    )
+
+
+def _avoided_identifiers(source: str) -> list[str]:
+    """Return each name ``source`` binds (variable, argument, function, class)."""
+    found: list[str] = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+            name, line = node.id, node.lineno
+        elif isinstance(node, ast.arg):
+            name, line = node.arg, node.lineno
+        elif isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+            name, line = node.name, node.lineno
+        else:
+            continue
+        if _avoided(name):
+            found.append(f"{line}: {name}")
+    return found
+
+
+@pytest.mark.parametrize("path", MODULES, ids=lambda path: path.name)
+def test_background_work_belongs_to_the_entry(path: Path) -> None:
+    """Background work runs through ``entry.async_create_background_task`` (§5).
+
+    ``Debouncer(background=True)`` starts its function with HA's own background task,
+    so a debounced function hands its work to the entry instead.
+    """
+    assert not _untied_tasks(path.read_text(encoding="utf-8"))
+
+
+def test_untied_tasks_are_found() -> None:
+    """The scan sees each banned call, so a clean module really uses none."""
+    source = (
+        "asyncio.create_task(x())\n"
+        "self.hass.async_create_task(x())\n"
+        "hass.async_create_background_task(x(), 'n')\n"
+        "Debouncer(hass, log, cooldown=1, immediate=False, background=True)\n"
+        "entry.async_create_background_task(hass, x(), 'n')\n"
+    )
+    assert len(_untied_tasks(source)) == 4
+
+
+@pytest.mark.parametrize("path", MODULES, ids=lambda path: path.name)
+def test_names_follow_the_glossary(path: Path) -> None:
+    """Names use GLOSSARY.md's terms, not its Avoid words (``status`` → ``lock_status``)."""
+    assert not _avoided_identifiers(path.read_text(encoding="utf-8"))
+
+
+def test_avoided_identifiers_are_found() -> None:
+    """The scan flags avoided names and passes the glossary's own terms."""
+    source = (
+        "status = 1\n"
+        "def f(home_user_count, lock_status, door_status): ...\n"
+        "class Passcode: ...\n"
+        "last_status_at = 2\n"
+    )
+    assert {line.split(": ")[1] for line in _avoided_identifiers(source)} == {
+        "status",
+        "Passcode",
+        "last_status_at",
+        "home_user_count",
+        "door_status",
+    }
