@@ -10,5 +10,5 @@ pytest-homeassistant[bluetooth]==2026.12.2
 aiokwikset==0.8.1
 
 # Lint and type checking
-ruff==0.17.7
-mypy==2.4.1
+ruff==0.17.8
+mypy==2.5.0
