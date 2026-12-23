@@ -175,8 +175,11 @@
     "missing_schedule_days": {
       "message": "En veckokod behöver minst en veckodag."
     },
-    "invalid_schedule": {
-      "message": "Låset kan inte ta emot det här schemat: {error}"
+    "schedule_ends_before_start": {
+      "message": "Ett schemas start måste ligga före dess slut."
+    },
+    "schedule_year_out_of_range": {
+      "message": "Ett schemas datum måste ligga mellan åren {first} och {last}."
     },
     "no_free_slot": {
       "message": "Varje plats i låset har en åtkomstkod. Ta bort en först."

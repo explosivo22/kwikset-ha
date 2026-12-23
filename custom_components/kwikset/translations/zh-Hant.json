@@ -175,8 +175,11 @@
     "missing_schedule_days": {
       "message": "每週存取碼至少需要一個星期幾。"
     },
-    "invalid_schedule": {
-      "message": "門鎖無法接受此排程：{error}"
+    "schedule_ends_before_start": {
+      "message": "排程的開始時間必須早於結束時間。"
+    },
+    "schedule_year_out_of_range": {
+      "message": "排程的日期必須在 {first} 年到 {last} 年之間。"
     },
     "no_free_slot": {
       "message": "門鎖的每個槽位都有存取碼。請先刪除一個。"

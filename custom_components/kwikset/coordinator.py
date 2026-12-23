@@ -25,6 +25,7 @@ from aiokwikset import (
     KwiksetClient,
     KwiksetConnectionError,
     KwiksetError,
+    MqttCommandType,
     ReauthRequiredError,
     SharedUser,
     SubscriptionError,
@@ -132,6 +133,26 @@ def _update_error(err: KwiksetError) -> HomeAssistantError:
         translation_key="api_error",
         translation_placeholders={"error": str(err)},
     )
+
+
+def _found_slot(event: DeviceEvent) -> int | None:
+    """Return the Slot a sync event reports a code in, or None.
+
+    A sync that failed stored nothing, and the Lock's answer to a delete names the
+    Slot it just emptied.
+    """
+    crc = event.single_access_code_crc
+    response = event.lock_mq_response
+    if (
+        crc is None
+        or event.sync_succeeded is False
+        or (
+            response is not None
+            and response.command is MqttCommandType.DELETE_ACCESS_CODE
+        )
+    ):
+        return None
+    return crc.slot
 
 
 def _reconnecting_interval(entry: ConfigEntry) -> timedelta:
@@ -301,8 +322,8 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
             return
         # A code created in the app arrives as the Slot the Lock reports for it
         if (
-            crc := event.single_access_code_crc
-        ) is not None and self.access_codes.async_discover(event.device_id, crc.slot):
+            slot := _found_slot(event)
+        ) is not None and self.access_codes.async_discover(event.device_id, slot):
             self.async_update_access_codes(event.device_id)
         # Any: each value has its Device field's type, named at runtime
         changes: dict[str, Any] = {

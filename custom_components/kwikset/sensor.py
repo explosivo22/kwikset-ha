@@ -14,7 +14,6 @@ from homeassistant.const import EntityCategory, UnitOfRatio
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .access_codes import schedule_type_name
 from .coordinator import (
     KwiksetConfigEntry,
     KwiksetCoordinator,
@@ -83,16 +82,7 @@ def _access_code_attrs(lock: KwiksetLockData) -> dict[str, Any]:
     """Return the Access code records under 0.8's attribute names, PINs left out."""
     return {
         "occupied_slots": list(lock.access_codes),
-        "access_codes": [
-            {
-                "slot": record.slot,
-                "name": record.name,
-                "source": record.source.value,
-                "enabled": record.enabled,
-                "schedule_type": schedule_type_name(record.schedule_type),
-            }
-            for record in lock.access_codes.values()
-        ],
+        "access_codes": [record.summary() for record in lock.access_codes.values()],
     }
 
 

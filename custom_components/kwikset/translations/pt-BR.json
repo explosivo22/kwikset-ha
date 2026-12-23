@@ -175,8 +175,11 @@
     "missing_schedule_days": {
       "message": "Um código semanal precisa de pelo menos um dia da semana."
     },
-    "invalid_schedule": {
-      "message": "A fechadura não aceita esta agenda: {error}"
+    "schedule_ends_before_start": {
+      "message": "O início de uma agenda deve ser antes do seu término."
+    },
+    "schedule_year_out_of_range": {
+      "message": "As datas de uma agenda devem estar entre os anos {first} e {last}."
     },
     "no_free_slot": {
       "message": "Todas as posições da fechadura têm um código de acesso. Exclua um primeiro."

@@ -165,6 +165,6 @@ async def test_discovery_records_only_new_slots(hass: HomeAssistant) -> None:
     assert not store.async_discover(MOCK_DEVICE_ID, 0)
     assert not store.async_discover(MOCK_DEVICE_ID, 251)
     record = store.records(MOCK_DEVICE_ID)[5]
-    assert record.source is AccessCodeSource.DEVICE
+    assert record.source is AccessCodeSource.LOCK
     assert record.code is None
     assert record.schedule_type is ScheduleType.UNKNOWN

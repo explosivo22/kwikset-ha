@@ -175,8 +175,11 @@
     "missing_schedule_days": {
       "message": "Un code hebdomadaire nécessite au moins un jour de la semaine."
     },
-    "invalid_schedule": {
-      "message": "La serrure ne peut pas accepter ce planning : {error}"
+    "schedule_ends_before_start": {
+      "message": "Le début d'un planning doit précéder sa fin."
+    },
+    "schedule_year_out_of_range": {
+      "message": "Les dates d'un planning doivent être comprises entre les années {first} et {last}."
     },
     "no_free_slot": {
       "message": "Chaque emplacement de la serrure contient un code. Supprimez-en un d'abord."

@@ -175,8 +175,11 @@
     "missing_schedule_days": {
       "message": "Un código semanal necesita al menos un día de la semana."
     },
-    "invalid_schedule": {
-      "message": "La cerradura no acepta este horario: {error}"
+    "schedule_ends_before_start": {
+      "message": "El inicio de un horario debe ser anterior a su fin."
+    },
+    "schedule_year_out_of_range": {
+      "message": "Las fechas de un horario deben estar entre los años {first} y {last}."
     },
     "no_free_slot": {
       "message": "Todas las posiciones de la cerradura tienen un código. Elimina uno primero."

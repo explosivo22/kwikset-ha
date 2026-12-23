@@ -175,8 +175,11 @@
     "missing_schedule_days": {
       "message": "Un codice settimanale richiede almeno un giorno della settimana."
     },
-    "invalid_schedule": {
-      "message": "La serratura non accetta questa programmazione: {error}"
+    "schedule_ends_before_start": {
+      "message": "L'inizio di una programmazione deve precederne la fine."
+    },
+    "schedule_year_out_of_range": {
+      "message": "Le date di una programmazione devono cadere tra gli anni {first} e {last}."
     },
     "no_free_slot": {
       "message": "Ogni posizione della serratura contiene un codice. Eliminane prima uno."

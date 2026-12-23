@@ -1,5 +1,6 @@
 """Tests for the Access code actions."""
 
+import asyncio
 from datetime import date
 from typing import Any
 from unittest.mock import AsyncMock
@@ -23,7 +24,14 @@ from homeassistant.core import HomeAssistant, ServiceResponse
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 
-from .common import MOCK_DEVICE_ID, MOCK_HOME_ID, load_models, reauth_flows
+from .common import (
+    MOCK_DEVICE_ID,
+    MOCK_HOME_ID,
+    LiveUpdates,
+    device_event,
+    load_models,
+    reauth_flows,
+)
 
 ACCESS_CODES = "sensor.lock_1_access_codes"
 TOKEN = "REDACTED-TOKEN-1"  # devices_accesscode_create.json's sync token
@@ -261,7 +269,7 @@ async def test_create_with_each_schedule_type(
                 "start_date": "2027-01-12",
                 "end_date": "2027-01-10",
             },
-            "invalid_schedule",
+            "schedule_ends_before_start",
         ),
         (
             {
@@ -270,11 +278,24 @@ async def test_create_with_each_schedule_type(
                 "start_time": "17:00",
                 "end_time": "09:00",
             },
-            "invalid_schedule",
+            "schedule_ends_before_start",
         ),
         (
             {"schedule_type": "one_time_24_hour", "start_date": "1999-12-31"},
-            "invalid_schedule",
+            "schedule_year_out_of_range",
+        ),
+        (
+            # It would end on 2128-01-01
+            {"schedule_type": "one_time_24_hour", "start_date": "2127-12-31"},
+            "schedule_year_out_of_range",
+        ),
+        (
+            {
+                "schedule_type": "date_range",
+                "start_date": "2027-01-01",
+                "end_date": "2128-01-01",
+            },
+            "schedule_year_out_of_range",
         ),
         ({"name": "G"}, "invalid_access_code_name"),
         ({"name": "Fifteen letters"}, "invalid_access_code_name"),
@@ -288,6 +309,8 @@ async def test_create_with_each_schedule_type(
         "date_range_ending_first",
         "weekly_ending_first",
         "year_before_2000",
+        "one_time_24_hour_ending_after_2127",
+        "year_after_2127",
         "name_too_short",
         "name_too_long",
         "name_too_long_in_utf16",
@@ -323,11 +346,24 @@ async def test_name_of_14_utf16_units_is_taken(
         {"code": "123456789"},
         {"code": "12ab"},
         {"code": "99999912"},
+        # Unicode digits match \\d, but a Lock takes only ASCII ones
+        {"code": "\uff11\uff12\uff13\uff14"},
+        {"code": "\u0661\u0662\u0663\u0664"},
         {"schedule_type": "fortnightly"},
         {"slot": 251},
         {"days_of_week": ["someday"], "schedule_type": "weekly"},
     ],
-    ids=["short", "long", "letters", "reserved", "type", "slot", "day"],
+    ids=[
+        "short",
+        "long",
+        "letters",
+        "reserved",
+        "fullwidth",
+        "arabic_indic",
+        "type",
+        "slot",
+        "day",
+    ],
 )
 async def test_schema_refuses_bad_fields(
     hass: HomeAssistant, access_code_answers: AsyncMock, data: dict[str, Any]
@@ -349,16 +385,47 @@ async def test_create_refuses_a_recorded_slot(
     assert access_code_answers.create.await_count == 1
 
 
+def _found_in_app(live_updates: LiveUpdates, slot: int) -> None:
+    """Report a code the app created in ``slot``, as the Lock's sync event does."""
+    live_updates.push(
+        device_event(
+            operationtype="SyncAccessCode", accesscodebyindex=f"ab12{slot:02x}ff"
+        )
+    )
+
+
 async def test_create_refuses_when_every_slot_is_recorded(
-    hass: HomeAssistant, init_integration: MockConfigEntry
+    hass: HomeAssistant, live_updates: LiveUpdates
 ) -> None:
     """With all 250 Slots recorded, no code can be added."""
-    store = init_integration.runtime_data.coordinator.access_codes
     for slot in range(1, 251):
-        store.async_discover(MOCK_DEVICE_ID, slot)
+        _found_in_app(live_updates, slot)
+    await hass.async_block_till_done()
     with pytest.raises(ServiceValidationError) as err:
         await _create(hass)
     assert err.value.translation_key == "no_free_slot"
+
+
+async def test_creates_at_once_take_different_slots(
+    hass: HomeAssistant, access_code_answers: AsyncMock
+) -> None:
+    """Two creates without a Slot, sent together, never pick the same one."""
+    result = load_models(AccessCodeResult, "devices_accesscode_create.json")[0]
+
+    async def _slow_create(*args: Any) -> AccessCodeResult:
+        """Answer after yielding, as a request to the cloud does."""
+        await asyncio.sleep(0)
+        return result
+
+    access_code_answers.create.side_effect = _slow_create
+    await asyncio.gather(_create(hass), _create(hass, code="5678"))
+    assert sorted(
+        call.args[4] for call in access_code_answers.create.await_args_list
+    ) == [
+        1,
+        2,
+    ]
+    assert [code["slot"] for code in await _list(hass)] == [1, 2]
 
 
 @pytest.mark.parametrize(
@@ -439,10 +506,10 @@ async def test_edit_replaces_the_record(
     )
 
 
-async def test_edit_of_an_unrecorded_slot_records_it_from_the_device(
+async def test_edit_of_an_unrecorded_slot_records_it(
     hass: HomeAssistant,
 ) -> None:
-    """Editing a code made elsewhere records it, with source device."""
+    """Editing a Slot with no record records it with source ha, as 0.8 did."""
     await _call(
         hass,
         "edit_access_code",
@@ -450,7 +517,19 @@ async def test_edit_of_an_unrecorded_slot_records_it_from_the_device(
     )
     [code] = await _list(hass)
     assert code["slot"] == 6
-    assert code["source"] == "device"
+    assert code["source"] == "ha"
+
+
+async def test_edit_takes_a_code_with_the_reserved_prefix(
+    hass: HomeAssistant, access_code_answers: AsyncMock
+) -> None:
+    """Only a new code may not start with 999999; an existing one can be edited."""
+    await _call(
+        hass,
+        "edit_access_code",
+        {"slot": 2, "code": "99999912", "name": "Old code", "schedule_type": "all_day"},
+    )
+    access_code_answers.edit.assert_awaited_once()
 
 
 async def test_edit_refused_by_the_cloud_keeps_the_record(
@@ -531,13 +610,11 @@ async def test_enable_with_fields_replaces_the_recorded_ones(
 
 
 async def test_enable_a_code_found_from_the_app_needs_its_pin(
-    hass: HomeAssistant,
-    init_integration: MockConfigEntry,
-    access_code_answers: AsyncMock,
+    hass: HomeAssistant, live_updates: LiveUpdates, access_code_answers: AsyncMock
 ) -> None:
     """A code with no PIN on record is refused until the call gives the PIN."""
-    coordinator = init_integration.runtime_data.coordinator
-    coordinator.access_codes.async_discover(MOCK_DEVICE_ID, 7)
+    _found_in_app(live_updates, 7)
+    await hass.async_block_till_done()
 
     with pytest.raises(ServiceValidationError) as err:
         await _call(hass, "enable_access_code", {"slot": 7})

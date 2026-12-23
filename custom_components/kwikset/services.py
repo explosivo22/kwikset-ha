@@ -6,8 +6,8 @@ what it sends, since the cloud can't read a code back.
 """
 
 from collections.abc import Mapping
-from dataclasses import replace
-from datetime import date, datetime, time
+from dataclasses import dataclass, replace
+from datetime import date, time, timedelta
 from functools import reduce
 from operator import or_
 from typing import Any, Final
@@ -35,15 +35,15 @@ from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.util import dt as dt_util
 
 from .access_codes import (
-    ACCESS_CODES,
     FIRST_SLOT,
     LAST_SLOT,
     AccessCodeRecord,
     AccessCodeSource,
+    iso,
     schedule_type_name,
 )
 from .const import DOMAIN
-from .coordinator import KwiksetConfigEntry
+from .coordinator import KwiksetConfigEntry, KwiksetCoordinator
 from .entity import async_run_command
 
 SERVICE_CREATE_ACCESS_CODE: Final = "create_access_code"
@@ -88,12 +88,17 @@ _SCHEDULE_ATTRS: Final = (
 _MIN_NAME: Final = 2
 _MAX_NAME: Final = 14
 
-# 4 to 8 digits; the app keeps codes starting 999999 for itself
-_CODE: Final = probatio.All(cv.string, probatio.Match(r"^(?!999999)\d{4,8}$"))
+# 4 to 8 ASCII digits (\d would take any script's digits)
+_CODE: Final = probatio.All(cv.string, probatio.Match(r"^[0-9]{4,8}$"))
+# A new code may not start 999999, which the app keeps for itself
+_NEW_CODE: Final = probatio.All(cv.string, probatio.Match(r"^(?!999999)[0-9]{4,8}$"))
+# The years a schedule's dates can be written in
+_FIRST_YEAR: Final = 2000
+_LAST_YEAR: Final = 2127
 _SLOT: Final = probatio.All(
     probatio.Coerce(int), probatio.Range(min=FIRST_SLOT, max=LAST_SLOT)
 )
-_SCHEDULE_FIELDS: Final = {
+_SCHEDULE_SCHEMA: Final = {
     probatio.Optional(ATTR_START_TIME): cv.time,
     probatio.Optional(ATTR_END_TIME): cv.time,
     probatio.Optional(ATTR_START_DATE): cv.date,
@@ -106,14 +111,14 @@ _SCHEDULE_FIELDS: Final = {
 CREATE_ACCESS_CODE_SCHEMA: Final = probatio.Schema(
     {
         probatio.Required(ATTR_DEVICE_ID): cv.string,
-        probatio.Required(probatio.Secret(ATTR_CODE)): _CODE,
+        probatio.Required(probatio.Secret(ATTR_CODE)): _NEW_CODE,
         probatio.Required(ATTR_NAME): cv.string,
         probatio.Required(ATTR_SCHEDULE_TYPE): probatio.In(list(SCHEDULE_TYPES)),
         # 0, 0.8's default, also means the lowest free Slot
         probatio.Optional(ATTR_SLOT): probatio.All(
             probatio.Coerce(int), probatio.Range(min=0, max=LAST_SLOT)
         ),
-        **_SCHEDULE_FIELDS,
+        **_SCHEDULE_SCHEMA,
     }
 )
 EDIT_ACCESS_CODE_SCHEMA: Final = probatio.Schema(
@@ -123,7 +128,7 @@ EDIT_ACCESS_CODE_SCHEMA: Final = probatio.Schema(
         probatio.Required(ATTR_NAME): cv.string,
         probatio.Required(ATTR_SCHEDULE_TYPE): probatio.In(list(SCHEDULE_TYPES)),
         probatio.Required(ATTR_SLOT): _SLOT,
-        **_SCHEDULE_FIELDS,
+        **_SCHEDULE_SCHEMA,
     }
 )
 # Enable and disable take only the Slot; the rest comes from the record unless given
@@ -134,7 +139,7 @@ SET_ACCESS_CODE_ENABLED_SCHEMA: Final = probatio.Schema(
         probatio.Optional(probatio.Secret(ATTR_CODE)): _CODE,
         probatio.Optional(ATTR_NAME): cv.string,
         probatio.Optional(ATTR_SCHEDULE_TYPE): probatio.In(list(SCHEDULE_TYPES)),
-        **_SCHEDULE_FIELDS,
+        **_SCHEDULE_SCHEMA,
     }
 )
 DELETE_ACCESS_CODE_SCHEMA: Final = probatio.Schema(
@@ -148,10 +153,37 @@ LIST_ACCESS_CODES_SCHEMA: Final = probatio.Schema(
 )
 
 
-def _resolve_lock(
-    hass: HomeAssistant, device_id: str
-) -> tuple[KwiksetConfigEntry, str]:
-    """Return the loaded entry that holds a Lock's device, and the Lock's device ID."""
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _Target:
+    """The Lock an action is for, and the loaded entry of its Home."""
+
+    entry: KwiksetConfigEntry
+    device_id: str
+    """The Lock's own device ID, as the cloud names it."""
+
+    @property
+    def coordinator(self) -> KwiksetCoordinator:
+        """Return the Home's coordinator."""
+        return self.entry.runtime_data.coordinator
+
+    @property
+    def records(self) -> Mapping[int, AccessCodeRecord]:
+        """Return the Lock's Access code records."""
+        return self.coordinator.access_codes.records(self.device_id)
+
+    async def async_save(self, record: AccessCodeRecord) -> None:
+        """Keep a record, and show it on the Lock's entities."""
+        await self.coordinator.access_codes.async_save_record(self.device_id, record)
+        self.coordinator.async_update_access_codes(self.device_id)
+
+    async def async_remove(self, slot: int) -> None:
+        """Drop the record in a Slot, and show it on the Lock's entities."""
+        await self.coordinator.access_codes.async_remove_record(self.device_id, slot)
+        self.coordinator.async_update_access_codes(self.device_id)
+
+
+def _resolve_lock(hass: HomeAssistant, device_id: str) -> _Target:
+    """Return the Lock a device registry ID names, if a loaded Home holds it."""
     device = dr.async_get(hass).async_get(device_id)
     lock_id = (
         next((value for domain, value in device.identifiers if domain == DOMAIN), None)
@@ -182,7 +214,7 @@ def _resolve_lock(
             translation_key="device_not_found",
             translation_placeholders={"device_id": device_id},
         )
-    return entry, lock_id
+    return _Target(entry=entry, device_id=lock_id)
 
 
 def _checked_name(name: str) -> str:
@@ -241,14 +273,29 @@ def _build_schedule(
         }
     if days:
         values["days_of_week"] = reduce(or_, (DAYS[day] for day in days))
+    last_day = (
+        start_date + timedelta(days=1)
+        if schedule_type is ScheduleType.ONE_TIME_24_HOUR and start_date is not None
+        else end_date
+    )
+    if any(
+        day is not None and not _FIRST_YEAR <= day.year <= _LAST_YEAR
+        for day in (start_date, last_day)
+    ):
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="schedule_year_out_of_range",
+            translation_placeholders={
+                "first": str(_FIRST_YEAR),
+                "last": str(_LAST_YEAR),
+            },
+        )
     try:
         return AccessCodeSchedule(schedule_type=schedule_type, **values)
     except ValueError as err:
-        # The start isn't before the end, or a year is outside 2000 to 2127
+        # What the checks above leave: the start isn't before the end
         raise ServiceValidationError(
-            translation_domain=DOMAIN,
-            translation_key="invalid_schedule",
-            translation_placeholders={"error": str(err)},
+            translation_domain=DOMAIN, translation_key="schedule_ends_before_start"
         ) from err
 
 
@@ -257,81 +304,74 @@ def _response(result: AccessCodeResult, record: AccessCodeRecord) -> ServiceResp
     return {"token": result.token, "slot": record.slot, "name": record.name}
 
 
-async def _async_save(
-    entry: KwiksetConfigEntry, device_id: str, record: AccessCodeRecord
-) -> None:
-    """Keep a record, and show it on the Lock's entities."""
-    await entry.runtime_data.coordinator.access_codes.async_save_record(
-        device_id, record
-    )
-    entry.runtime_data.coordinator.async_update_access_codes(device_id)
-
-
 async def _async_create_access_code(call: ServiceCall) -> ServiceResponse:
     """Store a new code in the given Slot, or the lowest free one."""
     hass, data = call.hass, call.data
-    entry, device_id = _resolve_lock(hass, data[ATTR_DEVICE_ID])
-    store = hass.data[ACCESS_CODES]
-    slot: int | None = data.get(ATTR_SLOT) or store.lowest_free_slot(device_id)
-    if slot is None:
-        raise ServiceValidationError(
-            translation_domain=DOMAIN, translation_key="no_free_slot"
-        )
-    if slot in store.records(device_id):
-        raise ServiceValidationError(
-            translation_domain=DOMAIN,
-            translation_key="slot_occupied",
-            translation_placeholders={"slot": str(slot)},
-        )
+    target = _resolve_lock(hass, data[ATTR_DEVICE_ID])
     name = _checked_name(data[ATTR_NAME])
     schedule_type = SCHEDULE_TYPES[data[ATTR_SCHEDULE_TYPE]]
     schedule = _build_schedule(schedule_type, data)
-    result = await async_run_command(
-        hass,
-        entry,
-        entry.runtime_data.client.access_codes.create(
-            device_id, data[ATTR_CODE], name, schedule, slot
-        ),
-    )
-    now = dt_util.utcnow()
-    record = AccessCodeRecord(
-        slot=slot,
-        name=name,
-        code=data[ATTR_CODE],
-        schedule_type=schedule_type,
-        schedule=schedule,
-        source=AccessCodeSource.HA,
-        created_at=now,
-        last_updated=now,
-    )
-    await _async_save(entry, device_id, record)
+    store = target.coordinator.access_codes
+    # Held until the record is written, so creates sent together take different Slots
+    async with store.lock(target.device_id):
+        slot: int | None = data.get(ATTR_SLOT) or store.lowest_free_slot(
+            target.device_id
+        )
+        if slot is None:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="no_free_slot"
+            )
+        if slot in target.records:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="slot_occupied",
+                translation_placeholders={"slot": str(slot)},
+            )
+        result = await async_run_command(
+            hass,
+            target.entry,
+            target.entry.runtime_data.client.access_codes.create(
+                target.device_id, data[ATTR_CODE], name, schedule, slot
+            ),
+        )
+        now = dt_util.utcnow()
+        record = AccessCodeRecord(
+            slot=slot,
+            name=name,
+            code=data[ATTR_CODE],
+            schedule_type=schedule_type,
+            schedule=schedule,
+            source=AccessCodeSource.HA,
+            created_at=now,
+            last_updated=now,
+        )
+        await target.async_save(record)
     return _response(result, record)
 
 
 async def _async_edit_access_code(call: ServiceCall) -> ServiceResponse:
     """Replace the code, name and schedule in a Slot, and turn the code on."""
     hass, data = call.hass, call.data
-    entry, device_id = _resolve_lock(hass, data[ATTR_DEVICE_ID])
+    target = _resolve_lock(hass, data[ATTR_DEVICE_ID])
     slot: int = data[ATTR_SLOT]
     name = _checked_name(data[ATTR_NAME])
-    schedule_type = SCHEDULE_TYPES[data[ATTR_SCHEDULE_TYPE]]
-    schedule = _build_schedule(schedule_type, data)
+    schedule = _build_schedule(SCHEDULE_TYPES[data[ATTR_SCHEDULE_TYPE]], data)
     result = await async_run_command(
         hass,
-        entry,
-        entry.runtime_data.client.access_codes.edit(
-            device_id, data[ATTR_CODE], name, schedule, slot
+        target.entry,
+        target.entry.runtime_data.client.access_codes.edit(
+            target.device_id, data[ATTR_CODE], name, schedule, slot
         ),
     )
     record = _updated_record(
-        hass.data[ACCESS_CODES].records(device_id).get(slot),
+        target.records.get(slot),
         slot=slot,
         name=name,
         code=data[ATTR_CODE],
         schedule=schedule,
         enabled=True,
     )
-    await _async_save(entry, device_id, record)
+    await target.async_save(record)
     return _response(result, record)
 
 
@@ -346,12 +386,12 @@ def _updated_record(
 ) -> AccessCodeRecord:
     """Return the record of a Slot after a message replaced everything in it.
 
-    A Slot with no record held a code made elsewhere, so its source is the device.
+    A Slot with no record is recorded as Home Assistant's, as 0.8 did.
     """
     now = dt_util.utcnow()
     if old is None:
         old = AccessCodeRecord(
-            slot=slot, name=name, source=AccessCodeSource.DEVICE, created_at=now
+            slot=slot, name=name, source=AccessCodeSource.HA, created_at=now
         )
     return replace(
         old,
@@ -364,6 +404,28 @@ def _updated_record(
     )
 
 
+def _schedule_for(
+    record: AccessCodeRecord | None, data: Mapping[str, Any]
+) -> AccessCodeSchedule:
+    """Return the schedule to send with a code turned on or off (``Any``: call data).
+
+    The record's whole schedule, unless the call gives schedule fields. Then they
+    build one of the call's type, else the record's, else always on.
+    """
+    overrides = ATTR_SCHEDULE_TYPE in data or any(
+        attr in data for attr in _SCHEDULE_ATTRS
+    )
+    if record is not None and record.schedule is not None and not overrides:
+        return record.schedule
+    if ATTR_SCHEDULE_TYPE in data:
+        schedule_type = SCHEDULE_TYPES[data[ATTR_SCHEDULE_TYPE]]
+    elif record is not None and record.schedule_type is not ScheduleType.UNKNOWN:
+        schedule_type = record.schedule_type
+    else:
+        schedule_type = ScheduleType.ALL_DAY
+    return _build_schedule(schedule_type, data)
+
+
 async def _async_set_access_code_enabled(
     call: ServiceCall, *, enabled: bool
 ) -> ServiceResponse:
@@ -373,9 +435,9 @@ async def _async_set_access_code_enabled(
     no PIN on record, so the call must give it.
     """
     hass, data = call.hass, call.data
-    entry, device_id = _resolve_lock(hass, data[ATTR_DEVICE_ID])
+    target = _resolve_lock(hass, data[ATTR_DEVICE_ID])
     slot: int = data[ATTR_SLOT]
-    record = hass.data[ACCESS_CODES].records(device_id).get(slot)
+    record = target.records.get(slot)
     code: str | None = data.get(ATTR_CODE) or (record.code if record else None)
     if code is None:
         raise ServiceValidationError(
@@ -386,32 +448,16 @@ async def _async_set_access_code_enabled(
     name = _checked_name(
         data.get(ATTR_NAME) or (record.name if record else "") or f"Code {slot}"
     )
-    if (
-        record is not None
-        and record.schedule is not None
-        and ATTR_SCHEDULE_TYPE not in data
-        and not any(attr in data for attr in _SCHEDULE_ATTRS)
-    ):
-        schedule = record.schedule
-    else:
-        recorded = record.schedule_type if record else ScheduleType.UNKNOWN
-        schedule = _build_schedule(
-            SCHEDULE_TYPES[data[ATTR_SCHEDULE_TYPE]]
-            if ATTR_SCHEDULE_TYPE in data
-            else recorded
-            if recorded is not ScheduleType.UNKNOWN
-            else ScheduleType.ALL_DAY,
-            data,
-        )
-    api = entry.runtime_data.client.access_codes
+    schedule = _schedule_for(record, data)
+    api = target.entry.runtime_data.client.access_codes
     send = api.enable if enabled else api.disable
     result = await async_run_command(
-        hass, entry, send(device_id, code, name, schedule, slot)
+        hass, target.entry, send(target.device_id, code, name, schedule, slot)
     )
     new_record = _updated_record(
         record, slot=slot, name=name, code=code, schedule=schedule, enabled=enabled
     )
-    await _async_save(entry, device_id, new_record)
+    await target.async_save(new_record)
     return _response(result, new_record)
 
 
@@ -428,15 +474,17 @@ async def _async_disable_access_code(call: ServiceCall) -> ServiceResponse:
 async def _async_delete_access_code(call: ServiceCall) -> ServiceResponse:
     """Delete the code in a Slot, keeping at least one code on the Lock."""
     hass, data = call.hass, call.data
-    entry, device_id = _resolve_lock(hass, data[ATTR_DEVICE_ID])
+    target = _resolve_lock(hass, data[ATTR_DEVICE_ID])
     slot: int = data[ATTR_SLOT]
-    store = hass.data[ACCESS_CODES]
+    codes_on_lock = target.coordinator.access_codes.codes_on_lock(
+        target.device_id, slot
+    )
     try:
         await async_run_command(
             hass,
-            entry,
-            entry.runtime_data.client.access_codes.delete(
-                device_id, slot, codes_on_lock=store.codes_on_lock(device_id, slot)
+            target.entry,
+            target.entry.runtime_data.client.access_codes.delete(
+                target.device_id, slot, codes_on_lock=codes_on_lock
             ),
         )
     except AccessCodeMinimumError as err:
@@ -444,34 +492,24 @@ async def _async_delete_access_code(call: ServiceCall) -> ServiceResponse:
             translation_domain=DOMAIN,
             translation_key="cannot_delete_last_access_code",
         ) from err
-    await store.async_remove_record(device_id, slot)
-    entry.runtime_data.coordinator.async_update_access_codes(device_id)
+    await target.async_remove(slot)
     return {"slot": slot}
 
 
 async def _async_list_access_codes(call: ServiceCall) -> ServiceResponse:
     """Return a Lock's Access code records, without their PINs, as 0.8 did."""
-    _, device_id = _resolve_lock(call.hass, call.data[ATTR_DEVICE_ID])
-    records = call.hass.data[ACCESS_CODES].records(device_id)
+    records = _resolve_lock(call.hass, call.data[ATTR_DEVICE_ID]).records
     return {
         "access_codes": [
             {
-                "slot": record.slot,
-                "name": record.name,
-                "schedule_type": schedule_type_name(record.schedule_type),
-                "enabled": record.enabled,
-                "source": record.source.value,
-                "created_at": _iso(record.created_at),
-                "last_updated": _iso(record.last_updated),
+                **record.summary(),
+                "created_at": iso(record.created_at),
+                "last_updated": iso(record.last_updated),
             }
             for record in records.values()
         ],
         "total": len(records),
     }
-
-
-def _iso(value: datetime | None) -> str | None:
-    return value.isoformat() if value is not None else None
 
 
 @callback

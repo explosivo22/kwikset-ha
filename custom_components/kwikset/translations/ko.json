@@ -175,8 +175,11 @@
     "missing_schedule_days": {
       "message": "매주 코드에는 요일이 하나 이상 필요합니다."
     },
-    "invalid_schedule": {
-      "message": "잠금장치가 이 일정을 받을 수 없습니다: {error}"
+    "schedule_ends_before_start": {
+      "message": "일정의 시작은 종료보다 앞서야 합니다."
+    },
+    "schedule_year_out_of_range": {
+      "message": "일정의 날짜는 {first}년에서 {last}년 사이여야 합니다."
     },
     "no_free_slot": {
       "message": "잠금장치의 모든 슬롯에 출입 코드가 있습니다. 먼저 하나를 삭제하세요."

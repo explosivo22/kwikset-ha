@@ -175,8 +175,11 @@
     "missing_schedule_days": {
       "message": "Een wekelijkse code heeft minstens één dag van de week nodig."
     },
-    "invalid_schedule": {
-      "message": "Het slot kan dit schema niet aannemen: {error}"
+    "schedule_ends_before_start": {
+      "message": "Het begin van een schema moet vóór het einde liggen."
+    },
+    "schedule_year_out_of_range": {
+      "message": "De datums van een schema moeten in de jaren {first} tot en met {last} vallen."
     },
     "no_free_slot": {
       "message": "Elke positie van het slot bevat een toegangscode. Verwijder er eerst een."

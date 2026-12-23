@@ -266,6 +266,31 @@ async def test_access_code_count_counts_a_code_found_from_the_app(
     assert _state(hass, ACCESS_CODES) == "1"
 
 
+@pytest.mark.parametrize(
+    "wire",
+    [
+        {"issyncsuccess": "false", "failurereason": "TIMEOUT"},
+        # The Lock's answer to a delete (status 19)
+        {"lockmqresponse": "REDACTED-TOKEN-1,030107,19"},
+    ],
+    ids=["failed_sync", "delete_report"],
+)
+async def test_access_code_not_found_from_a_failed_or_delete_sync(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    live_updates: LiveUpdates,
+    wire: dict[str, str],
+) -> None:
+    """A sync that failed, or that reports a delete, records no code."""
+    live_updates.push(
+        device_event(
+            operationtype="SyncAccessCode", accesscodebyindex="ab1207ff", **wire
+        )
+    )
+    await hass.async_block_till_done()
+    assert _state(hass, ACCESS_CODES) == "0"
+
+
 async def test_access_code_found_for_another_home_is_ignored(
     hass: HomeAssistant, init_integration: MockConfigEntry, live_updates: LiveUpdates
 ) -> None:

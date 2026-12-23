@@ -175,8 +175,11 @@
     "missing_schedule_days": {
       "message": "A weekly code needs at least one day of the week."
     },
-    "invalid_schedule": {
-      "message": "The lock can't take this schedule: {error}"
+    "schedule_ends_before_start": {
+      "message": "A schedule's start must be before its end."
+    },
+    "schedule_year_out_of_range": {
+      "message": "A schedule's dates must fall in the years {first} to {last}."
     },
     "no_free_slot": {
       "message": "Every slot on the lock holds an access code. Delete one first."

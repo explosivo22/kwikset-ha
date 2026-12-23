@@ -175,8 +175,11 @@
     "missing_schedule_days": {
       "message": "Для еженедельного кода нужен хотя бы один день недели."
     },
-    "invalid_schedule": {
-      "message": "Замок не может принять это расписание: {error}"
+    "schedule_ends_before_start": {
+      "message": "Начало расписания должно быть раньше его окончания."
+    },
+    "schedule_year_out_of_range": {
+      "message": "Даты расписания должны приходиться на годы с {first} по {last}."
     },
     "no_free_slot": {
       "message": "Все ячейки замка заняты кодами доступа. Сначала удалите один."

@@ -175,8 +175,11 @@
     "missing_schedule_days": {
       "message": "Ein wöchentlicher Code braucht mindestens einen Wochentag."
     },
-    "invalid_schedule": {
-      "message": "Das Schloss kann diesen Zeitplan nicht übernehmen: {error}"
+    "schedule_ends_before_start": {
+      "message": "Der Beginn eines Zeitplans muss vor seinem Ende liegen."
+    },
+    "schedule_year_out_of_range": {
+      "message": "Die Daten eines Zeitplans müssen in den Jahren {first} bis {last} liegen."
     },
     "no_free_slot": {
       "message": "Jeder Platz des Schlosses ist belegt. Lösche zuerst einen Code."

@@ -5,6 +5,7 @@ The cloud never returns a PIN or a code's settings, so the integration keeps the
 kept the records under the same key, by device ID and then by Slot, so they carry over.
 """
 
+import asyncio
 from collections.abc import Mapping
 from dataclasses import dataclass, fields
 from datetime import datetime
@@ -46,7 +47,8 @@ class AccessCodeSource(StrEnum):
     """Who created an Access code; the values are 0.8's."""
 
     HA = "ha"
-    DEVICE = "device"
+    # Found on the Lock, such as a code created in the app
+    LOCK = "device"
 
 
 def schedule_type_name(schedule_type: ScheduleType) -> str:
@@ -78,6 +80,16 @@ class AccessCodeRecord:
     created_at: datetime | None = None
     last_updated: datetime | None = None
 
+    def summary(self) -> dict[str, Any]:
+        """Return the record without its PIN or schedule, as 0.8 showed it (``Any``: JSON)."""
+        return {
+            "slot": self.slot,
+            "name": self.name,
+            "source": self.source.value,
+            "enabled": self.enabled,
+            "schedule_type": schedule_type_name(self.schedule_type),
+        }
+
     def as_dict(self) -> dict[str, Any]:
         """Return the record as the Store keeps it (``Any``: JSON values)."""
         return {
@@ -88,8 +100,8 @@ class AccessCodeRecord:
             "schedule": _schedule_dict(self.schedule),
             "enabled": self.enabled,
             "source": self.source.value,
-            "created_at": _iso(self.created_at),
-            "last_updated": _iso(self.last_updated),
+            "created_at": iso(self.created_at),
+            "last_updated": iso(self.last_updated),
         }
 
     @classmethod
@@ -144,7 +156,8 @@ def _schedule(schedule_type: ScheduleType, data: object) -> AccessCodeSchedule |
     return AccessCodeSchedule(schedule_type=schedule_type, **values)
 
 
-def _iso(value: datetime | None) -> str | None:
+def iso(value: datetime | None) -> str | None:
+    """Return a time as ISO 8601, or None."""
     return value.isoformat() if value is not None else None
 
 
@@ -187,6 +200,11 @@ class AccessCodeStore:
             hass, STORAGE_VERSION, STORAGE_KEY, private=True, atomic_writes=True
         )
         self._records: dict[str, dict[int, AccessCodeRecord]] = {}
+        self._locks: dict[str, asyncio.Lock] = {}
+
+    def lock(self, device_id: str) -> asyncio.Lock:
+        """Return the lock that keeps a Lock's Slot choice and record write together."""
+        return self._locks.setdefault(device_id, asyncio.Lock())
 
     async def async_load(self) -> None:
         """Read the records, skipping any that can't be read."""
@@ -254,7 +272,7 @@ class AccessCodeStore:
         taken[slot] = AccessCodeRecord(
             slot=slot,
             name="",
-            source=AccessCodeSource.DEVICE,
+            source=AccessCodeSource.LOCK,
             created_at=now,
             last_updated=now,
         )

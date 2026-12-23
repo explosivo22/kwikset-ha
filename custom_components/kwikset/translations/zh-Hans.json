@@ -175,8 +175,11 @@
     "missing_schedule_days": {
       "message": "每周访问码至少需要一个星期几。"
     },
-    "invalid_schedule": {
-      "message": "门锁无法接受此计划：{error}"
+    "schedule_ends_before_start": {
+      "message": "计划的开始时间必须早于结束时间。"
+    },
+    "schedule_year_out_of_range": {
+      "message": "计划的日期必须在 {first} 年到 {last} 年之间。"
     },
     "no_free_slot": {
       "message": "门锁的每个槽位都有访问码。请先删除一个。"

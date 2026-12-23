@@ -175,8 +175,11 @@
     "missing_schedule_days": {
       "message": "Kod cotygodniowy wymaga co najmniej jednego dnia tygodnia."
     },
-    "invalid_schedule": {
-      "message": "Zamek nie przyjmie tego harmonogramu: {error}"
+    "schedule_ends_before_start": {
+      "message": "Początek harmonogramu musi być przed jego końcem."
+    },
+    "schedule_year_out_of_range": {
+      "message": "Daty harmonogramu muszą przypadać na lata od {first} do {last}."
     },
     "no_free_slot": {
       "message": "Każde miejsce zamka zawiera kod dostępu. Najpierw usuń jeden."

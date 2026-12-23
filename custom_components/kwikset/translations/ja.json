@@ -175,8 +175,11 @@
     "missing_schedule_days": {
       "message": "毎週のコードには少なくとも1つの曜日が必要です。"
     },
-    "invalid_schedule": {
-      "message": "ロックはこのスケジュールを受け付けられません: {error}"
+    "schedule_ends_before_start": {
+      "message": "スケジュールの開始は終了より前にしてください。"
+    },
+    "schedule_year_out_of_range": {
+      "message": "スケジュールの日付は {first} 年から {last} 年の間にしてください。"
     },
     "no_free_slot": {
       "message": "ロックのすべてのスロットにアクセスコードがあります。先に1つ削除してください。"
