@@ -91,6 +91,57 @@
       "connectivity": {
         "name": "Connectiviteit"
       }
+    },
+    "event": {
+      "lock_event": {
+        "name": "Slotgebeurtenis",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "locked": "Vergrendeld",
+              "unlocked": "Ontgrendeld",
+              "jammed": "Vastgelopen"
+            }
+          }
+        }
+      }
+    },
+    "sensor": {
+      "battery": {
+        "name": "Batterij"
+      },
+      "last_lock_event": {
+        "name": "Laatste slotgebeurtenis"
+      },
+      "last_lock_user": {
+        "name": "Laatste slotgebruiker"
+      },
+      "last_lock_method": {
+        "name": "Laatste slotmethode"
+      },
+      "last_lock_category": {
+        "name": "Laatste slotcategorie"
+      },
+      "access_code_count": {
+        "name": "Toegangscodes"
+      },
+      "home_user_count": {
+        "name": "Gedeelde gebruikers"
+      }
+    },
+    "switch": {
+      "led_switch": {
+        "name": "LED"
+      },
+      "audio_switch": {
+        "name": "Geluid"
+      },
+      "secure_screen_switch": {
+        "name": "Beveiligd scherm"
+      },
+      "autolock_switch": {
+        "name": "Automatisch vergrendelen"
+      }
     }
   },
   "exceptions": {

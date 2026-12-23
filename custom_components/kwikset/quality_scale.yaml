@@ -51,7 +51,7 @@ rules:
     comment: Entities listen through CoordinatorEntity; the coordinator owns the live-update subscription and registers its removal with the entry.
   entity-unique-id:
     status: done
-    comment: Lock entities use 0.8's {device_id}_{key}.
+    comment: Lock entities use 0.8's {device_id}_{key}; the Shared user count keeps 0.8's {home_id}_home_user_count.
   has-entity-name:
     status: done
     comment: KwiksetEntity sets _attr_has_entity_name; the lock entity takes the device's name.
@@ -92,7 +92,7 @@ rules:
     comment: The coordinator logs once on failure (an unreachable cloud at info) and once on recovery; the integration adds no log of its own.
   parallel-updates:
     status: done
-    comment: lock.py sets PARALLEL_UPDATES = 1; read-only platforms set 0.
+    comment: lock.py and switch.py set PARALLEL_UPDATES = 1; read-only platforms set 0.
   reauthentication-flow:
     status: done
     comment: reauth_confirm signs in again, with MFA, and aborts if the account lacks the Home.
@@ -105,8 +105,8 @@ rules:
     status: done
     comment: Each Lock is a device with manufacturer, model, model ID, serial number and firmware.
   diagnostics:
-    status: todo
-    comment: Slice 4.
+    status: done
+    comment: diagnostics.py dumps the entry, the user and each model's raw payload, with tokens, email addresses, names, phone numbers, serial numbers and IDs redacted.
   discovery:
     status: exempt
     comment: Locks are reached only through the Kwikset cloud; they expose nothing to discover locally.
@@ -138,23 +138,23 @@ rules:
     status: done
     comment: Each platform adds entities for device IDs that appear in the coordinator's data.
   entity-category:
-    status: todo
-    comment: Slice 4; slice 3's connectivity sensor is diagnostic and the lock is primary.
+    status: done
+    comment: Settings switches are config; sensors, the connectivity sensor and the lock event are diagnostic, as in 0.8; the lock is primary.
   entity-device-class:
-    status: todo
-    comment: Slice 4; slice 3's connectivity sensor has the connectivity class.
+    status: done
+    comment: Battery and connectivity have their device classes; no class fits the history sensors, the counts, the switches or the lock event.
   entity-disabled-by-default:
-    status: todo
-    comment: Slices 4 and 7.
+    status: done
+    comment: The secure screen switch and the last lock user, method and category sensors start disabled, as in 0.8.
   entity-translations:
-    status: todo
-    comment: Slice 4; slice 3's entities have translation keys.
+    status: done
+    comment: Every entity has a translation_key, named in strings.json and all 15 translations.
   exception-translations:
     status: todo
     comment: Slices 2 to 7, with each exception they add.
   icon-translations:
-    status: todo
-    comment: Slice 4; slice 3's entities use their domain's icons.
+    status: done
+    comment: icons.json gives the sensors, switches and lock event their icons; the lock, battery and connectivity use their domain's.
   reconfiguration-flow:
     status: done
     comment: reconfigure signs in with this or another account that shares the Home.

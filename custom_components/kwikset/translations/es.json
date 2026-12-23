@@ -91,6 +91,57 @@
       "connectivity": {
         "name": "Conectividad"
       }
+    },
+    "event": {
+      "lock_event": {
+        "name": "Evento de cerradura",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "locked": "Bloqueada",
+              "unlocked": "Desbloqueada",
+              "jammed": "Atascada"
+            }
+          }
+        }
+      }
+    },
+    "sensor": {
+      "battery": {
+        "name": "Batería"
+      },
+      "last_lock_event": {
+        "name": "Último evento de cerradura"
+      },
+      "last_lock_user": {
+        "name": "Último usuario de cerradura"
+      },
+      "last_lock_method": {
+        "name": "Último método de cerradura"
+      },
+      "last_lock_category": {
+        "name": "Última categoría de cerradura"
+      },
+      "access_code_count": {
+        "name": "Códigos de acceso"
+      },
+      "home_user_count": {
+        "name": "Usuarios compartidos"
+      }
+    },
+    "switch": {
+      "led_switch": {
+        "name": "LED"
+      },
+      "audio_switch": {
+        "name": "Audio"
+      },
+      "secure_screen_switch": {
+        "name": "Pantalla segura"
+      },
+      "autolock_switch": {
+        "name": "Bloqueo automático"
+      }
     }
   },
   "exceptions": {

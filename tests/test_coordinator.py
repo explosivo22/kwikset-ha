@@ -30,7 +30,14 @@ from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
-from .common import MOCK_DEVICE_ID, LiveUpdates, device_event, load_model, reauth_flows
+from .common import (
+    MOCK_DEVICE_ID,
+    MOCK_HOME_ID,
+    LiveUpdates,
+    device_event,
+    load_model,
+    reauth_flows,
+)
 
 LOCK_ENTITY = "lock.lock_1"
 NEW_DEVICE_ID = "device-0002"
@@ -425,7 +432,10 @@ async def test_lock_leaving_is_removed(
     device_registry: dr.DeviceRegistry,
     entity_registry: er.EntityRegistry,
 ) -> None:
-    """A Lock gone from the Home loses its device and entities; one coming back returns."""
+    """A Lock gone from the Home loses its device and entities; one coming back returns.
+
+    The Home's own device stays.
+    """
     home = mock_client.homes.get_devices.return_value
     mock_client.homes.get_devices.return_value = _only_new_lock(home)
 
@@ -433,6 +443,9 @@ async def test_lock_leaving_is_removed(
 
     assert not device_registry.async_get_device_by_identifier(
         (DOMAIN, MOCK_DEVICE_ID), init_integration.entry_id
+    )
+    assert device_registry.async_get_device_by_identifier(
+        (DOMAIN, MOCK_HOME_ID), init_integration.entry_id
     )
     assert entity_registry.async_get(LOCK_ENTITY) is None
 
@@ -469,17 +482,25 @@ async def test_remove_device_only_once_gone(
     init_integration: MockConfigEntry,
     device_registry: dr.DeviceRegistry,
 ) -> None:
-    """A Lock's device can be removed by hand only when the Home no longer has it."""
+    """A Lock's device can be removed by hand only when the Home no longer has it.
+
+    The Home's own device can't be removed while the entry is loaded.
+    """
     present = device_registry.async_get_device_by_identifier(
         (DOMAIN, MOCK_DEVICE_ID), init_integration.entry_id
+    )
+    home = device_registry.async_get_device_by_identifier(
+        (DOMAIN, MOCK_HOME_ID), init_integration.entry_id
     )
     gone = device_registry.async_get_or_create(
         config_entry_id=init_integration.entry_id,
         identifiers={(DOMAIN, "device-gone")},
     )
     assert present is not None
+    assert home is not None
 
     assert not await async_remove_config_entry_device(hass, init_integration, present)
+    assert not await async_remove_config_entry_device(hass, init_integration, home)
     assert await async_remove_config_entry_device(hass, init_integration, gone)
 
 

@@ -136,3 +136,5 @@ dmypy.json
 .github/instructions/
 .github/prompts/
 .github/apks/
+# Worktrees made by script/worktree.sh
+.worktrees/

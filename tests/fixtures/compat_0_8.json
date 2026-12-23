@@ -1,0 +1,145 @@
+{
+  "_comment": "Each frozen entity key of the spec's compatibility table, with the registry properties 0.8.0 gave it (read from tag 0.8.0's platform modules). An upgrade in place keeps these, so automations, dashboards and long-term statistics carry on. Change a row only together with a row in the spec's Breaking changes table.",
+  "entities": [
+    {
+      "platform": "lock",
+      "key": "lock",
+      "scope": "lock",
+      "device_class": null,
+      "state_class": null,
+      "unit": null,
+      "entity_category": null,
+      "enabled": true
+    },
+    {
+      "platform": "event",
+      "key": "lock_event",
+      "scope": "lock",
+      "device_class": null,
+      "state_class": null,
+      "unit": null,
+      "entity_category": "diagnostic",
+      "enabled": true
+    },
+    {
+      "platform": "binary_sensor",
+      "key": "connectivity",
+      "scope": "lock",
+      "device_class": "connectivity",
+      "state_class": null,
+      "unit": null,
+      "entity_category": "diagnostic",
+      "enabled": true
+    },
+    {
+      "platform": "sensor",
+      "key": "battery",
+      "scope": "lock",
+      "device_class": "battery",
+      "state_class": "measurement",
+      "unit": "%",
+      "entity_category": "diagnostic",
+      "enabled": true
+    },
+    {
+      "platform": "sensor",
+      "key": "last_lock_event",
+      "scope": "lock",
+      "device_class": null,
+      "state_class": null,
+      "unit": null,
+      "entity_category": "diagnostic",
+      "enabled": true
+    },
+    {
+      "platform": "sensor",
+      "key": "last_lock_user",
+      "scope": "lock",
+      "device_class": null,
+      "state_class": null,
+      "unit": null,
+      "entity_category": "diagnostic",
+      "enabled": false
+    },
+    {
+      "platform": "sensor",
+      "key": "last_lock_method",
+      "scope": "lock",
+      "device_class": null,
+      "state_class": null,
+      "unit": null,
+      "entity_category": "diagnostic",
+      "enabled": false
+    },
+    {
+      "platform": "sensor",
+      "key": "last_lock_category",
+      "scope": "lock",
+      "device_class": null,
+      "state_class": null,
+      "unit": null,
+      "entity_category": "diagnostic",
+      "enabled": false
+    },
+    {
+      "platform": "sensor",
+      "key": "access_code_count",
+      "scope": "lock",
+      "device_class": null,
+      "state_class": "measurement",
+      "unit": null,
+      "entity_category": "diagnostic",
+      "enabled": true
+    },
+    {
+      "platform": "sensor",
+      "key": "home_user_count",
+      "scope": "home",
+      "device_class": null,
+      "state_class": "measurement",
+      "unit": "users",
+      "entity_category": "diagnostic",
+      "enabled": true
+    },
+    {
+      "platform": "switch",
+      "key": "led_switch",
+      "scope": "lock",
+      "device_class": null,
+      "state_class": null,
+      "unit": null,
+      "entity_category": "config",
+      "enabled": true
+    },
+    {
+      "platform": "switch",
+      "key": "audio_switch",
+      "scope": "lock",
+      "device_class": null,
+      "state_class": null,
+      "unit": null,
+      "entity_category": "config",
+      "enabled": true
+    },
+    {
+      "platform": "switch",
+      "key": "secure_screen_switch",
+      "scope": "lock",
+      "device_class": null,
+      "state_class": null,
+      "unit": null,
+      "entity_category": "config",
+      "enabled": false
+    },
+    {
+      "platform": "switch",
+      "key": "autolock_switch",
+      "scope": "lock",
+      "device_class": null,
+      "state_class": null,
+      "unit": null,
+      "entity_category": "config",
+      "enabled": true
+    }
+  ]
+}

@@ -91,6 +91,57 @@
       "connectivity": {
         "name": "Łączność"
       }
+    },
+    "event": {
+      "lock_event": {
+        "name": "Zdarzenie zamka",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "locked": "Zablokowany",
+              "unlocked": "Odblokowany",
+              "jammed": "Zacięty"
+            }
+          }
+        }
+      }
+    },
+    "sensor": {
+      "battery": {
+        "name": "Bateria"
+      },
+      "last_lock_event": {
+        "name": "Ostatnie zdarzenie zamka"
+      },
+      "last_lock_user": {
+        "name": "Ostatni użytkownik zamka"
+      },
+      "last_lock_method": {
+        "name": "Ostatnia metoda zamka"
+      },
+      "last_lock_category": {
+        "name": "Ostatnia kategoria zamka"
+      },
+      "access_code_count": {
+        "name": "Kody dostępu"
+      },
+      "home_user_count": {
+        "name": "Udostępnieni użytkownicy"
+      }
+    },
+    "switch": {
+      "led_switch": {
+        "name": "LED"
+      },
+      "audio_switch": {
+        "name": "Dźwięk"
+      },
+      "secure_screen_switch": {
+        "name": "Bezpieczny ekran"
+      },
+      "autolock_switch": {
+        "name": "Automatyczne blokowanie"
+      }
     }
   },
   "exceptions": {

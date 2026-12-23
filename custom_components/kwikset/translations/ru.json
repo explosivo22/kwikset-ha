@@ -91,6 +91,57 @@
       "connectivity": {
         "name": "Подключение"
       }
+    },
+    "event": {
+      "lock_event": {
+        "name": "Событие замка",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "locked": "Заблокирован",
+              "unlocked": "Разблокирован",
+              "jammed": "Заклинило"
+            }
+          }
+        }
+      }
+    },
+    "sensor": {
+      "battery": {
+        "name": "Батарея"
+      },
+      "last_lock_event": {
+        "name": "Последнее событие замка"
+      },
+      "last_lock_user": {
+        "name": "Последний пользователь замка"
+      },
+      "last_lock_method": {
+        "name": "Последний способ"
+      },
+      "last_lock_category": {
+        "name": "Последняя категория"
+      },
+      "access_code_count": {
+        "name": "Коды доступа"
+      },
+      "home_user_count": {
+        "name": "Общие пользователи"
+      }
+    },
+    "switch": {
+      "led_switch": {
+        "name": "Светодиод"
+      },
+      "audio_switch": {
+        "name": "Звук"
+      },
+      "secure_screen_switch": {
+        "name": "Защищённый экран"
+      },
+      "autolock_switch": {
+        "name": "Автоблокировка"
+      }
     }
   },
   "exceptions": {

@@ -91,6 +91,57 @@
       "connectivity": {
         "name": "Connectivité"
       }
+    },
+    "event": {
+      "lock_event": {
+        "name": "Événement de serrure",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "locked": "Verrouillée",
+              "unlocked": "Déverrouillée",
+              "jammed": "Bloquée"
+            }
+          }
+        }
+      }
+    },
+    "sensor": {
+      "battery": {
+        "name": "Batterie"
+      },
+      "last_lock_event": {
+        "name": "Dernier événement de serrure"
+      },
+      "last_lock_user": {
+        "name": "Dernier utilisateur de serrure"
+      },
+      "last_lock_method": {
+        "name": "Dernière méthode de serrure"
+      },
+      "last_lock_category": {
+        "name": "Dernière catégorie de serrure"
+      },
+      "access_code_count": {
+        "name": "Codes d'accès"
+      },
+      "home_user_count": {
+        "name": "Utilisateurs partagés"
+      }
+    },
+    "switch": {
+      "led_switch": {
+        "name": "LED"
+      },
+      "audio_switch": {
+        "name": "Audio"
+      },
+      "secure_screen_switch": {
+        "name": "Écran sécurisé"
+      },
+      "autolock_switch": {
+        "name": "Verrouillage automatique"
+      }
     }
   },
   "exceptions": {

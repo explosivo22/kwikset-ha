@@ -91,6 +91,57 @@
       "connectivity": {
         "name": "Konnektivität"
       }
+    },
+    "event": {
+      "lock_event": {
+        "name": "Schlossereignis",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "locked": "Verriegelt",
+              "unlocked": "Entriegelt",
+              "jammed": "Blockiert"
+            }
+          }
+        }
+      }
+    },
+    "sensor": {
+      "battery": {
+        "name": "Batterie"
+      },
+      "last_lock_event": {
+        "name": "Letztes Schlossereignis"
+      },
+      "last_lock_user": {
+        "name": "Letzter Schlossbenutzer"
+      },
+      "last_lock_method": {
+        "name": "Letzte Schlossmethode"
+      },
+      "last_lock_category": {
+        "name": "Letzte Schlosskategorie"
+      },
+      "access_code_count": {
+        "name": "Zugangscodes"
+      },
+      "home_user_count": {
+        "name": "Geteilte Benutzer"
+      }
+    },
+    "switch": {
+      "led_switch": {
+        "name": "LED"
+      },
+      "audio_switch": {
+        "name": "Ton"
+      },
+      "secure_screen_switch": {
+        "name": "Sicherer Bildschirm"
+      },
+      "autolock_switch": {
+        "name": "Automatische Verriegelung"
+      }
     }
   },
   "exceptions": {

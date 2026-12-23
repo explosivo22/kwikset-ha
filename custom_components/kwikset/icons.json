@@ -1,1 +1,64 @@
-{}
+{
+  "entity": {
+    "event": {
+      "lock_event": {
+        "default": "mdi:history",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "locked": "mdi:lock",
+              "unlocked": "mdi:lock-open-variant",
+              "jammed": "mdi:lock-alert"
+            }
+          }
+        }
+      }
+    },
+    "sensor": {
+      "last_lock_event": {
+        "default": "mdi:history"
+      },
+      "last_lock_user": {
+        "default": "mdi:account"
+      },
+      "last_lock_method": {
+        "default": "mdi:cellphone-key"
+      },
+      "last_lock_category": {
+        "default": "mdi:tag"
+      },
+      "access_code_count": {
+        "default": "mdi:key-variant"
+      },
+      "home_user_count": {
+        "default": "mdi:account-group"
+      }
+    },
+    "switch": {
+      "led_switch": {
+        "default": "mdi:led-off",
+        "state": {
+          "on": "mdi:led-on"
+        }
+      },
+      "audio_switch": {
+        "default": "mdi:volume-off",
+        "state": {
+          "on": "mdi:volume-high"
+        }
+      },
+      "secure_screen_switch": {
+        "default": "mdi:shield-lock-outline",
+        "state": {
+          "on": "mdi:shield-lock"
+        }
+      },
+      "autolock_switch": {
+        "default": "mdi:timer-lock-outline",
+        "state": {
+          "on": "mdi:timer-lock"
+        }
+      }
+    }
+  }
+}

@@ -8,12 +8,14 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
-# A git worktree has no .venv of its own: use the main checkout's
-if [[ ! -d .venv ]]; then
-  main=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
-  if [[ -x "$main/.venv/bin/python" ]]; then
-    PATH="$main/.venv/bin:$PATH"
-  fi
+# Run the tools from this checkout's .venv (linked in by script/worktree.sh), or else
+# the main checkout's: a bare git worktree has none of its own
+venv=.venv
+if [[ ! -x "$venv/bin/python" ]]; then
+  venv="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.venv"
+fi
+if [[ -x "$venv/bin/python" ]]; then
+  PATH="$(cd "$venv" && pwd)/bin:$PATH"
 fi
 
 paths=(custom_components/kwikset tests script)

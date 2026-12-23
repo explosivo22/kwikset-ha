@@ -91,6 +91,57 @@
       "connectivity": {
         "name": "接続性"
       }
+    },
+    "event": {
+      "lock_event": {
+        "name": "ロックイベント",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "locked": "施錠",
+              "unlocked": "解錠",
+              "jammed": "ジャム"
+            }
+          }
+        }
+      }
+    },
+    "sensor": {
+      "battery": {
+        "name": "バッテリー"
+      },
+      "last_lock_event": {
+        "name": "最後のロックイベント"
+      },
+      "last_lock_user": {
+        "name": "最後のロックユーザー"
+      },
+      "last_lock_method": {
+        "name": "最後のロック方法"
+      },
+      "last_lock_category": {
+        "name": "最後のロックカテゴリ"
+      },
+      "access_code_count": {
+        "name": "アクセスコード"
+      },
+      "home_user_count": {
+        "name": "共有ユーザー"
+      }
+    },
+    "switch": {
+      "led_switch": {
+        "name": "LED"
+      },
+      "audio_switch": {
+        "name": "音声"
+      },
+      "secure_screen_switch": {
+        "name": "セキュアスクリーン"
+      },
+      "autolock_switch": {
+        "name": "オートロック"
+      }
     }
   },
   "exceptions": {
