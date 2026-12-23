@@ -21,7 +21,7 @@ Done when you can name the CODING_STANDARDS.md sections (by number) that govern 
 
 ## 2. Build
 
-Write the code and its tests together. Tests use the `conftest.py` fixtures: mocked `KwiksetAuth` and `KwiksetClient` returning real aiokwikset models. Cover the happy path and every error path. New user-facing strings go into `strings.json`; then run `python script/sync_translations.py` and translate each key it lists as added, in all 14 other languages. A quality-scale rule whose status changes is updated in `quality_scale.yaml` in the same change.
+Write the code and its tests together. Tests use the `conftest.py` fixtures: mocked `KwiksetAuth` and `KwiksetClient` returning real aiokwikset models. Cover the happy path and every error path. New user-facing strings go into `strings.json` and are translated as CODING_STANDARDS.md §11 says. A quality-scale rule whose status changes is updated in `quality_scale.yaml` in the same change.
 
 Done when every task line you were given has code and a test behind it.
 

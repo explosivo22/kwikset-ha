@@ -3,7 +3,8 @@
 ``translations/en.json`` becomes a copy of ``strings.json`` (custom integrations load it,
 not strings.json). Every other language gains each key it lacks, in English, as
 CODING_STANDARDS.md §11 allows, and loses each key strings.json no longer has. Text
-already translated is kept. Run it after changing strings.json, then translate what it
+already translated is kept; a copy of the old English (text equal to what en.json held)
+takes the new English. Run it after changing strings.json, then translate what it
 reports as added:
 
     python script/sync_translations.py
@@ -18,19 +19,33 @@ from typing import Any
 PACKAGE = Path(__file__).resolve().parent.parent / "custom_components" / "kwikset"
 
 
-def sync(strings: dict[str, Any], translation: dict[str, Any]) -> dict[str, Any]:
+def sync(
+    strings: dict[str, Any],
+    translation: dict[str, Any],
+    previous: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """Return ``translation`` with ``strings``' keys, in ``strings``' order.
 
-    A key both have keeps the translation's text; a key only ``strings`` has gets its
-    English text. ``Any``: a strings tree nests text at any depth.
+    A key both have keeps the translation's text, unless that text is ``previous``'
+    English for the key (an untranslated copy), which takes the new English. A key
+    only ``strings`` has gets its English text. ``Any``: a strings tree nests text at
+    any depth.
     """
+    previous = previous or {}
     synced: dict[str, Any] = {}
     for key, english in strings.items():
         current = translation.get(key)
+        old = previous.get(key)
         if isinstance(english, dict):
-            synced[key] = sync(english, current if isinstance(current, dict) else {})
+            synced[key] = sync(
+                english,
+                current if isinstance(current, dict) else {},
+                old if isinstance(old, dict) else {},
+            )
+        elif isinstance(current, str) and current != old:
+            synced[key] = current
         else:
-            synced[key] = current if isinstance(current, str) else english
+            synced[key] = english
     return synced
 
 
@@ -67,17 +82,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     strings = json.loads((args.package / "strings.json").read_text(encoding="utf-8"))
+    english = args.package / "translations" / "en.json"
+    # Read before en.json is rewritten: it tells an English copy from a translation
+    previous = (
+        json.loads(english.read_text(encoding="utf-8")) if english.exists() else {}
+    )
     for path in sorted((args.package / "translations").glob("*.json")):
         before = json.loads(path.read_text(encoding="utf-8"))
-        after = strings if path.stem == "en" else sync(strings, before)
+        after = strings if path.stem == "en" else sync(strings, before, previous)
         added, removed = changed_keys(before, after)
-        if path.stem == "en":
-            # English is replaced whole, so changed text counts too
-            added |= {
-                key
-                for key in _flat_keys(after)
-                if _text(before, key) != _text(after, key)
-            }
+        # Changed text counts too: English replaced whole, or an English copy refreshed
+        added |= {
+            key
+            for key in _flat_keys(after)
+            if _text(before, key) not in (None, _text(after, key))
+        }
         if after != before:
             _write(path, after)
         for key in sorted(added):

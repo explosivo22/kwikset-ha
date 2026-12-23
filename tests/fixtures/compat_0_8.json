@@ -1,5 +1,5 @@
 {
-  "_comment": "Each frozen entity key of the spec's compatibility table, with the registry properties 0.8.0 gave it (read from tag 0.8.0's platform modules). An upgrade in place keeps these, so automations, dashboards and long-term statistics carry on. Change a row only together with a row in the spec's Breaking changes table.",
+  "_comment": "Each frozen entity key of the spec's compatibility table, with the registry properties 0.8.0 gave it (read from tag 0.8.0's platform modules), and each action's fields as 0.8.0's services.yaml declared them. An upgrade in place keeps these, so automations, dashboards, scripts and long-term statistics carry on. Change a row only together with a row in the spec's Breaking changes table.",
   "entities": [
     {
       "platform": "lock",
@@ -141,5 +141,461 @@
       "entity_category": "config",
       "enabled": true
     }
-  ]
+  ],
+  "actions": {
+    "create_access_code": {
+      "device_id": {
+        "required": true,
+        "selector": "device"
+      },
+      "code": {
+        "required": true,
+        "selector": "text",
+        "example": "1234"
+      },
+      "name": {
+        "required": true,
+        "selector": "text",
+        "example": "Guest Code"
+      },
+      "schedule_type": {
+        "required": true,
+        "selector": "select",
+        "options": [
+          "all_day",
+          "date_range",
+          "weekly",
+          "one_time_unlimited",
+          "one_time_24_hour"
+        ],
+        "multiple": false
+      },
+      "slot": {
+        "required": false,
+        "selector": "number",
+        "min": 0,
+        "max": 255,
+        "default": 0
+      },
+      "start_time": {
+        "required": false,
+        "selector": "time"
+      },
+      "end_time": {
+        "required": false,
+        "selector": "time"
+      },
+      "start_date": {
+        "required": false,
+        "selector": "date"
+      },
+      "end_date": {
+        "required": false,
+        "selector": "date"
+      },
+      "days_of_week": {
+        "required": false,
+        "selector": "select",
+        "options": [
+          "sunday",
+          "monday",
+          "tuesday",
+          "wednesday",
+          "thursday",
+          "friday",
+          "saturday"
+        ],
+        "multiple": true
+      }
+    },
+    "edit_access_code": {
+      "device_id": {
+        "required": true,
+        "selector": "device"
+      },
+      "code": {
+        "required": true,
+        "selector": "text",
+        "example": "1234"
+      },
+      "name": {
+        "required": true,
+        "selector": "text",
+        "example": "Guest Code"
+      },
+      "schedule_type": {
+        "required": true,
+        "selector": "select",
+        "options": [
+          "all_day",
+          "date_range",
+          "weekly",
+          "one_time_unlimited",
+          "one_time_24_hour"
+        ],
+        "multiple": false
+      },
+      "slot": {
+        "required": true,
+        "selector": "number",
+        "min": 0,
+        "max": 255
+      },
+      "start_time": {
+        "required": false,
+        "selector": "time"
+      },
+      "end_time": {
+        "required": false,
+        "selector": "time"
+      },
+      "start_date": {
+        "required": false,
+        "selector": "date"
+      },
+      "end_date": {
+        "required": false,
+        "selector": "date"
+      },
+      "days_of_week": {
+        "required": false,
+        "selector": "select",
+        "options": [
+          "sunday",
+          "monday",
+          "tuesday",
+          "wednesday",
+          "thursday",
+          "friday",
+          "saturday"
+        ],
+        "multiple": true
+      }
+    },
+    "disable_access_code": {
+      "device_id": {
+        "required": true,
+        "selector": "device"
+      },
+      "slot": {
+        "required": true,
+        "selector": "number",
+        "min": 0,
+        "max": 255
+      },
+      "code": {
+        "required": false,
+        "selector": "text",
+        "example": "1234"
+      },
+      "name": {
+        "required": false,
+        "selector": "text",
+        "example": "Guest Code"
+      },
+      "schedule_type": {
+        "required": false,
+        "selector": "select",
+        "options": [
+          "all_day",
+          "date_range",
+          "weekly",
+          "one_time_unlimited",
+          "one_time_24_hour"
+        ],
+        "multiple": false
+      },
+      "start_time": {
+        "required": false,
+        "selector": "time"
+      },
+      "end_time": {
+        "required": false,
+        "selector": "time"
+      },
+      "start_date": {
+        "required": false,
+        "selector": "date"
+      },
+      "end_date": {
+        "required": false,
+        "selector": "date"
+      },
+      "days_of_week": {
+        "required": false,
+        "selector": "select",
+        "options": [
+          "sunday",
+          "monday",
+          "tuesday",
+          "wednesday",
+          "thursday",
+          "friday",
+          "saturday"
+        ],
+        "multiple": true
+      }
+    },
+    "enable_access_code": {
+      "device_id": {
+        "required": true,
+        "selector": "device"
+      },
+      "slot": {
+        "required": true,
+        "selector": "number",
+        "min": 0,
+        "max": 255
+      },
+      "code": {
+        "required": false,
+        "selector": "text",
+        "example": "1234"
+      },
+      "name": {
+        "required": false,
+        "selector": "text",
+        "example": "Guest Code"
+      },
+      "schedule_type": {
+        "required": false,
+        "selector": "select",
+        "options": [
+          "all_day",
+          "date_range",
+          "weekly",
+          "one_time_unlimited",
+          "one_time_24_hour"
+        ],
+        "multiple": false
+      },
+      "start_time": {
+        "required": false,
+        "selector": "time"
+      },
+      "end_time": {
+        "required": false,
+        "selector": "time"
+      },
+      "start_date": {
+        "required": false,
+        "selector": "date"
+      },
+      "end_date": {
+        "required": false,
+        "selector": "date"
+      },
+      "days_of_week": {
+        "required": false,
+        "selector": "select",
+        "options": [
+          "sunday",
+          "monday",
+          "tuesday",
+          "wednesday",
+          "thursday",
+          "friday",
+          "saturday"
+        ],
+        "multiple": true
+      }
+    },
+    "delete_access_code": {
+      "device_id": {
+        "required": true,
+        "selector": "device"
+      },
+      "slot": {
+        "required": true,
+        "selector": "number",
+        "min": 0,
+        "max": 255
+      }
+    },
+    "delete_all_access_codes": {
+      "device_id": {
+        "required": true,
+        "selector": "device"
+      }
+    },
+    "list_access_codes": {
+      "device_id": {
+        "required": true,
+        "selector": "device"
+      }
+    },
+    "invite_user": {
+      "config_entry_id": {
+        "required": true,
+        "selector": "config_entry"
+      },
+      "email": {
+        "required": true,
+        "selector": "text",
+        "example": "guest@example.com"
+      },
+      "access_level": {
+        "required": true,
+        "selector": "select",
+        "options": [
+          "Member",
+          "Admin"
+        ],
+        "multiple": false
+      },
+      "nickname": {
+        "required": true,
+        "selector": "text",
+        "example": "Guest User"
+      },
+      "allowed_devices": {
+        "required": true,
+        "selector": "device"
+      },
+      "access_time_type": {
+        "required": false,
+        "selector": "select",
+        "options": [
+          "date_range",
+          "weekly"
+        ],
+        "multiple": false
+      },
+      "start_date": {
+        "required": false,
+        "selector": "date"
+      },
+      "end_date": {
+        "required": false,
+        "selector": "date"
+      },
+      "start_time": {
+        "required": false,
+        "selector": "time"
+      },
+      "end_time": {
+        "required": false,
+        "selector": "time"
+      },
+      "days": {
+        "required": false,
+        "selector": "select",
+        "options": [
+          "Sun",
+          "Mon",
+          "Tue",
+          "Wed",
+          "Thu",
+          "Fri",
+          "Sat"
+        ],
+        "multiple": true
+      }
+    },
+    "update_user": {
+      "config_entry_id": {
+        "required": true,
+        "selector": "config_entry"
+      },
+      "email": {
+        "required": true,
+        "selector": "text",
+        "example": "guest@example.com"
+      },
+      "access_level": {
+        "required": true,
+        "selector": "select",
+        "options": [
+          "Member",
+          "Admin"
+        ],
+        "multiple": false
+      },
+      "allowed_devices": {
+        "required": true,
+        "selector": "device"
+      },
+      "access_time_type": {
+        "required": false,
+        "selector": "select",
+        "options": [
+          "date_range",
+          "weekly"
+        ],
+        "multiple": false
+      },
+      "start_date": {
+        "required": false,
+        "selector": "date"
+      },
+      "end_date": {
+        "required": false,
+        "selector": "date"
+      },
+      "start_time": {
+        "required": false,
+        "selector": "time"
+      },
+      "end_time": {
+        "required": false,
+        "selector": "time"
+      },
+      "days": {
+        "required": false,
+        "selector": "select",
+        "options": [
+          "Sun",
+          "Mon",
+          "Tue",
+          "Wed",
+          "Thu",
+          "Fri",
+          "Sat"
+        ],
+        "multiple": true
+      }
+    },
+    "delete_user": {
+      "config_entry_id": {
+        "required": true,
+        "selector": "config_entry"
+      },
+      "email": {
+        "required": true,
+        "selector": "text",
+        "example": "guest@example.com"
+      }
+    },
+    "list_users": {
+      "config_entry_id": {
+        "required": true,
+        "selector": "config_entry"
+      }
+    },
+    "set_autolock": {
+      "device_id": {
+        "required": true,
+        "selector": "device"
+      },
+      "enabled": {
+        "required": true,
+        "selector": "boolean"
+      },
+      "delay": {
+        "required": false,
+        "selector": "select",
+        "options": [
+          "15",
+          "30",
+          "60",
+          "180",
+          "300",
+          "600",
+          "1500"
+        ],
+        "multiple": false,
+        "default": "30"
+      }
+    }
+  }
 }

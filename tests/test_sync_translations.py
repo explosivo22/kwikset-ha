@@ -32,6 +32,21 @@ def test_sync_replaces_a_text_where_strings_now_has_a_section() -> None:
     assert sync({"a": {"b": "B"}}, {"a": "was text"}) == {"a": {"b": "B"}}
 
 
+def test_sync_refreshes_a_copy_of_the_old_english() -> None:
+    """Text equal to the old English takes the new English; a translation stays."""
+    previous = {
+        "config": {"error": {"invalid_auth": "Bad password", "new_error": "Old"}}
+    }
+    german = {
+        "config": {"error": {"invalid_auth": "Falsches Passwort", "new_error": "Old"}}
+    }
+
+    assert sync(STRINGS, german, previous)["config"]["error"] == {
+        "invalid_auth": "Falsches Passwort",
+        "new_error": "New",
+    }
+
+
 def test_changed_keys() -> None:
     """Added and removed keys are reported by their dotted path."""
     added, removed = changed_keys({"a": {"x": "1"}}, {"a": {"y": "2"}})
@@ -92,3 +107,21 @@ def test_main_leaves_files_in_step_untouched(
 
     assert french.read_text(encoding="utf-8") == original
     assert capsys.readouterr().out == ""
+
+
+def test_main_refreshes_english_copies_and_reports(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A language still holding en.json's old text gets strings.json's new text."""
+    old_english = {
+        "title": "Old title",
+        "config": {"error": {"invalid_auth": "Wrong password", "new_error": "New"}},
+    }
+    package = _package(tmp_path, {"en": old_english, "nl": old_english})
+
+    assert main(["--package", str(package)]) == 0
+
+    assert _read(package, "nl") == STRINGS
+    out = capsys.readouterr().out
+    assert "nl.json: added title" in out
+    assert "nl.json: added config.error.invalid_auth" not in out

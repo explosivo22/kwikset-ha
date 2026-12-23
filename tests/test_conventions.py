@@ -221,3 +221,77 @@ def test_avoided_identifiers_are_found() -> None:
         "home_user_count",
         "door_status",
     }
+
+
+def _patterns(validator: object) -> list[str]:
+    """Return the pattern of every ``probatio.Match`` inside a schema or validator."""
+    if isinstance(validator, probatio.Match):
+        return [str(validator.pattern.pattern)]
+    if isinstance(validator, probatio.Schema):
+        return _patterns(validator.schema)
+    if isinstance(validator, dict):
+        return [
+            pattern
+            for key, value in validator.items()
+            for pattern in _patterns(key) + _patterns(value)
+        ]
+    if isinstance(validator, list | tuple):
+        return [pattern for item in validator for pattern in _patterns(item)]
+    inner = getattr(validator, "validators", None)
+    return _patterns(inner) if isinstance(inner, list) else []
+
+
+def test_match_patterns_are_found() -> None:
+    """The scan sees the Access code patterns, so a clean result is not vacuous."""
+    assert any(
+        "[0-9]" in pattern for _, schema in _schemas() for pattern in _patterns(schema)
+    )
+    nested = probatio.Schema({"a": probatio.All(str, [probatio.Match(r"\d")])})
+    assert _patterns(nested) == [r"\d"]
+
+
+@pytest.mark.parametrize(
+    ("name", "schema"), _schemas(), ids=[name for name, _ in _schemas()]
+)
+def test_match_patterns_take_ascii_digits(name: str, schema: probatio.Schema) -> None:
+    r"""A schema's pattern spells digits ``[0-9]``.
+
+    ``\d`` matches every script's digits (full-width, Arabic-Indic), which then pass
+    validation and fail later in the library with an untranslated error.
+    """
+    assert not [pattern for pattern in _patterns(schema) if r"\d" in pattern], name
+
+
+TESTS = sorted(Path(__file__).parent.glob("test_*.py"))
+
+
+def _coordinator_reads(source: str) -> list[str]:
+    """Return each ``<anything>.coordinator`` in ``source``, with its line."""
+    return [
+        f"{node.lineno}: .coordinator"
+        for node in ast.walk(ast.parse(source))
+        if isinstance(node, ast.Attribute) and node.attr == "coordinator"
+    ]
+
+
+@pytest.mark.parametrize("path", TESTS, ids=lambda path: path.name)
+def test_tests_stay_out_of_the_coordinator(path: Path) -> None:
+    """Tests drive the integration through setup, live updates and actions (§13).
+
+    Calling the coordinator from a test skips the path a user's event or action takes,
+    so the test passes while that path is broken.
+    """
+    if path.name == Path(__file__).name:
+        return
+    assert not _coordinator_reads(path.read_text(encoding="utf-8"))
+
+
+def test_coordinator_reads_are_found() -> None:
+    """The scan flags a read through runtime_data or through a name bound to it."""
+    source = (
+        "entry.runtime_data.coordinator.async_refresh()\n"
+        "data = entry.runtime_data\n"
+        "data.coordinator.data\n"
+        "data.client\n"
+    )
+    assert len(_coordinator_reads(source)) == 2
