@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - dev
     tags:
       - "*"
   # Every pull request, whatever its target branch
