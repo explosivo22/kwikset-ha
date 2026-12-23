@@ -99,6 +99,8 @@ The rules come from Home Assistant core itself: its `pyproject.toml` and `mypy.i
 - **Platforms** set `PARALLEL_UPDATES = 1` (writes go to one cloud; Silver `parallel-updates`). Read-only platforms set `0`.
 - **`async_setup_entry` in each platform** takes `AddConfigEntryEntitiesCallback`. It adds entities for the Locks it knows, and registers a coordinator listener that adds entities for new device IDs (Gold `dynamic-devices`).
 - **Event entities** call `_trigger_event` with a type listed in `event_types`, then `async_write_ha_state()`.
+  - Event attributes never use the key `event_type`: HA merges them over its own event type attribute.
+  - An entity that fires from read-back data (history) remembers the newest event it has seen and never moves back to an older one, so a stale read can't fire an event twice. A test replays a stale read between two current ones.
 
 ## 8. Config flow
 
@@ -170,5 +172,6 @@ The rules come from Home Assistant core itself: its `pyproject.toml` and `mypy.i
   - Older tags with SemVer-style bumps are left as they are.
 - **`quality_scale.yaml`** states every rule as `done` or `exempt` with a reason, and changes in the same PR as the code that changes the rule. On a branch that rebuilds the integration (the 0.9.0 rewrite), a rule may be `todo` while the slice that meets it is open, with a comment naming that slice. A `todo` rule blocks the release: the version is not tagged until every rule is `done` or `exempt` at Platinum.
 - **README** covers each feature, entity, action and known limitation (the Gold `docs-*` rules). Each breaking change is in CHANGELOG and MIGRATION.md.
+- **On the 0.9.0 rewrite**, a change users will notice against 0.8.0 (an attribute, unit, class, default, device or entity name they rely on) goes into the spec's Breaking changes table in the same PR; slice 8 builds CHANGELOG and MIGRATION.md from it. `tests/fixtures/compat_0_8.json` holds what 0.8.0 gave each frozen entity key; a row changes only with a row in that table.
 - **A change is done when** the gate passes: `script/gate.sh` (ruff, ruff format, `mypy --strict`, pytest at coverage in total and per module), plus hassfest (`script/hassfest.sh`) and HACS validation. CI runs all of them, and the weekly canary (`ha-beta-canary.yml`) runs all of them against the newest HA release, betas included.
 - **Library APIs are checked, not recalled.** Every aiokwikset or HA name a change relies on (a call, a model field, a method such as `from_api`) exists in the pinned, installed package. That includes names in docs, specs and plans. Review checks each one against the installed source.
