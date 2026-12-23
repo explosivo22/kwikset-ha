@@ -131,10 +131,10 @@ dmypy.json
 .pyre/
 
 # Project-specific exclusions
-.github/copilot-instructions.md
-.github/docs/
-.github/instructions/
-.github/prompts/
+# Editor workspace settings, personal to each checkout
+.vs/
+.vscode/
+# Local copies of the vendor apps, never committed
 .github/apks/
 # Worktrees made by script/worktree.sh
 .worktrees/
