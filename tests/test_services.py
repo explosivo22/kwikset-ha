@@ -21,6 +21,7 @@ from aiokwikset import (
     ReauthRequiredError,
     ScheduleType,
     SharedUser,
+    UserHomeState,
 )
 from freezegun.api import FrozenDateTimeFactory
 import probatio
@@ -1264,9 +1265,20 @@ async def test_list_users_reads_the_cloud(
 ) -> None:
     """Listing returns each Shared user's name, email and level, as 0.8 did.
 
-    It reads the cloud, so the count also follows what the list now holds.
+    Since 0.9 also their state, Locks (as the devices invite_user takes) and schedule
+    type. It reads the cloud, so the count also follows what the list now holds.
     """
     _invited(mock_client)
+    users_after = mock_client.homes.list_shared_users.return_value
+    mock_client.homes.list_shared_users.return_value = [
+        *users_after[:-1],
+        replace(
+            users_after[-1],
+            state=UserHomeState.PENDING,
+            allowed_devices=["device-0001", "another-homes-lock"],
+            access_time=AccessTime(type=AccessTimeType.WEEKLY),
+        ),
+    ]
 
     response = await _call_home(hass, "list_users", {})
 
@@ -1278,11 +1290,17 @@ async def test_list_users_reads_the_cloud(
         "name": "Name3",
         "email": "user3@example.com",
         "access_level": "Member",
+        "state": "enabled",
+        "allowed_devices": [_device_id(hass)],
+        "access_time_type": "",
     }
     assert users[-1] == {
         "name": "Guest",
         "email": "guest@example.com",
         "access_level": "Member",
+        "state": "pending",
+        "allowed_devices": [_device_id(hass)],
+        "access_time_type": "weekly",
     }
     assert shared_users(hass) == "6"
 
@@ -1298,7 +1316,16 @@ async def test_list_users_without_a_level_or_name(
     response = await _call_home(hass, "list_users", {})
 
     assert response == {
-        "users": [{"name": "", "email": "guest@example.com", "access_level": ""}],
+        "users": [
+            {
+                "name": "",
+                "email": "guest@example.com",
+                "access_level": "",
+                "state": "",
+                "allowed_devices": [],
+                "access_time_type": "",
+            }
+        ],
         "total": 1,
     }
 

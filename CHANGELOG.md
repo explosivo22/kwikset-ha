@@ -40,6 +40,7 @@ A ground-up rewrite on aiokwikset 0.9. Upgrade in place: entity IDs, automations
 - **Door** binary sensor, for locks that report a door position.
 - **Refresh lock status** button (disabled by default), which asks the lock to report now; Kwikset allows it once per 15 minutes per lock.
 - **A device for each home**, holding the Shared users sensor, which now updates within seconds of a change to who the home is shared with.
+- **`kwikset.list_users`** also returns each user's state (such as pending), their locks and their schedule type, alongside 0.8's name, email and access level.
 - **Codes created in the Kwikset app** are recorded as soon as the lock reports them, and a code the lock stores in another slot than the one asked for is followed there.
 - **Access codes the lock fails to store or delete** are noticed: the lock's failure report logs a warning, a code it never stored is no longer counted, and a code it failed to delete is recorded again.
 
@@ -51,7 +52,7 @@ A ground-up rewrite on aiokwikset 0.9. Upgrade in place: entity IDs, automations
 - **Commands are never retried**, since one that may have reached the lock must not be sent twice. A refused command fails at once with the reason the cloud gave.
 - **Setup and reauthentication** have one verification-code step with a "Send a new code" option, in place of the SMS or email choice.
 - **Live updates** now also carry the door position and the new settings. Polling stays the backup it was in 0.8: every 15 minutes while live updates are connected, at the refresh interval while they reconnect.
-- **Diagnostics** dump each model's raw payload, with tokens, email addresses, names, phone numbers, serial numbers, IDs, PINs and code names redacted.
+- **Diagnostics** dump each model's raw payload, with tokens, email addresses, names, phone numbers, serial numbers, IDs, PINs and code names redacted, and say whether live updates are connected.
 
 ### Fixed
 

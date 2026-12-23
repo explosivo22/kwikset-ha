@@ -65,6 +65,8 @@ async def async_get_config_entry_diagnostics(
         },
         "user": redacted(runtime.user.raw),
         "last_update_success": coordinator.last_update_success,
+        # Whether live updates are flowing, or the poll is standing in for them
+        "live_updates": str(runtime.client.subscriptions.state),
         # A list, not a mapping by device ID, so the IDs stay redacted
         "locks": [
             {

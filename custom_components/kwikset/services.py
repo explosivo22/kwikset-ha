@@ -27,6 +27,7 @@ from aiokwikset import (
     DayOfWeek,
     KwiksetClient,
     ScheduleType,
+    UserHomeState,
 )
 import probatio
 
@@ -811,6 +812,7 @@ async def _async_list_users(call: ServiceCall) -> ServiceResponse:
     return {
         "users": [
             {
+                # 0.8's three keys
                 "name": shared_user.shared_with_name or "",
                 "email": shared_user.email,
                 "access_level": (
@@ -818,11 +820,40 @@ async def _async_list_users(call: ServiceCall) -> ServiceResponse:
                     if shared_user.access_level is not None
                     else ""
                 ),
+                # Added in 0.9, in the form invite_user and update_user take
+                "state": _name(shared_user.state),
+                "allowed_devices": [
+                    *_registry_ids(hass, entry, shared_user.allowed_devices or [])
+                ],
+                "access_time_type": _name(
+                    shared_user.access_time.type
+                    if shared_user.access_time is not None
+                    else None
+                ),
             }
             for shared_user in shared_users
         ],
         "total": len(shared_users),
     }
+
+
+def _name(value: UserHomeState | AccessTimeType | None) -> str:
+    """Return a library enum as the actions name it (``date_range``), or ``""``."""
+    if value is None or value.name == "UNKNOWN":
+        return ""
+    return value.name.lower()
+
+
+def _registry_ids(
+    hass: HomeAssistant, entry: KwiksetConfigEntry, lock_ids: list[str]
+) -> list[str]:
+    """Return the device registry IDs of the Home's Locks among ``lock_ids``."""
+    registry = dr.async_get(hass)
+    devices = (
+        registry.async_get_device_by_identifier((DOMAIN, lock_id), entry.entry_id)
+        for lock_id in lock_ids
+    )
+    return [device.id for device in devices if device is not None]
 
 
 @callback

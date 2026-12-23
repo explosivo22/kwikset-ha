@@ -175,7 +175,7 @@ Each action takes the home as `config_entry_id`, and the person by the `email` o
 | `kwikset.invite_user` | admin | Shares the home. Fields: `email`, `nickname`, `access_level` (`admin` or `member`), `allowed_devices` (the locks a member may use; ignored for an admin), and an optional access time for a member: `access_time_type` `date_range` (`start_date`, `end_date`) or `weekly` (`start_time`, `end_time`, `days`). No access time means any time. |
 | `kwikset.update_user` | admin | Changes a shared user's access level, locks and, if given, access time. |
 | `kwikset.delete_user` | admin | Stops sharing the home with them. |
-| `kwikset.list_users` | | Returns `users` (`name`, `email`, `access_level`) and `total`. |
+| `kwikset.list_users` | | Returns `users` and `total`. Each user has `name`, `email`, `access_level`, `state` (`enabled`, `pending` once invited but not yet accepted, or `disabled`), `allowed_devices` (the lock devices, as `invite_user` takes them) and `access_time_type` (`date_range`, `weekly`, or empty for any time). |
 
 ### Deprecated: `kwikset.set_autolock`
 
