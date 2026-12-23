@@ -36,7 +36,8 @@ from aiokwikset import (
 )
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.const import EVENT_HOMEASSISTANT_STOP
+from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.debounce import Debouncer
@@ -263,6 +264,11 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
             cooldown=SHARED_USERS_COOLDOWN,
             immediate=True,
             function=self._async_start_shared_users_read,
+        )
+        # HA doesn't unload entries when it stops, so the shutdown on unload would
+        # never run; a refresh started later would read on the session HA closes last
+        entry.async_on_unload(
+            hass.bus.async_listen(EVENT_HOMEASSISTANT_STOP, self._async_stop)
         )
 
     @override
@@ -688,14 +694,15 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
         """Refresh without waiting for it.
 
         Not async_request_refresh: inside its cooldown it only schedules the refresh,
-        and the next live update (async_set_updated_data) cancels that. Nothing starts
-        once HA is stopping: the refresh would outlive the session it reads with.
+        and the next live update (async_set_updated_data) cancels that.
         """
-        if self.hass.is_stopping:
-            return
         self.config_entry.async_create_background_task(
             self.hass, self.async_refresh(), "kwikset refresh"
         )
+
+    async def _async_stop(self, _: Event) -> None:
+        """Shut down when HA stops; the shutdown again on unload does nothing more."""
+        await self.async_shutdown()
 
     @override
     async def async_shutdown(self) -> None:

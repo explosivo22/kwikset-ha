@@ -30,8 +30,12 @@ from custom_components.kwikset.coordinator import (
 )
 from homeassistant.components.lock import LockState
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import EVENT_STATE_CHANGED, STATE_UNAVAILABLE
-from homeassistant.core import CoreState, Event, HomeAssistant, callback
+from homeassistant.const import (
+    EVENT_HOMEASSISTANT_STOP,
+    EVENT_STATE_CHANGED,
+    STATE_UNAVAILABLE,
+)
+from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.event import (
     async_track_state_change_event,
@@ -456,17 +460,24 @@ async def test_reconnecting_polls_at_the_refresh_interval(
     assert mock_client.homes.get_devices.await_count == 3
 
 
-async def test_drop_while_stopping_reads_nothing(
+async def test_drop_after_stop_reads_nothing(
     hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
     init_integration: MockConfigEntry,
     mock_client: AsyncMock,
     live_updates: LiveUpdates,
 ) -> None:
-    """A drop while HA stops reads nothing: the session closes during the stop."""
-    hass.set_state(CoreState.stopping)
+    """Once HA stops, a drop reads nothing, then or later: HA closes the session last.
+
+    HA's own state is already not_running when the session closes, so the test keeps
+    it running: only the stop event may stop the reads.
+    """
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_STOP)
+    await hass.async_block_till_done()
+
     live_updates.set_state(ConnectionState.RECONNECTING)
     await hass.async_block_till_done()
-    hass.set_state(CoreState.running)
+    await _advance(hass, freezer, CONNECTED_INTERVAL)
 
     assert mock_client.homes.get_devices.await_count == 1
 
