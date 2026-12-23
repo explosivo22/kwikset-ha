@@ -418,6 +418,8 @@ Check Home Assistant's internet connection and that the Kwikset app works, then 
 
 Sign in to the Kwikset (or Weiser) app with the same details to confirm them, and reset the password there if needed.
 
+A Weiser account that has only ever signed in to the Weiser app may be refused even with the right details ([#128](https://github.com/explosivo22/kwikset-ha/issues/128)). Sign in once to the **Kwikset** app with the same email and password, then try again.
+
 ### The verification code is refused
 
 Codes expire quickly. Enter the latest one, or tick **Send a new code**.
@@ -465,6 +467,19 @@ Kwikset allows one request per lock every 15 minutes.
 ### Halo Touch shows locking or unlocking but the lock doesn't move
 
 Halo Touch locks on firmware `02.09.00.10` accept commands from the cloud but don't act on them ([#124](https://github.com/explosivo22/kwikset-ha/issues/124)). Update the lock to `02.09.10.10` or later in the app.
+
+### Google Assistant asks for a PIN to unlock
+
+Google asks for a PIN before it unlocks any lock ([#110](https://github.com/explosivo22/kwikset-ha/issues/110)). It is the PIN you set for Google in Home Assistant, not one of the lock's access codes:
+
+- **Home Assistant Cloud:** Settings → Voice assistants → Google Assistant → **Secure devices PIN**.
+- **Google Assistant set up in YAML:** add `secure_devices_pin` to the `google_assistant:` configuration and restart Home Assistant:
+
+  ```yaml
+  google_assistant:
+    # your existing settings
+    secure_devices_pin: "1234"
+  ```
 
 ### A repair says `kwikset.set_autolock` is deprecated
 
