@@ -129,7 +129,7 @@ When the cloud reports a lock offline, all its entities except Connectivity beco
 
 Entities that start disabled can be turned on under the entity's settings → **Enabled**.
 
-**Who did it.** The `user` of a lock event is the name the Kwikset app shows under it: the access code's name for a keypad unlock or jam (such as `Anthony` or `Dog walker`), the account's name for a lock or unlock from the app, and empty for a lock at the door (key, turn piece, or the keypad's lock button). The same name is in the last lock event and last lock user sensors.
+**Who did it.** The `user` of a lock event is the name the Kwikset app shows under it: the access code's name for a keypad unlock, or a jam once a code was entered (such as `Anthony` or `Dog walker`), the account's name for a lock or unlock from the app, and none (`null`) for a lock at the door (key, turn piece, or the keypad's lock button). The same name is in the last lock event and last lock user sensors.
 
 ### On the home
 
@@ -183,7 +183,7 @@ Each action takes the home as `config_entry_id`, and the person by the `email` o
 
 | Action | Admin | Description |
 |---|---|---|
-| `kwikset.get_history` | | Returns a lock's latest events as the Kwikset app lists them, newest first. Fields: `device_id` (the lock) and optional `count` (1–200, default 20). Returns `events`, each with `event` (`Locked`, `Unlocked` or `Jammed`), `method`, `method_short`, `user`, `timestamp` (ISO 8601, UTC) and `category`. |
+| `kwikset.get_history` | | Returns a lock's latest events as the Kwikset app lists them, newest first. Fields: `device_id` (the lock) and optional `count` (1–200, default 20). Returns `events`, each with `event` (such as `Locked`, `Unlocked` or `Jammed`), `method`, `method_short`, `user`, `timestamp` (ISO 8601, UTC) and `category`. |
 
 It reads Kwikset each time, so it shows what happened before Home Assistant started too; the lock event entity only fires for what happens after. See [Show a lock's history on a dashboard](#show-a-locks-history-on-a-dashboard).
 
@@ -246,6 +246,7 @@ automation:
     triggers:
       - trigger: state
         entity_id: event.front_door_lock_event
+        not_from: [unavailable, unknown]
     conditions:
       - condition: state
         entity_id: event.front_door_lock_event
@@ -269,6 +270,7 @@ automation:
     triggers:
       - trigger: state
         entity_id: event.front_door_lock_event
+        not_from: [unavailable, unknown]
     conditions:
       - condition: state
         entity_id: event.front_door_lock_event
@@ -351,7 +353,7 @@ type: markdown
 title: Front door
 content: |
   {% for e in state_attr('sensor.front_door_history', 'events') or [] %}
-  - {{ as_timestamp(e.timestamp) | timestamp_custom('%a %d %b %H:%M') }}
+  - {{ as_timestamp(e.timestamp, 0) | timestamp_custom('%a %d %b %H:%M') if e.timestamp else 'Unknown time' }}
   **{{ e.method_short | title }}: {{ e.event }}**{{ ' · ' ~ e.user if e.user else '' }}
   {% endfor %}
 ```

@@ -353,3 +353,83 @@ async def test_stale_older_event_does_not_fire(
     await _poll(hass, freezer)
 
     assert fired == []
+
+
+async def test_renamed_events_do_not_fire_again(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    init_integration: MockConfigEntry,
+    mock_client: AsyncMock,
+) -> None:
+    """Past events read again under new names (a renamed Lock or code) fire nothing."""
+    page: HistoryPage = mock_client.history.get.return_value
+    fired = _record_fired(hass)
+    mock_client.history.get.return_value = dataclasses.replace(
+        page,
+        events=[
+            dataclasses.replace(event, device_name="Front Door", user="Renamed")
+            for event in page.events
+        ],
+    )
+
+    await _poll(hass, freezer)
+
+    assert fired == []
+
+
+async def test_empty_first_history_fires_no_older_event(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_config_entry: MockConfigEntry,
+    mock_client: AsyncMock,
+) -> None:
+    """An empty first read starts at setup: a later read's older events fire nothing.
+
+    An event after setup still fires.
+    """
+    freezer.move_to("2027-01-01T00:00:00+00:00")
+    page: HistoryPage = mock_client.history.get.return_value
+    mock_client.history.get.return_value = dataclasses.replace(page, events=[])
+    mock_config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+    fired = _record_fired(hass)
+
+    mock_client.history.get.return_value = page
+    await _poll(hass, freezer)
+    assert fired == []
+
+    after = HistoryEvent(
+        event="Unlocked", event_type="Keypad", timestamp=dt_util.utcnow()
+    )
+    mock_client.history.get.return_value = dataclasses.replace(
+        page, events=[after, *page.events]
+    )
+    await _poll(hass, freezer)
+    assert fired == [("unlocked", "keypad")]
+
+
+async def test_events_listed_out_of_order_fire_in_time_order(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_config_entry: MockConfigEntry,
+    mock_client: AsyncMock,
+) -> None:
+    """Two new events listed out of order in one read fire oldest first.
+
+    The recorded pair is an unlock listed above the lock a second after it: firing
+    in list order would leave the entity showing an unlock on a locked door.
+    """
+    page = recorded_history()
+    *earlier, unlock, lock = page.events
+    mock_client.history.get.return_value = dataclasses.replace(page, events=earlier)
+    mock_config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+    fired = _record_fired(hass)
+
+    mock_client.history.get.return_value = page
+    await _poll(hass, freezer)
+
+    assert (unlock.event, lock.event) == ("Unlocked", "Locked")
+    assert fired == [("unlocked", "manual"), ("locked", "manual")]

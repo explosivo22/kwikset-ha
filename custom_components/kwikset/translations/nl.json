@@ -115,7 +115,7 @@
             "name": "Methode",
             "state": {
               "manual": "Handmatig",
-              "keypad": "Toetsenbord",
+              "keypad": "Toetsenblok",
               "app": "App",
               "unknown": "Onbekend"
             }

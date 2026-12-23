@@ -23,6 +23,8 @@ EVENT_TYPES: Final = {"Locked": "locked", "Unlocked": "unlocked", "Jammed": "jam
 # How far before the oldest event of the reads so far a late event can still be new:
 # the cloud listed a real Lock's lock a second after the unlock above it
 LATE_EVENT: Final = timedelta(minutes=1)
+# What tells two history events apart: their time, event, method, category and lse code
+type _EventKey = tuple[datetime | None, str | None, str | None, str | None, str | None]
 # Sorts before any real event
 _EPOCH: Final = dt_util.utc_from_timestamp(0)
 
@@ -53,7 +55,13 @@ class KwiksetLockEvent(KwiksetEntity, EventEntity):
     held a lock one second after the unlock listed above it (spec open item 3). So an
     event is new when no earlier read held it, wherever it sits in the list, unless it
     is older than every event of the reads before, by more than ``LATE_EVENT`` (a
-    stale copy of the history).
+    stale copy of the history). A stale copy reaching back past the first read can
+    still fire an event from within that minute before it; the cloud has not been
+    seen to serve one.
+
+    An event is known by when it happened and what happened (its time, event, method,
+    category and lse code), not by the names it carries: a Lock or Access code renamed
+    in the app may rename its past events, which must not fire again.
     """
 
     _attr_event_types = list(EVENT_TYPES.values())
@@ -63,8 +71,8 @@ class KwiksetLockEvent(KwiksetEntity, EventEntity):
     def __init__(self, coordinator: KwiksetCoordinator, device_id: str) -> None:
         """Create the lock event entity of the Lock ``device_id``."""
         self._seen_history = False
-        # Events read so far, as far back as the floor; models compare by value
-        self._seen: set[HistoryEvent] = set()
+        # Events read so far, as far back as the floor
+        self._seen: set[_EventKey] = set()
         # The oldest time every read so far reached
         self._floor: datetime | None = None
         super().__init__(coordinator, device_id, "lock_event")
@@ -75,8 +83,14 @@ class KwiksetLockEvent(KwiksetEntity, EventEntity):
         if lock.history is None:
             return
         events = lock.history.events
-        new = self._new_events(events) if self._seen_history else []
-        self._seen_history = True
+        if self._seen_history:
+            new = self._new_events(events)
+        else:
+            new = []
+            self._seen_history = True
+            if not any(event.timestamp is not None for event in events):
+                # No history to start from: events from before setup are stale
+                self._floor = dt_util.utcnow()
         self._remember(events)
         if not new:
             return
@@ -94,27 +108,35 @@ class KwiksetLockEvent(KwiksetEntity, EventEntity):
         new = [
             event
             for event in reversed(events)
-            if event not in self._seen and not self._is_stale(event)
+            if _key(event) not in self._seen and not self._is_stale(event.timestamp)
         ]
         return sorted(
             new, key=lambda event: (event.timestamp is None, event.timestamp or _EPOCH)
         )
 
     def _remember(self, events: Sequence[HistoryEvent]) -> None:
-        """Add a read's events to those seen, and forget those older than any read."""
-        self._seen.update(events)
+        """Add a read's events to those seen, and forget the ones no read needs.
+
+        Those are the events too old to be new, and the untimed events this read no
+        longer holds, so the set stays about one read long.
+        """
+        current = {_key(event) for event in events}
         times = [event.timestamp for event in events if event.timestamp is not None]
         if times:
             oldest = min(times)
             self._floor = oldest if self._floor is None else max(self._floor, oldest)
-        self._seen = {event for event in self._seen if not self._is_stale(event)}
+        self._seen = {
+            key
+            for key in self._seen | current
+            if key in current or (key[0] is not None and not self._is_stale(key[0]))
+        }
 
-    def _is_stale(self, event: HistoryEvent) -> bool:
-        """Return whether an event is too old to be new, so needn't be remembered."""
+    def _is_stale(self, timestamp: datetime | None) -> bool:
+        """Return whether an event at ``timestamp`` is too old to be new."""
         return (
             self._floor is not None
-            and event.timestamp is not None
-            and event.timestamp < self._floor - LATE_EVENT
+            and timestamp is not None
+            and timestamp < self._floor - LATE_EVENT
         )
 
     @callback
@@ -140,3 +162,14 @@ class KwiksetLockEvent(KwiksetEntity, EventEntity):
             },
         )
         return True
+
+
+def _key(event: HistoryEvent) -> _EventKey:
+    """Return what tells a history event apart from others, leaving out its names."""
+    return (
+        event.timestamp,
+        event.event,
+        event.event_type,
+        event.event_category,
+        event.lse,
+    )

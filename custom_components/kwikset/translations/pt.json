@@ -116,7 +116,7 @@
             "state": {
               "manual": "Manual",
               "keypad": "Teclado",
-              "app": "App",
+              "app": "Aplicação",
               "unknown": "Desconhecido"
             }
           }
