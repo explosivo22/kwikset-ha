@@ -110,6 +110,15 @@
               "unlocked": "解錠",
               "jammed": "ジャム"
             }
+          },
+          "method_short": {
+            "name": "方法",
+            "state": {
+              "manual": "手動",
+              "keypad": "キーパッド",
+              "app": "アプリ",
+              "unknown": "不明"
+            }
           }
         }
       }
@@ -454,6 +463,20 @@
         "device_id": {
           "name": "ロック",
           "description": "The Lock that holds the Access code."
+        }
+      }
+    },
+    "get_history": {
+      "name": "履歴を取得",
+      "description": "Returns a lock's latest events as the Kwikset app lists them, newest first: what happened, how, who did it and when.",
+      "fields": {
+        "device_id": {
+          "name": "ロック",
+          "description": "The lock whose history to read."
+        },
+        "count": {
+          "name": "件数",
+          "description": "How many of the latest events to return, from 1 to 200."
         }
       }
     },

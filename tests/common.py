@@ -11,6 +11,7 @@ from unittest.mock import AsyncMock
 from aiokwikset import (
     ConnectionState,
     DeviceEvent,
+    HistoryPage,
     HomeEvent,
     MFAChallenge,
     SubscriptionError,
@@ -169,6 +170,20 @@ def recorded_home_event(operation: str, **wire: Any) -> HomeEvent:
         if item["update"]["operationtype"] == operation
     )
     return HomeEvent.from_api({**update, **_checked_wire(HomeEvent, wire)})
+
+
+def recorded_history() -> HistoryPage:
+    """Return the history page a real Lock gave, trimmed to one event of each kind.
+
+    ``tests/fixtures/live_lock_history.json`` is ``script/capture_lock_history.py``'s
+    output (spec open item 3): 12 of the Lock's 200 latest events, one of each kind,
+    with the pair the cloud listed out of order last (an unlock, then the lock one
+    second after it).
+    """
+    pages = json.loads(
+        (FIXTURES_DIR.parent / "live_lock_history.json").read_text(encoding="utf-8")
+    )
+    return HistoryPage.from_api(pages[0]["page"])
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

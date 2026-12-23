@@ -110,6 +110,15 @@
               "unlocked": "잠금 해제됨",
               "jammed": "걸림"
             }
+          },
+          "method_short": {
+            "name": "방법",
+            "state": {
+              "manual": "수동",
+              "keypad": "키패드",
+              "app": "앱",
+              "unknown": "알 수 없음"
+            }
           }
         }
       }
@@ -454,6 +463,20 @@
         "device_id": {
           "name": "잠금장치",
           "description": "The Lock that holds the Access code."
+        }
+      }
+    },
+    "get_history": {
+      "name": "기록 가져오기",
+      "description": "Returns a lock's latest events as the Kwikset app lists them, newest first: what happened, how, who did it and when.",
+      "fields": {
+        "device_id": {
+          "name": "잠금장치",
+          "description": "The lock whose history to read."
+        },
+        "count": {
+          "name": "개수",
+          "description": "How many of the latest events to return, from 1 to 200."
         }
       }
     },

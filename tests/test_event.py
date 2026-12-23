@@ -23,7 +23,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.util import dt as dt_util
 
-from .common import MOCK_DEVICE_ID, LiveUpdates, device_event
+from .common import MOCK_DEVICE_ID, LiveUpdates, device_event, recorded_history
 
 LOCK_EVENT = "event.lock_1_lock_event"
 
@@ -97,6 +97,7 @@ async def test_event_from_live_update(
     assert state.state == dt_util.utcnow().isoformat(timespec="milliseconds")
     assert state.attributes[ATTR_EVENT_TYPE] == "unlocked"
     assert state.attributes["method"] == "Keypad"
+    assert state.attributes["method_short"] == "keypad"
     assert state.attributes["user"] is None
     assert state.attributes["device_name"] == "Lock 1"
     assert state.attributes["timestamp"] == 1797408437 + 60
@@ -247,3 +248,108 @@ async def test_each_new_event_fires_in_order(
     await _poll(hass, freezer)
 
     assert fired == ["unlocked", "locked"]
+
+
+def _record_fired(hass: HomeAssistant) -> list[tuple[str, str]]:
+    """Return a list that fills with each event fired: its type and its method_short."""
+    fired: list[tuple[str, str]] = []
+
+    @callback
+    def _record(event: Event[EventStateChangedData]) -> None:
+        if (new := event.data["new_state"]) is not None:
+            fired.append(
+                (new.attributes[ATTR_EVENT_TYPE], new.attributes["method_short"])
+            )
+
+    async_track_state_change_event(hass, LOCK_EVENT, _record)
+    return fired
+
+
+@pytest.mark.parametrize(
+    ("method", "method_short"),
+    [
+        # The cloud's texts, as a real Lock sent them
+        ("Manual (Turn Piece, Key)", "manual"),
+        ("Keypad", "keypad"),
+        ("Mobile ( WiFi, LTE, ETC)", "app"),
+        ("Unknown Source", "unknown"),
+        # A text no real Lock has sent yet, and none
+        ("Bluetooth", "unknown"),
+        (None, "unknown"),
+    ],
+)
+async def test_method_short(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    init_integration: MockConfigEntry,
+    mock_client: AsyncMock,
+    method: str | None,
+    method_short: str,
+) -> None:
+    """An event's method is shortened as the app shows it; the cloud's text stays."""
+    page = _new_event(mock_client.history.get.return_value, "Locked")
+    newest = dataclasses.replace(page.events[0], event_type=method)
+    mock_client.history.get.return_value = dataclasses.replace(
+        page, events=[newest, *page.events[1:]]
+    )
+
+    await _poll(hass, freezer)
+
+    state = hass.states.get(LOCK_EVENT)
+    assert state is not None
+    assert state.attributes["method"] == method
+    assert state.attributes["method_short"] == method_short
+
+
+async def test_event_listed_out_of_order_fires_once(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_config_entry: MockConfigEntry,
+    mock_client: AsyncMock,
+) -> None:
+    """An event the cloud lists below a newer one it already gave fires, once.
+
+    A real Lock's history listed an unlock above the lock one second after it, as if
+    the unlock reached the cloud later. Read before the unlock arrived, then after.
+    """
+    page = recorded_history()
+    *earlier, unlock, lock = page.events
+    assert (unlock.event, lock.event) == ("Unlocked", "Locked")
+    mock_client.history.get.return_value = dataclasses.replace(
+        page, events=[*earlier, lock]
+    )
+    mock_config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+    fired = _record_fired(hass)
+
+    mock_client.history.get.return_value = page
+    await _poll(hass, freezer)
+    await _poll(hass, freezer)
+
+    assert fired == [("unlocked", "manual")]
+
+
+async def test_stale_older_event_does_not_fire(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_config_entry: MockConfigEntry,
+    mock_client: AsyncMock,
+) -> None:
+    """A stale copy of the history reaching further back than any read fires nothing.
+
+    Its oldest event, more than a minute older than any read held, is not a late one.
+    """
+    page: HistoryPage = mock_client.history.get.return_value
+    mock_client.history.get.return_value = dataclasses.replace(
+        page, events=page.events[:-1]
+    )
+    mock_config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+    fired = _record_fired(hass)
+
+    mock_client.history.get.return_value = page
+    await _poll(hass, freezer)
+
+    assert fired == []

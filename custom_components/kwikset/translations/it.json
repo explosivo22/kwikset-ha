@@ -110,6 +110,15 @@
               "unlocked": "Sbloccata",
               "jammed": "Inceppata"
             }
+          },
+          "method_short": {
+            "name": "Metodo",
+            "state": {
+              "manual": "Manuale",
+              "keypad": "Tastierino",
+              "app": "App",
+              "unknown": "Sconosciuto"
+            }
           }
         }
       }
@@ -454,6 +463,20 @@
         "device_id": {
           "name": "Serratura",
           "description": "The Lock that holds the Access code."
+        }
+      }
+    },
+    "get_history": {
+      "name": "Ottieni cronologia",
+      "description": "Returns a lock's latest events as the Kwikset app lists them, newest first: what happened, how, who did it and when.",
+      "fields": {
+        "device_id": {
+          "name": "Serratura",
+          "description": "The lock whose history to read."
+        },
+        "count": {
+          "name": "Numero",
+          "description": "How many of the latest events to return, from 1 to 200."
         }
       }
     },

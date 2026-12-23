@@ -51,7 +51,7 @@ from homeassistant.util import dt as dt_util
 from .access_codes import AccessCodeRecord, AccessCodeSource, iso, schedule_type_name
 from .const import DOMAIN, FIRST_SLOT, LAST_SLOT, PICKER_DELAYS
 from .coordinator import KwiksetConfigEntry, KwiksetCoordinator, kwikset_identifier
-from .entity import async_run_command
+from .entity import async_run_command, short_method
 
 SERVICE_CREATE_ACCESS_CODE: Final = "create_access_code"
 SERVICE_EDIT_ACCESS_CODE: Final = "edit_access_code"
@@ -59,6 +59,7 @@ SERVICE_ENABLE_ACCESS_CODE: Final = "enable_access_code"
 SERVICE_DISABLE_ACCESS_CODE: Final = "disable_access_code"
 SERVICE_DELETE_ACCESS_CODE: Final = "delete_access_code"
 SERVICE_LIST_ACCESS_CODES: Final = "list_access_codes"
+SERVICE_GET_HISTORY: Final = "get_history"
 SERVICE_INVITE_USER: Final = "invite_user"
 SERVICE_UPDATE_USER: Final = "update_user"
 SERVICE_DELETE_USER: Final = "delete_user"
@@ -89,6 +90,7 @@ ATTR_ACCESS_TIME_TYPE: Final = "access_time_type"
 ATTR_DAYS: Final = "days"
 ATTR_ENABLED: Final = "enabled"
 ATTR_DELAY: Final = "delay"
+ATTR_COUNT: Final = "count"
 
 # The schedule types a Lock takes, by the names 0.8's actions used
 SCHEDULE_TYPES: Final = {
@@ -136,6 +138,8 @@ _NEW_CODE: Final = probatio.All(cv.string, probatio.Match(r"^(?!999999)[0-9]{4,8
 # The years a schedule's dates can be written in
 _FIRST_YEAR: Final = 2000
 _LAST_YEAR: Final = 2127
+# Sorts before any real time
+_EPOCH: Final = dt_util.utc_from_timestamp(0)
 _SLOT: Final = probatio.All(
     probatio.Coerce(int), probatio.Range(min=FIRST_SLOT, max=LAST_SLOT)
 )
@@ -191,6 +195,18 @@ DELETE_ACCESS_CODE_SCHEMA: Final = probatio.Schema(
 )
 LIST_ACCESS_CODES_SCHEMA: Final = probatio.Schema(
     {probatio.Required(ATTR_DEVICE_ID): cv.string}
+)
+# How many of a Lock's latest history events get_history returns; the cloud gave a
+# real Lock 200 of its 1,222 when asked (spec open item 3)
+DEFAULT_HISTORY_COUNT: Final = 20
+MAX_HISTORY_COUNT: Final = 200
+GET_HISTORY_SCHEMA: Final = probatio.Schema(
+    {
+        probatio.Required(ATTR_DEVICE_ID): cv.string,
+        probatio.Optional(ATTR_COUNT, default=DEFAULT_HISTORY_COUNT): probatio.All(
+            probatio.Coerce(int), probatio.Range(min=1, max=MAX_HISTORY_COUNT)
+        ),
+    }
 )
 
 # One @, with something on each side; the library refuses an empty email, "." or ".."
@@ -626,6 +642,39 @@ async def _async_list_access_codes(call: ServiceCall) -> ServiceResponse:
     }
 
 
+async def _async_get_history(call: ServiceCall) -> ServiceResponse:
+    """Return a Lock's latest history events as the cloud holds them, newest first.
+
+    The cloud's own order can be a second out, so they are sorted by time; an untimed
+    event goes last. Each read asks the cloud and leaves the coordinator's data alone.
+    """
+    target = _resolve_lock(call.hass, call.data[ATTR_DEVICE_ID])
+    page = await async_run_command(
+        call.hass,
+        target.entry,
+        target.client.history.get(target.device_id, top=call.data[ATTR_COUNT]),
+    )
+    events = sorted(
+        page.events,
+        key=lambda event: (event.timestamp is not None, event.timestamp or _EPOCH),
+        reverse=True,
+    )
+    return {
+        "events": [
+            {
+                "event": event.event,
+                "method": event.event_type,
+                "method_short": short_method(event),
+                "user": event.user,
+                # The library's times are UTC already
+                "timestamp": iso(event.timestamp),
+                "category": event.event_category,
+            }
+            for event in events
+        ]
+    }
+
+
 def _resolve_home(hass: HomeAssistant, entry_id: str) -> KwiksetConfigEntry:
     """Return the loaded entry of the Home a config entry ID names."""
     entry: KwiksetConfigEntry | None = hass.config_entries.async_get_entry(entry_id)
@@ -979,6 +1028,14 @@ def async_setup_services(hass: HomeAssistant) -> None:
         _async_list_access_codes,
         LIST_ACCESS_CODES_SCHEMA,
         SupportsResponse.OPTIONAL,
+    )
+    # Response only: reading the history is all it does
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_GET_HISTORY,
+        _async_get_history,
+        GET_HISTORY_SCHEMA,
+        SupportsResponse.ONLY,
     )
     # Response only, as in 0.8: listing is all it does
     hass.services.async_register(

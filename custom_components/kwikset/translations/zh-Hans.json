@@ -110,6 +110,15 @@
               "unlocked": "已解锁",
               "jammed": "卡住"
             }
+          },
+          "method_short": {
+            "name": "方式",
+            "state": {
+              "manual": "手动",
+              "keypad": "键盘",
+              "app": "应用",
+              "unknown": "未知"
+            }
           }
         }
       }
@@ -454,6 +463,20 @@
         "device_id": {
           "name": "门锁",
           "description": "The Lock that holds the Access code."
+        }
+      }
+    },
+    "get_history": {
+      "name": "获取历史记录",
+      "description": "Returns a lock's latest events as the Kwikset app lists them, newest first: what happened, how, who did it and when.",
+      "fields": {
+        "device_id": {
+          "name": "门锁",
+          "description": "The lock whose history to read."
+        },
+        "count": {
+          "name": "数量",
+          "description": "How many of the latest events to return, from 1 to 200."
         }
       }
     },

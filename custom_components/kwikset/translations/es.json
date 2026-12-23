@@ -110,6 +110,15 @@
               "unlocked": "Desbloqueada",
               "jammed": "Atascada"
             }
+          },
+          "method_short": {
+            "name": "Método",
+            "state": {
+              "manual": "Manual",
+              "keypad": "Teclado",
+              "app": "App",
+              "unknown": "Desconocido"
+            }
           }
         }
       }
@@ -454,6 +463,20 @@
         "device_id": {
           "name": "Cerradura",
           "description": "The Lock that holds the Access code."
+        }
+      }
+    },
+    "get_history": {
+      "name": "Obtener historial",
+      "description": "Returns a lock's latest events as the Kwikset app lists them, newest first: what happened, how, who did it and when.",
+      "fields": {
+        "device_id": {
+          "name": "Cerradura",
+          "description": "The lock whose history to read."
+        },
+        "count": {
+          "name": "Cantidad",
+          "description": "How many of the latest events to return, from 1 to 200."
         }
       }
     },

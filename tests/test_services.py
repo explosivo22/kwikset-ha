@@ -4,7 +4,7 @@ import asyncio
 from dataclasses import replace
 from datetime import date
 import logging
-from typing import Any
+from typing import Any, cast
 from unittest.mock import AsyncMock
 
 from aiokwikset import (
@@ -17,6 +17,7 @@ from aiokwikset import (
     ApiError,
     CommandFailedError,
     DayOfWeek,
+    HistoryEvent,
     KwiksetConnectionError,
     ReauthRequiredError,
     ScheduleType,
@@ -44,6 +45,7 @@ from .common import (
     device_event,
     load_models,
     reauth_flows,
+    recorded_history,
     recorded_home_event,
     shared_users,
 )
@@ -1698,3 +1700,143 @@ async def test_set_autolock_refuses_an_unknown_device(
         )
     assert raised.value.translation_key == "device_not_found"
     mock_client.commands.set_autolock.assert_not_awaited()
+
+
+async def _get_history(hass: HomeAssistant, **data: Any) -> list[dict[str, Any]]:
+    """Call get_history on the Lock's device and return the events it returned.
+
+    ``Any``: the call's data, as a script would give it, and each event's JSON.
+    """
+    response = await hass.services.async_call(
+        DOMAIN,
+        "get_history",
+        {"device_id": _device_id(hass), **data},
+        blocking=True,
+        return_response=True,
+    )
+    assert response is not None
+    events = response["events"]
+    assert isinstance(events, list)
+    assert all(isinstance(event, dict) for event in events)
+    return cast(list[dict[str, Any]], events)
+
+
+async def test_get_history_reads_the_cloud(
+    hass: HomeAssistant, mock_client: AsyncMock
+) -> None:
+    """get_history returns a real Lock's history as the app lists it, newest first.
+
+    The cloud listed an unlock above the lock a second after it; the response puts
+    the lock first. Who did it is there for the app and the keypad, not at the door.
+    """
+    mock_client.history.get.return_value = recorded_history()
+
+    events = await _get_history(hass, count=12)
+
+    mock_client.history.get.assert_awaited_with(MOCK_DEVICE_ID, top=12)
+    assert len(events) == 12
+    assert events[0] == {
+        "event": "Unlocked",
+        "method": "Manual (Turn Piece, Key)",
+        "method_short": "manual",
+        "user": None,
+        "timestamp": "2026-12-23T12:20:00+00:00",
+        "category": "Lock Mechanism",
+    }
+    assert [(event["event"], event["timestamp"]) for event in events[-2:]] == [
+        ("Locked", "2026-12-22T08:57:09+00:00"),
+        ("Unlocked", "2026-12-22T08:57:08+00:00"),
+    ]
+    assert [(event["method_short"], event["user"]) for event in events[1:7]] == [
+        ("app", "Name1"),
+        ("app", "Name1"),
+        ("manual", None),
+        ("keypad", None),
+        ("keypad", "Name2"),
+        ("unknown", None),
+    ]
+
+
+async def test_get_history_default_count(
+    hass: HomeAssistant, mock_client: AsyncMock
+) -> None:
+    """get_history asks for 20 events unless told otherwise."""
+    await _get_history(hass)
+
+    mock_client.history.get.assert_awaited_with(MOCK_DEVICE_ID, top=20)
+
+
+async def test_get_history_untimed_event_last(
+    hass: HomeAssistant, mock_client: AsyncMock
+) -> None:
+    """An event the cloud gave no time goes last, with no timestamp."""
+    page = recorded_history()
+    untimed = HistoryEvent(event="Locked", event_type="Keypad")
+    mock_client.history.get.return_value = replace(page, events=[untimed, *page.events])
+
+    events = await _get_history(hass)
+
+    assert events[-1]["timestamp"] is None
+    assert events[-1]["method_short"] == "keypad"
+
+
+@pytest.mark.parametrize("count", [0, 201])
+async def test_get_history_count_out_of_range(
+    hass: HomeAssistant, mock_client: AsyncMock, count: int
+) -> None:
+    """A count outside 1 to 200 is refused before the cloud is asked."""
+    mock_client.history.get.reset_mock()
+    with pytest.raises(probatio.Invalid):
+        await _get_history(hass, count=count)
+    mock_client.history.get.assert_not_awaited()
+
+
+async def test_get_history_returns_only_a_response(hass: HomeAssistant) -> None:
+    """get_history only returns data, so a call must ask for the response."""
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            DOMAIN, "get_history", {"device_id": _device_id(hass)}, blocking=True
+        )
+
+
+async def test_get_history_of_an_unknown_device(hass: HomeAssistant) -> None:
+    """get_history on a device that isn't one of a Home's Locks is refused."""
+    with pytest.raises(ServiceValidationError) as err:
+        await hass.services.async_call(
+            DOMAIN,
+            "get_history",
+            {"device_id": "no-such-device"},
+            blocking=True,
+            return_response=True,
+        )
+    assert err.value.translation_key == "device_not_found"
+
+
+@pytest.mark.parametrize(
+    ("error", "translation_key", "reauth"),
+    [
+        (ApiError(500, None, "error"), "api_error", 0),
+        (KwiksetConnectionError("down"), "cannot_connect", 0),
+        (ReauthRequiredError("refused"), "reauth_required", 1),
+    ],
+)
+async def test_get_history_refused_by_the_cloud(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    mock_client: AsyncMock,
+    error: Exception,
+    translation_key: str,
+    reauth: int,
+) -> None:
+    """A history the cloud won't give fails with a translated error.
+
+    A refused sign-in also starts reauth.
+    """
+    mock_client.history.get.side_effect = error
+
+    with pytest.raises(HomeAssistantError) as err:
+        await _get_history(hass)
+    await hass.async_block_till_done()
+
+    assert err.value.translation_key == translation_key
+    assert reauth_flows(hass, init_integration) == reauth

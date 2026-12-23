@@ -110,6 +110,15 @@
               "unlocked": "Ontgrendeld",
               "jammed": "Vastgelopen"
             }
+          },
+          "method_short": {
+            "name": "Methode",
+            "state": {
+              "manual": "Handmatig",
+              "keypad": "Toetsenbord",
+              "app": "App",
+              "unknown": "Onbekend"
+            }
           }
         }
       }
@@ -454,6 +463,20 @@
         "device_id": {
           "name": "Slot",
           "description": "The Lock that holds the Access code."
+        }
+      }
+    },
+    "get_history": {
+      "name": "Geschiedenis ophalen",
+      "description": "Returns a lock's latest events as the Kwikset app lists them, newest first: what happened, how, who did it and when.",
+      "fields": {
+        "device_id": {
+          "name": "Slot",
+          "description": "The lock whose history to read."
+        },
+        "count": {
+          "name": "Aantal",
+          "description": "How many of the latest events to return, from 1 to 200."
         }
       }
     },

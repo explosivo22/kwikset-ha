@@ -110,6 +110,15 @@
               "unlocked": "Unlocked",
               "jammed": "Jammed"
             }
+          },
+          "method_short": {
+            "name": "Method",
+            "state": {
+              "manual": "Manual",
+              "keypad": "Keypad",
+              "app": "App",
+              "unknown": "Unknown"
+            }
           }
         }
       }
@@ -454,6 +463,20 @@
         "device_id": {
           "name": "Lock",
           "description": "The lock that holds the access code."
+        }
+      }
+    },
+    "get_history": {
+      "name": "Get history",
+      "description": "Returns a lock's latest events as the Kwikset app lists them, newest first: what happened, how, who did it and when.",
+      "fields": {
+        "device_id": {
+          "name": "Lock",
+          "description": "The lock whose history to read."
+        },
+        "count": {
+          "name": "Count",
+          "description": "How many of the latest events to return, from 1 to 200."
         }
       }
     },

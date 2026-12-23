@@ -104,7 +104,7 @@ Entity IDs below assume a lock named "Front Door" and a home named "Home". An in
 | Entity | Example ID | Enabled | Category | Description |
 |---|---|---|---|---|
 | Lock | `lock.front_door` | yes | | Locks and unlocks. Shows locking and unlocking while a command runs, and jammed when the lock reports a jam. |
-| Lock event | `event.front_door_lock_event` | yes | diagnostic | Fires `locked`, `unlocked` or `jammed` for each lock event, with attributes `user`, `method` (how the lock was used, as the cloud names it), `timestamp`, `event_category` and `device_name`. |
+| Lock event | `event.front_door_lock_event` | yes | diagnostic | Fires `locked`, `unlocked` or `jammed` for each lock event, with attributes `user` (who did it, see below), `method` (how the lock was used, as the cloud names it), `method_short` (`manual`, `keypad`, `app` or `unknown`, as the Kwikset app shortens it), `timestamp`, `event_category` and `device_name`. |
 | Door | `binary_sensor.front_door_door` | yes | | Open or closed. Created only for locks that report a door position. |
 | Connectivity | `binary_sensor.front_door_connectivity` | yes | diagnostic | Whether the lock is online. Stays available when the lock is offline, so it can show why the others are not. |
 | Battery | `sensor.front_door_battery` | yes | diagnostic | Battery level in %. |
@@ -128,6 +128,8 @@ A switch whose setting the lock didn't report shows off, never on.
 When the cloud reports a lock offline, all its entities except Connectivity become unavailable, and Home Assistant skips commands to them. They come back by themselves when it reconnects.
 
 Entities that start disabled can be turned on under the entity's settings → **Enabled**.
+
+**Who did it.** The `user` of a lock event is the name the Kwikset app shows under it: the access code's name for a keypad unlock or jam (such as `Anthony` or `Dog walker`), the account's name for a lock or unlock from the app, and empty for a lock at the door (key, turn piece, or the keypad's lock button). The same name is in the last lock event and last lock user sensors.
 
 ### On the home
 
@@ -177,6 +179,14 @@ Each action takes the home as `config_entry_id`, and the person by the `email` o
 | `kwikset.delete_user` | admin | Stops sharing the home with them. |
 | `kwikset.list_users` | | Returns `users` and `total`. Each user has `name`, `email`, `access_level`, `state` (`enabled`, `pending` once invited but not yet accepted, or `disabled`), `allowed_devices` (the lock devices, as `invite_user` takes them) and `access_time_type` (`date_range`, `weekly`, or empty for any time). |
 
+### Lock history
+
+| Action | Admin | Description |
+|---|---|---|
+| `kwikset.get_history` | | Returns a lock's latest events as the Kwikset app lists them, newest first. Fields: `device_id` (the lock) and optional `count` (1–200, default 20). Returns `events`, each with `event` (`Locked`, `Unlocked` or `Jammed`), `method`, `method_short`, `user`, `timestamp` (ISO 8601, UTC) and `category`. |
+
+It reads Kwikset each time, so it shows what happened before Home Assistant started too; the lock event entity only fires for what happens after. See [Show a lock's history on a dashboard](#show-a-locks-history-on-a-dashboard).
+
 ### Deprecated: `kwikset.set_autolock`
 
 **admin.** Turns auto-lock on or off on a lock (`device_id`, `enabled`, optional `delay` in seconds). It still works in 0.9.0, but each call logs a warning and raises a repair. **It will be removed in 0.10.0.** Use the lock's **Auto-lock** switch and **Auto-lock delay** select instead:
@@ -203,7 +213,7 @@ The integration is **push first, polling as backup**.
 
 - **Live updates.** The integration keeps a live connection to the Kwikset cloud. A lock or unlock at the door, on the keypad or in the app shows in Home Assistant within seconds, and so do changes to the lock's settings, battery level, door position and connectivity. So do changes to who the home is shared with.
 - **Polling as backup.** While live updates are connected, the integration also polls every 15 minutes, to catch anything missed. While they are reconnecting, it polls at your **Refresh interval** (default 30 s), and it refreshes once as soon as they are back.
-- **Lock history** (the lock event entity and the last lock sensors) is read at startup, on each poll, and shortly after a live update changes a lock's lock status. It holds the latest 10 events.
+- **Lock history** (the lock event entity and the last lock sensors) is read at startup, on each poll, and shortly after a live update changes a lock's lock status. It holds the latest 10 events. Kwikset sometimes lists an event a second out of order; each still fires once. `kwikset.get_history` reads up to 200 when called.
 - **Commands.** After lock or unlock, the lock shows the expected status at once. If no live update confirms it within 30 seconds, the integration asks the cloud once more.
 - **New and removed locks.** A lock added to the home in the app appears with its entities without a restart. A lock removed from the home is removed from Home Assistant; one that lingers can be deleted from its device page.
 - **Sign-in.** Tokens renew by themselves. If Kwikset refuses them, Home Assistant asks you to sign in again.
@@ -249,6 +259,42 @@ automation:
             ({{ state_attr('event.front_door_lock_event', 'method') }})
 ```
 
+### Welcome a particular person home
+
+The lock event's `user` is the access code's name for a keypad unlock, so an automation can act on who came in. Name codes in `kwikset.create_access_code` or the Kwikset app the way you want to match them.
+
+```yaml
+automation:
+  - alias: "Anthony is home"
+    triggers:
+      - trigger: state
+        entity_id: event.front_door_lock_event
+    conditions:
+      - condition: state
+        entity_id: event.front_door_lock_event
+        attribute: event_type
+        state: "unlocked"
+      - condition: state
+        entity_id: event.front_door_lock_event
+        attribute: user
+        state: "Anthony"
+    actions:
+      - action: scene.turn_on
+        target:
+          entity_id: scene.welcome_home
+```
+
+### More ideas for automations
+
+Each lock event carries `event_type`, `user`, `method_short` and `timestamp`, so an automation triggered by `event.front_door_lock_event` can tell apart:
+
+- **Who:** disarm the alarm only for the household's codes, or notify when a visitor's or a cleaner's code is used. Count a dog walker's visits with a counter helper.
+- **How:** notify when the door is unlocked from the app (`method_short: app`) while nobody is home, or by key or turn piece (`manual`) at night.
+- **When:** warn when a weekday code is used at the weekend, or when the door is unlocked at an unusual hour.
+- **Leaving:** a lock from the keypad's lock button or by hand (`keypad` or `manual` with no `user`) can start the "leaving home" routine: lights off, thermostat down.
+- **Problems:** `jammed` fires with the method that jammed it; pair it with the lock's jammed state and the battery sensor, as below.
+- **Something new:** notify on `method_short: unknown`, a method Kwikset hasn't been seen to send.
+
 ### Warn about a jam or a dead battery
 
 ```yaml
@@ -270,6 +316,47 @@ automation:
         data:
           message: "The front door lock needs attention: {{ trigger.to_state.name }} is {{ trigger.to_state.state }}"
 ```
+
+### Show a lock's history on a dashboard
+
+A trigger-based template sensor can call `kwikset.get_history` after each lock event and hourly, and keep the events in an attribute:
+
+```yaml
+template:
+  - triggers:
+      - trigger: state
+        entity_id: event.front_door_lock_event
+      - trigger: time_pattern
+        hours: /1
+      - trigger: homeassistant
+        event: start
+    actions:
+      - action: kwikset.get_history
+        data:
+          device_id: 0123456789abcdef0123456789abcdef
+          count: 20
+        response_variable: history
+    sensor:
+      - name: Front door history
+        unique_id: front_door_history
+        state: "{{ history.events | count }}"
+        attributes:
+          events: "{{ history.events }}"
+```
+
+A Markdown card then lists them as the app does:
+
+```yaml
+type: markdown
+title: Front door
+content: |
+  {% for e in state_attr('sensor.front_door_history', 'events') or [] %}
+  - {{ as_timestamp(e.timestamp) | timestamp_custom('%a %d %b %H:%M') }}
+  **{{ e.method_short | title }}: {{ e.event }}**{{ ' · ' ~ e.user if e.user else '' }}
+  {% endfor %}
+```
+
+Keep `count` modest: Home Assistant stores attributes with each state, and drops ones above 16 KB from the recorder.
 
 ### A code for the dog walker on weekdays
 
