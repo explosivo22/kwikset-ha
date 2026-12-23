@@ -33,7 +33,6 @@ from aiokwikset import (
     SubscriptionError,
     Unsubscribe,
     User,
-    UserEvent,
 )
 
 from homeassistant.config_entries import ConfigEntry
@@ -220,7 +219,9 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
     async def _async_setup(self) -> None:
         """Start live updates, and follow their connection to set the poll interval.
 
-        The Locks' updates, and the account's and Homes', which change the Shared users.
+        The Locks' updates, and the Homes', which bring sharing changes. Account updates
+        (``subscribe_user``) are left out: they name no Home or Lock, and on a real
+        account an invite and a removal brought only Home updates.
         """
         entry = self.config_entry
         entry.async_on_unload(
@@ -229,15 +230,10 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
         subscriptions = self.client.subscriptions
         on_error = self._async_subscription_error
         try:
-            # Each stops on unload as soon as it starts, also if a later one fails
+            # Each stops on unload as soon as it starts, also if the next one fails
             self._async_stop_on_unload(
                 await subscriptions.subscribe_device(
                     self._async_device_event, on_error=on_error
-                )
-            )
-            self._async_stop_on_unload(
-                await subscriptions.subscribe_user(
-                    self._async_user_event, on_error=on_error
                 )
             )
             self._async_stop_on_unload(
@@ -329,11 +325,6 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
         if shared_users == self.data.shared_users:
             return
         self.async_set_updated_data(replace(self.data, shared_users=shared_users))
-
-    @callback
-    def _async_user_event(self, event: UserEvent) -> None:
-        """Read the Shared users again after a change on the account."""
-        self._shared_users_debouncer.async_schedule_call()
 
     @callback
     def _async_home_event(self, event: HomeEvent) -> None:

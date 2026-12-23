@@ -15,7 +15,6 @@ from aiokwikset import (
     MFAChallenge,
     SubscriptionError,
     TokenSet,
-    UserEvent,
 )
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -131,20 +130,22 @@ def device_event(device_id: str = MOCK_DEVICE_ID, **wire: Any) -> DeviceEvent:
     return DeviceEvent.from_api({"email": MOCK_EMAIL, "deviceid": device_id, **wire})
 
 
-def home_event(**wire: Any) -> HomeEvent:
-    """Return a live update for a Home or its sharing, from ``onManageHome`` wire keys.
+def recorded_home_event(operation: str, **wire: Any) -> HomeEvent:
+    """Return the Home live update a real account got for ``operation``, as recorded.
 
-    ``Any``: the keys carry whatever JSON the cloud sends.
+    ``tests/fixtures/live_sharing_events.json`` holds ``ShareHome`` (an invite) and
+    ``DeleteShare`` (a removal) for ``MOCK_HOME_ID``. ``wire`` replaces keys of the
+    update, as wire keys (``homeid``); ``Any``: they carry whatever JSON the cloud sends.
     """
-    return HomeEvent.from_api({"email": MOCK_EMAIL, **wire})
-
-
-def user_event(**wire: Any) -> UserEvent:
-    """Return a live update for the account, from ``onManageUser`` wire keys.
-
-    ``Any``: the keys carry whatever JSON the cloud sends.
-    """
-    return UserEvent.from_api({"email": MOCK_EMAIL, **wire})
+    updates = json.loads(
+        (FIXTURES_DIR.parent / "live_sharing_events.json").read_text(encoding="utf-8")
+    )["updates"]
+    update = next(
+        item["update"]
+        for item in updates
+        if item["update"]["operationtype"] == operation
+    )
+    return HomeEvent.from_api({**update, **wire})
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -160,10 +161,6 @@ class LiveUpdates:
     def push_home(self, event: HomeEvent) -> None:
         """Deliver a live update for a Home or its sharing."""
         self.client.subscriptions.subscribe_home.call_args.args[0](event)
-
-    def push_user(self, event: UserEvent) -> None:
-        """Deliver a live update for the account."""
-        self.client.subscriptions.subscribe_user.call_args.args[0](event)
 
     def set_state(self, state: ConnectionState) -> None:
         """Report a new connection state to the state listener."""

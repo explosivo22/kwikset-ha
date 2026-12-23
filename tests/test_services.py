@@ -40,9 +40,9 @@ from .common import (
     MOCK_HOME_ID,
     LiveUpdates,
     device_event,
-    home_event,
     load_models,
     reauth_flows,
+    recorded_home_event,
     shared_users,
 )
 
@@ -1378,7 +1378,7 @@ async def test_failed_read_after_a_live_change_keeps_a_newer_count(
         raise KwiksetConnectionError("down")
 
     mock_client.homes.list_shared_users.side_effect = _slow_failure
-    live_updates.push_home(home_event(operationtype="ShareHome", homeid=MOCK_HOME_ID))
+    live_updates.push_home(recorded_home_event("ShareHome"))
     await started.wait()
 
     mock_client.homes.list_shared_users.side_effect = None
