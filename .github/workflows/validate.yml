@@ -8,7 +8,7 @@ on:
       - "*"
   # Every pull request, whatever its target branch
   pull_request:
-  # Weekly run catches drift in the hassfest and HACS actions
+  # Weekly run catches drift in the hassfest and Marketplace (hacs/action) validators
   schedule:
     - cron: "0 0 * * 1"
   workflow_dispatch:
@@ -70,18 +70,20 @@ jobs:
         uses: home-assistant/actions/hassfest@master
 
   # ============================================================================
-  # HACS Job - Validates HACS repository structure
+  # Marketplace Job - Validates the repository structure the Marketplace
+  # needs. HACS became the Marketplace in HA 2026.11; its validator is still
+  # hacs/action.
   # Depends on the gate passing first
   # ============================================================================
   hacs:
     runs-on: ubuntu-latest
-    name: Validate with HACS
+    name: Validate for the Marketplace
     needs: gate
     steps:
       - name: Checkout the repository
         uses: actions/checkout@v7
 
-      - name: HACS validation
+      - name: Marketplace validation
         uses: hacs/action@main
         with:
           category: integration

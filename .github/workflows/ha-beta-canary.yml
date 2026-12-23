@@ -4,8 +4,8 @@ name: Home Assistant beta canary
 # Home Assistant on PyPI, betas included, instead of the version pinned in
 # requirements_dev.txt. pytest-homeassistant is released with every Home
 # Assistant version, betas too, and pins it exactly, so installing its newest
-# release brings the matching Home Assistant. hassfest and HACS run their
-# newest validators. A failure here does not block anything; it shows what
+# release brings the matching Home Assistant. hassfest and the Marketplace
+# validator (hacs/action) run their newest versions. A failure here does not block anything; it shows what
 # will break when the pin moves.
 
 on:
@@ -68,12 +68,12 @@ jobs:
 
   hacs:
     runs-on: ubuntu-latest
-    name: Validate with newest HACS action
+    name: Validate with newest Marketplace validator
     steps:
       - name: Checkout the repository
         uses: actions/checkout@v7
 
-      - name: HACS validation
+      - name: Marketplace validation
         uses: hacs/action@main
         with:
           category: integration
