@@ -42,6 +42,7 @@ from homeassistant.helpers.update_coordinator import (
     UpdateFailedUnreachable,
 )
 
+from .access_codes import AccessCodeRecord, AccessCodeStore
 from .const import (
     CONF_HOME_ID,
     CONF_REFRESH_INTERVAL,
@@ -83,6 +84,8 @@ class KwiksetLockData:
     """The Lock's details and settings, as of the last poll."""
     history: HistoryPage | None
     """The Lock's latest history events, or None if they couldn't be read yet."""
+    access_codes: Mapping[int, AccessCodeRecord]
+    """The Lock's Access code records, by Slot."""
 
     @property
     def latest_event(self) -> HistoryEvent | None:
@@ -148,7 +151,11 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
     config_entry: KwiksetConfigEntry
 
     def __init__(
-        self, hass: HomeAssistant, entry: KwiksetConfigEntry, client: KwiksetClient
+        self,
+        hass: HomeAssistant,
+        entry: KwiksetConfigEntry,
+        client: KwiksetClient,
+        access_codes: AccessCodeStore,
     ) -> None:
         """Create the coordinator; nothing is read until the first refresh."""
         super().__init__(
@@ -160,6 +167,7 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
             always_update=False,
         )
         self.client = client
+        self.access_codes = access_codes
         self.home_id: str = entry.data[CONF_HOME_ID]
         self._reconnecting_interval = _reconnecting_interval(entry)
         # Whether live updates dropped since they last connected
@@ -213,7 +221,10 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
                     device.device_id, old.history if old is not None else None
                 )
                 locks[device.device_id] = KwiksetLockData(
-                    device=device, details=details, history=history
+                    device=device,
+                    details=details,
+                    history=history,
+                    access_codes=self.access_codes.records(device.device_id),
                 )
             shared_users = await self._async_read_shared_users(
                 data.shared_users if data is not None else None
@@ -288,6 +299,11 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
         if event.operation is DeviceOperation.REMOVE_DEVICE:
             self._async_refresh_in_background()
             return
+        # A code created in the app arrives as the Slot the Lock reports for it
+        if (
+            crc := event.single_access_code_crc
+        ) is not None and self.access_codes.async_discover(event.device_id, crc.slot):
+            self.async_update_access_codes(event.device_id)
         # Any: each value has its Device field's type, named at runtime
         changes: dict[str, Any] = {
             name: value
@@ -316,6 +332,23 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
             replace(
                 data,
                 locks={**data.locks, device.device_id: replace(lock, device=device)},
+            )
+        )
+
+    @callback
+    def async_update_access_codes(self, device_id: str) -> None:
+        """Take a Lock's Access code records from the store, and tell the entities."""
+        if (data := self.data_or_none) is None or (
+            lock := data.locks.get(device_id)
+        ) is None:
+            return
+        records = self.access_codes.records(device_id)
+        if records == lock.access_codes:
+            return
+        self.async_set_updated_data(
+            replace(
+                data,
+                locks={**data.locks, device_id: replace(lock, access_codes=records)},
             )
         )
 

@@ -17,14 +17,20 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_EMAIL, Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import DeviceEntry
+from homeassistant.helpers.typing import ConfigType
 
+from .access_codes import ACCESS_CODES, AccessCodeStore
 from .config_flow import KwiksetConfigFlow
 from .const import CONF_HOME_ID, CONF_TOKENS, DOMAIN
 from .coordinator import KwiksetConfigEntry, KwiksetCoordinator, KwiksetRuntimeData
+from .services import async_setup_services
 
 _LOGGER = logging.getLogger(__name__)
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
@@ -45,6 +51,15 @@ _V6_TOKEN_KEYS: Final = {
 }
 # The first config entry version that stored an id token, which a TokenSet needs
 _FIRST_VERSION_WITH_ID_TOKEN: Final = 5
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Read the Access code records every Home shares, and register the actions."""
+    access_codes = AccessCodeStore(hass)
+    await access_codes.async_load()
+    hass.data[ACCESS_CODES] = access_codes
+    async_setup_services(hass)
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: KwiksetConfigEntry) -> None:
@@ -93,7 +108,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: KwiksetConfigEntry) -> N
             translation_placeholders={"error": str(err)},
         ) from err
 
-    coordinator = KwiksetCoordinator(hass, entry, client)
+    coordinator = KwiksetCoordinator(hass, entry, client, hass.data[ACCESS_CODES])
     # Starts live updates, then reads every Lock; raises if either fails
     await coordinator.async_config_entry_first_refresh()
 

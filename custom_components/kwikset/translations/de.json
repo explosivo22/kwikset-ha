@@ -156,6 +156,271 @@
     },
     "command_failed": {
       "message": "Das Schloss hat den Befehl abgelehnt: {reason}"
+    },
+    "device_not_found": {
+      "message": "{device_id} ist kein Schloss eines Kwikset-Zuhauses."
+    },
+    "config_entry_not_loaded": {
+      "message": "Das Zuhause {title} ist nicht geladen. Prüfe die Integration und versuche es erneut."
+    },
+    "invalid_access_code_name": {
+      "message": "Der Name eines Zugangscodes muss {min} bis {max} Zeichen lang sein."
+    },
+    "missing_schedule_dates": {
+      "message": "Ein Zeitraum braucht ein Start- und ein Enddatum."
+    },
+    "missing_schedule_start_date": {
+      "message": "Ein einmaliger 24-Stunden-Code braucht ein Startdatum."
+    },
+    "missing_schedule_days": {
+      "message": "Ein wöchentlicher Code braucht mindestens einen Wochentag."
+    },
+    "invalid_schedule": {
+      "message": "Das Schloss kann diesen Zeitplan nicht übernehmen: {error}"
+    },
+    "no_free_slot": {
+      "message": "Jeder Platz des Schlosses ist belegt. Lösche zuerst einen Code."
+    },
+    "slot_occupied": {
+      "message": "Platz {slot} ist bereits belegt. Bearbeite den Code oder wähle einen anderen Platz."
+    },
+    "access_code_not_recorded": {
+      "message": "Home Assistant kennt die PIN des Zugangscodes auf Platz {slot} nicht. Gib den Code an."
+    },
+    "cannot_delete_last_access_code": {
+      "message": "Ein Schloss muss mindestens einen Zugangscode behalten. Füge zuerst einen weiteren hinzu."
+    }
+  },
+  "services": {
+    "create_access_code": {
+      "name": "Zugangscode erstellen",
+      "description": "Stores a new Access code on a Lock and records it, PIN included, since the cloud can't read a code back.",
+      "fields": {
+        "device_id": {
+          "name": "Schloss",
+          "description": "The Lock that holds the Access code."
+        },
+        "code": {
+          "name": "Code",
+          "description": "The PIN: 4 to 8 digits, not starting with 999999."
+        },
+        "name": {
+          "name": "Name",
+          "description": "2 to 14 characters, such as Dog walker."
+        },
+        "schedule_type": {
+          "name": "Zeitplantyp",
+          "description": "When the code works."
+        },
+        "slot": {
+          "name": "Platz",
+          "description": "Where on the Lock to store the code, 1 to 250. Leave it out, or give 0, for the lowest free Slot."
+        },
+        "start_time": {
+          "name": "Startzeit",
+          "description": "When the code starts working each day (weekly) or on the start date. Defaults to 00:00."
+        },
+        "end_time": {
+          "name": "Endzeit",
+          "description": "When the code stops working each day (weekly) or on the end date. Defaults to 23:59."
+        },
+        "start_date": {
+          "name": "Startdatum",
+          "description": "The first day of a date range, or the day a one-time 24-hour code starts. Needed for both."
+        },
+        "end_date": {
+          "name": "Enddatum",
+          "description": "The last day of a date range. Needed for a date range."
+        },
+        "days_of_week": {
+          "name": "Wochentage",
+          "description": "The days a weekly code works. Needed for a weekly code."
+        }
+      }
+    },
+    "edit_access_code": {
+      "name": "Zugangscode bearbeiten",
+      "description": "Replaces the PIN, name and schedule of the Access code in a Slot, and turns it on.",
+      "fields": {
+        "device_id": {
+          "name": "Schloss",
+          "description": "The Lock that holds the Access code."
+        },
+        "code": {
+          "name": "Code",
+          "description": "The PIN: 4 to 8 digits, not starting with 999999."
+        },
+        "name": {
+          "name": "Name",
+          "description": "2 to 14 characters, such as Dog walker."
+        },
+        "schedule_type": {
+          "name": "Zeitplantyp",
+          "description": "When the code works."
+        },
+        "slot": {
+          "name": "Platz",
+          "description": "Where on the Lock the code is stored, 1 to 250."
+        },
+        "start_time": {
+          "name": "Startzeit",
+          "description": "When the code starts working each day (weekly) or on the start date. Defaults to 00:00."
+        },
+        "end_time": {
+          "name": "Endzeit",
+          "description": "When the code stops working each day (weekly) or on the end date. Defaults to 23:59."
+        },
+        "start_date": {
+          "name": "Startdatum",
+          "description": "The first day of a date range, or the day a one-time 24-hour code starts. Needed for both."
+        },
+        "end_date": {
+          "name": "Enddatum",
+          "description": "The last day of a date range. Needed for a date range."
+        },
+        "days_of_week": {
+          "name": "Wochentage",
+          "description": "The days a weekly code works. Needed for a weekly code."
+        }
+      }
+    },
+    "enable_access_code": {
+      "name": "Zugangscode aktivieren",
+      "description": "Turns on the Access code in a Slot, sending its recorded PIN, name and schedule unless the action gives them.",
+      "fields": {
+        "device_id": {
+          "name": "Schloss",
+          "description": "The Lock that holds the Access code."
+        },
+        "slot": {
+          "name": "Platz",
+          "description": "Where on the Lock the code is stored, 1 to 250."
+        },
+        "code": {
+          "name": "Code",
+          "description": "The PIN. Needed only for a code with no PIN on record, such as one created in the Kwikset app."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Replaces the recorded name."
+        },
+        "schedule_type": {
+          "name": "Zeitplantyp",
+          "description": "Replaces the recorded schedule; give its dates, times or days too."
+        },
+        "start_time": {
+          "name": "Startzeit",
+          "description": "When the code starts working each day (weekly) or on the start date. Defaults to 00:00."
+        },
+        "end_time": {
+          "name": "Endzeit",
+          "description": "When the code stops working each day (weekly) or on the end date. Defaults to 23:59."
+        },
+        "start_date": {
+          "name": "Startdatum",
+          "description": "The first day of a date range, or the day a one-time 24-hour code starts. Needed for both."
+        },
+        "end_date": {
+          "name": "Enddatum",
+          "description": "The last day of a date range. Needed for a date range."
+        },
+        "days_of_week": {
+          "name": "Wochentage",
+          "description": "The days a weekly code works. Needed for a weekly code."
+        }
+      }
+    },
+    "disable_access_code": {
+      "name": "Zugangscode deaktivieren",
+      "description": "Turns off the Access code in a Slot without deleting it, sending its recorded PIN, name and schedule unless the action gives them.",
+      "fields": {
+        "device_id": {
+          "name": "Schloss",
+          "description": "The Lock that holds the Access code."
+        },
+        "slot": {
+          "name": "Platz",
+          "description": "Where on the Lock the code is stored, 1 to 250."
+        },
+        "code": {
+          "name": "Code",
+          "description": "The PIN. Needed only for a code with no PIN on record, such as one created in the Kwikset app."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Replaces the recorded name."
+        },
+        "schedule_type": {
+          "name": "Zeitplantyp",
+          "description": "Replaces the recorded schedule; give its dates, times or days too."
+        },
+        "start_time": {
+          "name": "Startzeit",
+          "description": "When the code starts working each day (weekly) or on the start date. Defaults to 00:00."
+        },
+        "end_time": {
+          "name": "Endzeit",
+          "description": "When the code stops working each day (weekly) or on the end date. Defaults to 23:59."
+        },
+        "start_date": {
+          "name": "Startdatum",
+          "description": "The first day of a date range, or the day a one-time 24-hour code starts. Needed for both."
+        },
+        "end_date": {
+          "name": "Enddatum",
+          "description": "The last day of a date range. Needed for a date range."
+        },
+        "days_of_week": {
+          "name": "Wochentage",
+          "description": "The days a weekly code works. Needed for a weekly code."
+        }
+      }
+    },
+    "delete_access_code": {
+      "name": "Zugangscode löschen",
+      "description": "Deletes the Access code in a Slot. A Lock always keeps at least one code.",
+      "fields": {
+        "device_id": {
+          "name": "Schloss",
+          "description": "The Lock that holds the Access code."
+        },
+        "slot": {
+          "name": "Platz",
+          "description": "Where on the Lock the code is stored, 1 to 250."
+        }
+      }
+    },
+    "list_access_codes": {
+      "name": "Zugangscodes auflisten",
+      "description": "Lists the Access codes recorded for a Lock, those created in Home Assistant and those found from the Kwikset app, without their PINs.",
+      "fields": {
+        "device_id": {
+          "name": "Schloss",
+          "description": "The Lock that holds the Access code."
+        }
+      }
+    }
+  },
+  "selector": {
+    "schedule_type": {
+      "options": {
+        "all_day": "Immer",
+        "date_range": "Zeitraum",
+        "weekly": "Wöchentlich",
+        "one_time_unlimited": "Einmalig, ohne Zeitlimit",
+        "one_time_24_hour": "Einmalig, für 24 Stunden"
+      }
+    },
+    "days_of_week": {
+      "options": {
+        "sunday": "Sonntag",
+        "monday": "Montag",
+        "tuesday": "Dienstag",
+        "wednesday": "Mittwoch",
+        "thursday": "Donnerstag",
+        "friday": "Freitag",
+        "saturday": "Samstag"
+      }
     }
   }
 }

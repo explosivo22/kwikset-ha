@@ -34,11 +34,14 @@ TO_REDACT: Final = frozenset(
     }
 )
 
+# An Access code record's PIN and name
+RECORD_TO_REDACT: Final = frozenset({"code", "name"})
+
 
 async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, entry: KwiksetConfigEntry
 ) -> dict[str, Any]:
-    """Return the entry, the signed-in user and the Home's data, redacted.
+    """Return the entry, the signed-in user, the Home's data and its records, redacted.
 
     Each model is dumped as the payload the cloud sent (its ``raw``), so the payloads
     show the last poll: live updates change only the parsed fields. ``Any``: the
@@ -68,6 +71,10 @@ async def async_get_config_entry_diagnostics(
                 "device": redacted(lock.device.raw),
                 "details": redacted(lock.details.raw),
                 "history": redacted(lock.history.raw) if lock.history else None,
+                "access_codes": [
+                    async_redact_data(record.as_dict(), RECORD_TO_REDACT)
+                    for record in lock.access_codes.values()
+                ],
             }
             for lock in data.locks.values()
         ],

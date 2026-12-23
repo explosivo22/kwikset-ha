@@ -26,6 +26,7 @@ from .common import MOCK_DEVICE_ID, MOCK_HOME_ID, LiveUpdates, device_event
 BATTERY = "sensor.lock_1_battery"
 LAST_LOCK_EVENT = "sensor.lock_1_last_lock_event"
 SHARED_USERS = "sensor.home_1_shared_users"
+ACCESS_CODES = "sensor.lock_1_access_codes"
 
 pytestmark = pytest.mark.usefixtures("mock_setup_library")
 
@@ -226,3 +227,53 @@ async def test_last_lock_event_follows_live_update(
     await hass.async_block_till_done()
 
     assert _state(hass, LAST_LOCK_EVENT) == "Unlocked"
+
+
+async def test_access_code_count_counts_a_code_found_from_the_app(
+    hass: HomeAssistant, init_integration: MockConfigEntry, live_updates: LiveUpdates
+) -> None:
+    """A code the app created shows up through the lock's sync event (source device)."""
+    state = hass.states.get(ACCESS_CODES)
+    assert state is not None
+    assert state.state == "0"
+    assert state.attributes["occupied_slots"] == []
+
+    # Characters 4-5 of the CRC are the Slot in hex: 0x07
+    live_updates.push(
+        device_event(operationtype="SyncAccessCode", accesscodebyindex="ab1207ffee")
+    )
+    await hass.async_block_till_done()
+
+    state = hass.states.get(ACCESS_CODES)
+    assert state is not None
+    assert state.state == "1"
+    assert state.attributes["occupied_slots"] == [7]
+    assert state.attributes["access_codes"] == [
+        {
+            "slot": 7,
+            "name": "",
+            "source": "device",
+            "enabled": True,
+            "schedule_type": "unknown",
+        }
+    ]
+
+    # The same report again records nothing new
+    live_updates.push(
+        device_event(operationtype="SyncAccessCode", accesscodebyindex="ab1207ffee")
+    )
+    await hass.async_block_till_done()
+    assert _state(hass, ACCESS_CODES) == "1"
+
+
+async def test_access_code_found_for_another_home_is_ignored(
+    hass: HomeAssistant, init_integration: MockConfigEntry, live_updates: LiveUpdates
+) -> None:
+    """A sync event for a Lock outside this Home records nothing."""
+    live_updates.push(
+        device_event(
+            "other-device", operationtype="SyncAccessCode", accesscodebyindex="ab1207"
+        )
+    )
+    await hass.async_block_till_done()
+    assert _state(hass, ACCESS_CODES) == "0"

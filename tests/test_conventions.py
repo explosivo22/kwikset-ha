@@ -11,7 +11,7 @@ from pathlib import Path
 import probatio
 import pytest
 
-from custom_components.kwikset import config_flow
+from custom_components.kwikset import config_flow, services
 from homeassistant.const import CONF_CODE, CONF_PASSWORD
 
 PACKAGE = Path(__file__).parent.parent / "custom_components" / "kwikset"
@@ -66,17 +66,23 @@ def test_log_messages_follow_the_style(path: Path) -> None:
 
 
 def _schemas() -> list[tuple[str, probatio.Schema]]:
-    """Return every schema the config flow module defines at module level."""
+    """Return every schema the config flow and actions define at module level."""
     return [
         (name, value)
-        for name, value in vars(config_flow).items()
+        for module in (config_flow, services)
+        for name, value in vars(module).items()
         if isinstance(value, probatio.Schema)
     ]
 
 
 def test_schemas_are_found() -> None:
-    """The scan sees the flow's schemas, so the secret check below is not vacuous."""
-    assert {name for name, _ in _schemas()} >= {"CREDENTIALS_SCHEMA", "MFA_SCHEMA"}
+    """The scan sees the flow's and actions' schemas, so the check below is not vacuous."""
+    assert {name for name, _ in _schemas()} >= {
+        "CREDENTIALS_SCHEMA",
+        "MFA_SCHEMA",
+        "CREATE_ACCESS_CODE_SCHEMA",
+        "SET_ACCESS_CODE_ENABLED_SCHEMA",
+    }
 
 
 @pytest.mark.parametrize(

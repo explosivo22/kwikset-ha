@@ -12,7 +12,7 @@ from aiokwikset import (
     ReauthRequiredError,
 )
 
-from homeassistant.core import callback
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity import Entity
@@ -109,34 +109,43 @@ class KwiksetEntity(CoordinatorEntity[KwiksetCoordinator]):
     async def async_send_command(
         self, command: Callable[[str], Awaitable[None]]
     ) -> None:
-        """Send a command to the Lock, turning a library error into one HA shows.
+        """Send a command to the Lock, turning a library error into one HA shows."""
+        await async_run_command(
+            self.hass, self.coordinator.config_entry, command(self.device_id)
+        )
 
-        A refused sign-in also starts reauth. Nothing is resent: a command that may
-        have reached the Lock must not run twice.
-        """
-        try:
-            await command(self.device_id)
-        except CommandFailedError as err:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN,
-                translation_key="command_failed",
-                translation_placeholders={"reason": err.reason},
-            ) from err
-        except ReauthRequiredError as err:
-            self.coordinator.config_entry.async_start_reauth(self.hass)
-            raise HomeAssistantError(
-                translation_domain=DOMAIN, translation_key="reauth_required"
-            ) from err
-        except KwiksetConnectionError as err:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN, translation_key="cannot_connect"
-            ) from err
-        except ApiError as err:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN,
-                translation_key="api_error",
-                translation_placeholders={"error": str(err)},
-            ) from err
+
+async def async_run_command[T](
+    hass: HomeAssistant, entry: KwiksetConfigEntry, command: Awaitable[T]
+) -> T:
+    """Await a command or access-code message, turning a library error into one HA shows.
+
+    The one mapping for entities and actions. A refused sign-in also starts reauth.
+    Nothing is resent: a command that may have reached the Lock must not run twice.
+    """
+    try:
+        return await command
+    except CommandFailedError as err:
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="command_failed",
+            translation_placeholders={"reason": err.reason},
+        ) from err
+    except ReauthRequiredError as err:
+        entry.async_start_reauth(hass)
+        raise HomeAssistantError(
+            translation_domain=DOMAIN, translation_key="reauth_required"
+        ) from err
+    except KwiksetConnectionError as err:
+        raise HomeAssistantError(
+            translation_domain=DOMAIN, translation_key="cannot_connect"
+        ) from err
+    except ApiError as err:
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="api_error",
+            translation_placeholders={"error": str(err)},
+        ) from err
 
 
 class KwiksetHomeEntity(CoordinatorEntity[KwiksetCoordinator]):

@@ -156,6 +156,271 @@
     },
     "command_failed": {
       "message": "門鎖拒絕了該命令：{reason}"
+    },
+    "device_not_found": {
+      "message": "{device_id} 不是 Kwikset 家庭中的門鎖。"
+    },
+    "config_entry_not_loaded": {
+      "message": "家庭 {title} 尚未載入。請檢查整合後再試一次。"
+    },
+    "invalid_access_code_name": {
+      "message": "存取碼名稱必須為 {min} 到 {max} 個字元。"
+    },
+    "missing_schedule_dates": {
+      "message": "日期範圍需要開始日期與結束日期。"
+    },
+    "missing_schedule_start_date": {
+      "message": "一次性 24 小時存取碼需要開始日期。"
+    },
+    "missing_schedule_days": {
+      "message": "每週存取碼至少需要一個星期幾。"
+    },
+    "invalid_schedule": {
+      "message": "門鎖無法接受此排程：{error}"
+    },
+    "no_free_slot": {
+      "message": "門鎖的每個槽位都有存取碼。請先刪除一個。"
+    },
+    "slot_occupied": {
+      "message": "槽位 {slot} 已有存取碼。請編輯它或選擇其他槽位。"
+    },
+    "access_code_not_recorded": {
+      "message": "Home Assistant 沒有槽位 {slot} 中存取碼的 PIN 記錄。請提供密碼。"
+    },
+    "cannot_delete_last_access_code": {
+      "message": "門鎖必須保留至少一個存取碼。請先新增另一個再刪除此存取碼。"
+    }
+  },
+  "services": {
+    "create_access_code": {
+      "name": "建立存取碼",
+      "description": "Stores a new Access code on a Lock and records it, PIN included, since the cloud can't read a code back.",
+      "fields": {
+        "device_id": {
+          "name": "門鎖",
+          "description": "The Lock that holds the Access code."
+        },
+        "code": {
+          "name": "密碼",
+          "description": "The PIN: 4 to 8 digits, not starting with 999999."
+        },
+        "name": {
+          "name": "名稱",
+          "description": "2 to 14 characters, such as Dog walker."
+        },
+        "schedule_type": {
+          "name": "排程類型",
+          "description": "When the code works."
+        },
+        "slot": {
+          "name": "槽位",
+          "description": "Where on the Lock to store the code, 1 to 250. Leave it out, or give 0, for the lowest free Slot."
+        },
+        "start_time": {
+          "name": "開始時間",
+          "description": "When the code starts working each day (weekly) or on the start date. Defaults to 00:00."
+        },
+        "end_time": {
+          "name": "結束時間",
+          "description": "When the code stops working each day (weekly) or on the end date. Defaults to 23:59."
+        },
+        "start_date": {
+          "name": "開始日期",
+          "description": "The first day of a date range, or the day a one-time 24-hour code starts. Needed for both."
+        },
+        "end_date": {
+          "name": "結束日期",
+          "description": "The last day of a date range. Needed for a date range."
+        },
+        "days_of_week": {
+          "name": "星期",
+          "description": "The days a weekly code works. Needed for a weekly code."
+        }
+      }
+    },
+    "edit_access_code": {
+      "name": "編輯存取碼",
+      "description": "Replaces the PIN, name and schedule of the Access code in a Slot, and turns it on.",
+      "fields": {
+        "device_id": {
+          "name": "門鎖",
+          "description": "The Lock that holds the Access code."
+        },
+        "code": {
+          "name": "密碼",
+          "description": "The PIN: 4 to 8 digits, not starting with 999999."
+        },
+        "name": {
+          "name": "名稱",
+          "description": "2 to 14 characters, such as Dog walker."
+        },
+        "schedule_type": {
+          "name": "排程類型",
+          "description": "When the code works."
+        },
+        "slot": {
+          "name": "槽位",
+          "description": "Where on the Lock the code is stored, 1 to 250."
+        },
+        "start_time": {
+          "name": "開始時間",
+          "description": "When the code starts working each day (weekly) or on the start date. Defaults to 00:00."
+        },
+        "end_time": {
+          "name": "結束時間",
+          "description": "When the code stops working each day (weekly) or on the end date. Defaults to 23:59."
+        },
+        "start_date": {
+          "name": "開始日期",
+          "description": "The first day of a date range, or the day a one-time 24-hour code starts. Needed for both."
+        },
+        "end_date": {
+          "name": "結束日期",
+          "description": "The last day of a date range. Needed for a date range."
+        },
+        "days_of_week": {
+          "name": "星期",
+          "description": "The days a weekly code works. Needed for a weekly code."
+        }
+      }
+    },
+    "enable_access_code": {
+      "name": "啟用存取碼",
+      "description": "Turns on the Access code in a Slot, sending its recorded PIN, name and schedule unless the action gives them.",
+      "fields": {
+        "device_id": {
+          "name": "門鎖",
+          "description": "The Lock that holds the Access code."
+        },
+        "slot": {
+          "name": "槽位",
+          "description": "Where on the Lock the code is stored, 1 to 250."
+        },
+        "code": {
+          "name": "密碼",
+          "description": "The PIN. Needed only for a code with no PIN on record, such as one created in the Kwikset app."
+        },
+        "name": {
+          "name": "名稱",
+          "description": "Replaces the recorded name."
+        },
+        "schedule_type": {
+          "name": "排程類型",
+          "description": "Replaces the recorded schedule; give its dates, times or days too."
+        },
+        "start_time": {
+          "name": "開始時間",
+          "description": "When the code starts working each day (weekly) or on the start date. Defaults to 00:00."
+        },
+        "end_time": {
+          "name": "結束時間",
+          "description": "When the code stops working each day (weekly) or on the end date. Defaults to 23:59."
+        },
+        "start_date": {
+          "name": "開始日期",
+          "description": "The first day of a date range, or the day a one-time 24-hour code starts. Needed for both."
+        },
+        "end_date": {
+          "name": "結束日期",
+          "description": "The last day of a date range. Needed for a date range."
+        },
+        "days_of_week": {
+          "name": "星期",
+          "description": "The days a weekly code works. Needed for a weekly code."
+        }
+      }
+    },
+    "disable_access_code": {
+      "name": "停用存取碼",
+      "description": "Turns off the Access code in a Slot without deleting it, sending its recorded PIN, name and schedule unless the action gives them.",
+      "fields": {
+        "device_id": {
+          "name": "門鎖",
+          "description": "The Lock that holds the Access code."
+        },
+        "slot": {
+          "name": "槽位",
+          "description": "Where on the Lock the code is stored, 1 to 250."
+        },
+        "code": {
+          "name": "密碼",
+          "description": "The PIN. Needed only for a code with no PIN on record, such as one created in the Kwikset app."
+        },
+        "name": {
+          "name": "名稱",
+          "description": "Replaces the recorded name."
+        },
+        "schedule_type": {
+          "name": "排程類型",
+          "description": "Replaces the recorded schedule; give its dates, times or days too."
+        },
+        "start_time": {
+          "name": "開始時間",
+          "description": "When the code starts working each day (weekly) or on the start date. Defaults to 00:00."
+        },
+        "end_time": {
+          "name": "結束時間",
+          "description": "When the code stops working each day (weekly) or on the end date. Defaults to 23:59."
+        },
+        "start_date": {
+          "name": "開始日期",
+          "description": "The first day of a date range, or the day a one-time 24-hour code starts. Needed for both."
+        },
+        "end_date": {
+          "name": "結束日期",
+          "description": "The last day of a date range. Needed for a date range."
+        },
+        "days_of_week": {
+          "name": "星期",
+          "description": "The days a weekly code works. Needed for a weekly code."
+        }
+      }
+    },
+    "delete_access_code": {
+      "name": "刪除存取碼",
+      "description": "Deletes the Access code in a Slot. A Lock always keeps at least one code.",
+      "fields": {
+        "device_id": {
+          "name": "門鎖",
+          "description": "The Lock that holds the Access code."
+        },
+        "slot": {
+          "name": "槽位",
+          "description": "Where on the Lock the code is stored, 1 to 250."
+        }
+      }
+    },
+    "list_access_codes": {
+      "name": "列出存取碼",
+      "description": "Lists the Access codes recorded for a Lock, those created in Home Assistant and those found from the Kwikset app, without their PINs.",
+      "fields": {
+        "device_id": {
+          "name": "門鎖",
+          "description": "The Lock that holds the Access code."
+        }
+      }
+    }
+  },
+  "selector": {
+    "schedule_type": {
+      "options": {
+        "all_day": "永遠",
+        "date_range": "日期範圍",
+        "weekly": "每週",
+        "one_time_unlimited": "一次，不限時間",
+        "one_time_24_hour": "一次，24 小時"
+      }
+    },
+    "days_of_week": {
+      "options": {
+        "sunday": "星期日",
+        "monday": "星期一",
+        "tuesday": "星期二",
+        "wednesday": "星期三",
+        "thursday": "星期四",
+        "friday": "星期五",
+        "saturday": "星期六"
+      }
     }
   }
 }
