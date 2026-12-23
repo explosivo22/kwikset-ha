@@ -1,10 +1,8 @@
 # Quality scale rules for Kwikset Smart Locks, in Home Assistant core's format.
 # https://contributors.home-assistant.io/core/quality-scale/rules/
 #
-# Target: Platinum. The 0.9.0 rewrite builds the integration again slice by slice
-# (docs/specs/0.9.0-plan.md), so a rule stays `todo` until the slice that meets it
-# merges; each comment names that slice. 0.9.0 is released only when every rule is
-# done or exempt.
+# Target: Platinum. Every rule is done or exempt with a reason; a todo rule blocks a
+# release (CODING_STANDARDS.md §14).
 rules:
   # Bronze
   action-setup:
@@ -29,20 +27,20 @@ rules:
     status: done
     comment: aiokwikset is pinned in manifest.json and published on PyPI.
   docs-actions:
-    status: todo
-    comment: Slice 8.
+    status: done
+    comment: README's Actions section describes every action, its fields, who may run it, and the deprecated set_autolock.
   docs-conditions:
     status: exempt
     comment: The integration provides no conditions.
   docs-high-level-description:
-    status: todo
-    comment: Slice 8.
+    status: done
+    comment: README's opening describes Kwikset locks and what the integration does with them.
   docs-installation-instructions:
-    status: todo
-    comment: Slice 8.
+    status: done
+    comment: README's Installation section covers HACS and a manual install.
   docs-removal-instructions:
-    status: todo
-    comment: Slice 8.
+    status: done
+    comment: README's Removal section deletes the entry, uninstalls, and says where the access code records stay.
   docs-triggers:
     status: exempt
     comment: The integration provides no triggers.
@@ -76,11 +74,11 @@ rules:
     status: done
     comment: Unload stops the subscription, removes the state listener and closes the client and the auth, all registered with async_on_unload.
   docs-configuration-parameters:
-    status: todo
-    comment: Slice 8.
+    status: done
+    comment: README's Options table describes refresh_interval, its default, range and when it applies.
   docs-installation-parameters:
-    status: todo
-    comment: Slice 8.
+    status: done
+    comment: README's Adding a home table describes each setup field: email, password, verification code and home.
   entity-unavailable:
     status: done
     comment: Entities are unavailable when the coordinator's update fails, the Home no longer has the Lock, or the cloud reports the Lock offline (the connectivity sensor excepted).
@@ -114,26 +112,26 @@ rules:
     status: exempt
     comment: There is no discovery.
   docs-data-update:
-    status: todo
-    comment: Slice 8.
+    status: done
+    comment: README's How data updates section: live updates first, polling every 15 minutes or at refresh_interval while reconnecting, history and command confirmation.
   docs-examples:
-    status: todo
-    comment: Slice 8.
+    status: done
+    comment: README's Examples section has automations and action calls.
   docs-known-limitations:
-    status: todo
-    comment: Slice 8.
+    status: done
+    comment: README's Known limitations section.
   docs-supported-devices:
-    status: todo
-    comment: Slice 8.
+    status: done
+    comment: README's Supported locks section.
   docs-supported-functions:
-    status: todo
-    comment: Slice 8.
+    status: done
+    comment: README's Entities and Actions sections describe each entity and action.
   docs-troubleshooting:
-    status: todo
-    comment: Slice 8.
+    status: done
+    comment: README's Troubleshooting section covers each setup error, reauthentication, unavailable locks, refused actions, debug logs and diagnostics.
   docs-use-cases:
-    status: todo
-    comment: Slice 8.
+    status: done
+    comment: README's Examples section: locking at night, who came in, jams and batteries, timed access codes and a visitor's weekend.
   dynamic-devices:
     status: done
     comment: Each platform adds entities for device IDs that appear in the coordinator's data.

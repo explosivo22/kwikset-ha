@@ -3,7 +3,67 @@
 All notable changes to the Kwikset Smart Locks integration for Home Assistant are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+and this project uses [SimVer](https://simversion.github.io/) from 0.9.0: until 1.0.0 the middle number moves for a breaking change and the last for everything else. Older releases are left as they were numbered.
+
+## [0.9.0] - Unreleased
+
+A ground-up rewrite on aiokwikset 0.9. Upgrade in place: entity IDs, automations and, for nearly everyone, the sign-in carry over. Read [MIGRATION.md](MIGRATION.md) before upgrading.
+
+### Breaking changes
+
+- **"Save password" and silent re-login removed.** The stored password is deleted from the entry. Tokens renew by themselves, and reauthentication covers the rest.
+- **Some entries sign in again once:** those from 0.3.x or older (entry versions 1–4), and any whose stored tokens can't be converted.
+- **`kwikset.delete_all_access_codes` removed.** It always failed: a lock must keep at least one access code.
+- **Admin only:** the actions that change a lock, its access codes or the home's shared users (`create_access_code`, `edit_access_code`, `enable_access_code`, `disable_access_code`, `delete_access_code`, `invite_user`, `update_user`, `delete_user`, `set_autolock`) run only for a Home Assistant administrator.
+- **Slots are 1–250.** Edit, enable, disable and delete refuse slot 0, and every action refuses slots above 250. `create_access_code` still reads 0 as the lowest free slot.
+- **Access code names** must be 2–14 characters, and a new PIN may not start with `999999`.
+- **One-time 24-hour codes need `start_date`**, also when enabling or disabling one 0.8 created.
+- **`create_access_code` refuses a slot that already has a record.** Use `edit_access_code` for it.
+- **Enabling or disabling a slot with no record**, with its code given, now records it, so the Access codes sensor counts it.
+- **The custom "authentication expired" repair issue** is removed; Home Assistant's own reauthentication issue replaces it.
+- **The lock event's method attribute is `method`**, no longer `event_type`, which now holds `locked`, `unlocked` or `jammed`.
+- **The Shared users sensor** moves from one lock's device to a new device for the home. Its entity ID stays.
+- **The `kwikset_new_device` bus event** is no longer fired.
+- **Minimum Home Assistant 2026.12.3.**
+
+### Deprecated
+
+- **`kwikset.set_autolock`** still works, but each call logs a warning and raises a repair issue. Use each lock's Auto-lock switch and Auto-lock delay select. It will be removed in 0.10.0.
+
+### Added
+
+- **Secure mode** switch (enabled) and **Double-tap** switch (disabled by default).
+- **Auto-lock delay** select (15 s to 25 minutes), which also works while auto-lock is off.
+- **Keypad brightness** select (disabled by default).
+- **Door** binary sensor, for locks that report a door position.
+- **Refresh lock status** button (disabled by default), which asks the lock to report now; Kwikset allows it once per 15 minutes per lock.
+- **A device for each home**, holding the Shared users sensor.
+- **Shared user changes** made in the app or elsewhere update the Shared users sensor within seconds.
+- **Codes created in the Kwikset app** are recorded as soon as the lock reports them, and a code the lock stores in another slot than the one asked for is followed there.
+
+### Changed
+
+- **aiokwikset 0.9.0**: one sign-in with tokens it refreshes itself, typed models and one live-update connection.
+- **Lock status after a command** shows the expected status at once, confirmed by a live update or, after 30 seconds, by one refresh.
+- **New locks appear** as soon as the home's device list includes them, without the 5-minute discovery timer. Locks gone from the home are removed from Home Assistant.
+- **Commands are never retried**, since one that may have reached the lock must not be sent twice. A refused command fails at once with the reason the cloud gave.
+- **Setup and reauthentication** have one verification-code step with a "Send a new code" option, in place of the SMS or email choice.
+- **Live updates first, polling as backup:** while live updates are connected the integration polls every 15 minutes; the refresh interval (30–900 s) sets polling only while they reconnect, with one refresh as soon as they are back. Live updates now also carry the door position, connectivity and the new settings.
+- **Diagnostics** dump each model's raw payload, with tokens, email addresses, names, phone numbers, serial numbers, IDs, PINs and code names redacted.
+
+### Fixed
+
+- **Connectivity sensor**: 0.8 read a key the cloud never sent over polling; the sensor now follows the cloud's connectivity report.
+- **The lock event's type**: `locked`, `unlocked` and `jammed` now show in the event type attribute, which 0.8's method attribute hid.
+- **The Shared users sensor** no longer leaves with a lock that leaves the home.
+
+### Removed
+
+- The "Save password" option, `kwikset.delete_all_access_codes`, the `kwikset_new_device` event and the custom authentication repair issue (see Breaking changes).
+- The 5-minute device discovery timer, the retry wrapper around library calls, and the parsers that guessed at codes created in the app.
+- `IMPLEMENTATION_SUMMARY.md`, `INTEGRATION_QUALITY_SCALE.md`, `DYNAMIC_DEVICE_DISCOVERY.md`, `QUICK_START.md` and `RELEASE_NOTES.md`, which described the 0.8 code. README covers what is still true.
+
+---
 
 ## [0.8.0] - 2026-12-22
 
