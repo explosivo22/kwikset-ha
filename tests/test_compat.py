@@ -6,17 +6,19 @@ registry entry, so a change here shows up as a changed unit, class or default on
 existing installs (and a statistics repair for a changed unit or state class).
 """
 
+import inspect
 import json
 from pathlib import Path
 from typing import Any
 
 import probatio
 import pytest
-from pytest_homeassistant.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry, MockUser
 
 from custom_components.kwikset.const import DOMAIN
 from homeassistant.components.sensor import ATTR_STATE_CLASS
-from homeassistant.core import HomeAssistant
+from homeassistant.core import Context, HomeAssistant, ServiceCall
+from homeassistant.exceptions import HomeAssistantError, Unauthorized
 from homeassistant.helpers import entity_registry as er
 
 from .common import MOCK_DEVICE_ID, MOCK_HOME_ID
@@ -89,7 +91,8 @@ ACTIONS: dict[str, dict[str, dict[str, Any]]] = json.loads(
 PENDING_ACTIONS = frozenset({"set_autolock"})
 
 # What 0.8.0 took that 0.9.0 refuses, as (action, field or None, value) → the start of
-# the spec's Breaking changes row that records it
+# the spec's Breaking changes row that records it. (action, None, None) is an action
+# removed; (action, None, "admin") one that now needs an admin user.
 ACCEPTED_BREAKS: dict[tuple[str, str | None, Any], str] = {
     (
         "delete_all_access_codes",
@@ -97,6 +100,22 @@ ACCEPTED_BREAKS: dict[tuple[str, str | None, Any], str] = {
         None,
     ): "`kwikset.delete_all_access_codes` removed",
     ("create_access_code", "slot", 255): "Slots are 1–250",
+    **{
+        (action, None, "admin"): "The access-code actions that change a Lock"
+        for action in (
+            "create_access_code",
+            "edit_access_code",
+            "enable_access_code",
+            "disable_access_code",
+            "delete_access_code",
+        )
+    },
+    **{
+        (action, None, "admin"): (
+            "`invite_user`, `update_user` and `delete_user` need an admin user"
+        )
+        for action in ("invite_user", "update_user", "delete_user")
+    },
     **{
         (action, "slot", slot): "Slots are 1–250"
         for action in (
@@ -184,6 +203,52 @@ async def test_action_takes_0_8_fields(
         if isinstance(key, probatio.Required) and str(key) not in ACTIONS[action]
     ]
     assert not added, f"{action} requires new fields {added}"
+
+
+ADMIN_ACTIONS_0_8: frozenset[str] = frozenset(
+    json.loads(
+        (Path(__file__).parent / "fixtures" / "compat_0_8.json").read_text(
+            encoding="utf-8"
+        )
+    )["admin_actions"]
+)
+
+
+async def _needs_admin(hass: HomeAssistant, action: str, user: MockUser) -> bool:
+    """Return whether an action refuses a non-admin user before reading its data.
+
+    Its handler is called directly with no data: an admin action raises Unauthorized
+    first, and any other fails reading the data it needs.
+    """
+    service = hass.services.async_services_for_domain(DOMAIN)[action]
+    call = ServiceCall(hass, DOMAIN, action, {}, Context(user_id=user.id))
+    try:
+        result = service.job.target(call)
+        if inspect.isawaitable(result):
+            await result
+    except Unauthorized:
+        return True
+    except KeyError, HomeAssistantError:
+        return False
+    return False
+
+
+@pytest.mark.parametrize(
+    "action", sorted(set(ACTIONS) - PENDING_ACTIONS), ids=lambda action: action
+)
+async def test_action_admin_only_as_in_0_8(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    hass_read_only_user: MockUser,
+    action: str,
+) -> None:
+    """An action 0.8.0 let any user run needs an admin only where the spec says so."""
+    if not hass.services.has_service(DOMAIN, action):
+        return
+    if await _needs_admin(hass, action, hass_read_only_user):
+        assert action in ADMIN_ACTIONS_0_8 or _accepted(action, None, "admin"), (
+            f"{action} now needs an admin user"
+        )
 
 
 def test_pending_actions_are_not_built_yet() -> None:

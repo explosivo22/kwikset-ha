@@ -89,10 +89,11 @@ def test_main_syncs_every_language_and_reports(
         "invalid_auth": "Falsches Passwort",
         "new_error": "New",
     }
-    out = capsys.readouterr().out
-    assert "de.json: added config.error.new_error" in out
-    assert "de.json: added title" in out
-    assert "en.json: added title" in out
+    out = capsys.readouterr().out.splitlines()
+    # Each key once: with the languages it reached, or all of them
+    assert "added config.error.invalid_auth: en" in out
+    assert "added config.error.new_error: every language" in out
+    assert "added title: every language" in out
 
 
 def test_main_leaves_files_in_step_untouched(
@@ -123,5 +124,19 @@ def test_main_refreshes_english_copies_and_reports(
 
     assert _read(package, "nl") == STRINGS
     out = capsys.readouterr().out
-    assert "nl.json: added title" in out
-    assert "nl.json: added config.error.invalid_auth" not in out
+    assert "added title: every language" in out
+    assert "invalid_auth" not in out
+
+
+def test_main_reports_a_removed_key_once(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A key strings.json dropped is reported once, with the languages that held it."""
+    package = _package(
+        tmp_path,
+        {"en": {**STRINGS, "old": "Old"}, "de": STRINGS, "fr": {**STRINGS, "old": "x"}},
+    )
+
+    assert main(["--package", str(package)]) == 0
+
+    assert capsys.readouterr().out.splitlines() == ["removed old: en, fr"]

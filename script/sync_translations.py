@@ -76,7 +76,10 @@ def _write(path: Path, tree: dict[str, Any]) -> None:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Sync the translations; print what changed in each; return the exit status."""
+    """Sync the translations; print each changed key once; return the exit status.
+
+    Each line names a key and the languages it changed in, or "every language".
+    """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--package", type=Path, default=PACKAGE)
     args = parser.parse_args(argv)
@@ -87,7 +90,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     previous = (
         json.loads(english.read_text(encoding="utf-8")) if english.exists() else {}
     )
-    for path in sorted((args.package / "translations").glob("*.json")):
+    paths = sorted((args.package / "translations").glob("*.json"))
+    report: dict[tuple[str, str], list[str]] = {}
+    for path in paths:
         before = json.loads(path.read_text(encoding="utf-8"))
         after = strings if path.stem == "en" else sync(strings, before, previous)
         added, removed = changed_keys(before, after)
@@ -99,10 +104,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         }
         if after != before:
             _write(path, after)
-        for key in sorted(added):
-            print(f"{path.name}: added {key}")
-        for key in sorted(removed):
-            print(f"{path.name}: removed {key}")
+        for change, keys in (("added", added), ("removed", removed)):
+            for key in keys:
+                report.setdefault((change, key), []).append(path.stem)
+    for (change, key), languages in sorted(report.items()):
+        where = (
+            "every language" if len(languages) == len(paths) else ", ".join(languages)
+        )
+        print(f"{change} {key}: {where}")
     return 0
 
 
