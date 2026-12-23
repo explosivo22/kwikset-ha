@@ -1,83 +1,113 @@
-"""Support for Kwikset smart lock switches.
+"""Setting switches of each Lock."""
 
-Provides switch entities for Kwikset lock settings (LED, audio, secure screen).
-All switches use EntityCategory.CONFIG as they control device settings.
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, replace
+from typing import Any, Final, override
 
-Quality Scale: Bronze (has_entity_name, entity_unique_id),
-Silver (parallel_updates, action_exceptions), Gold (dynamic_devices).
-"""
+from aiokwikset import AutoLockDelay, CommandsApi, Device
 
-from __future__ import annotations
-
-from collections.abc import Awaitable
-from collections.abc import Callable
-from typing import TYPE_CHECKING
-from typing import Any
-
-from homeassistant.components.switch import SwitchEntity
-from homeassistant.components.switch import SwitchEntityDescription
+from homeassistant.components.switch import SwitchEntity, SwitchEntityDescription
 from homeassistant.const import EntityCategory
-from homeassistant.core import HomeAssistant
-from homeassistant.core import callback
-from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import DOMAIN
-from .const import LOGGER
-from .const import PARALLEL_UPDATES as _PARALLEL_UPDATES
-from .entity import KwiksetEntity
+from .const import PICKER_DELAYS
+from .coordinator import KwiksetConfigEntry, KwiksetCoordinator, KwiksetLockData
+from .entity import KwiksetEntity, async_add_lock_entities
 
-if TYPE_CHECKING:
-    from . import KwiksetConfigEntry
-    from .device import KwiksetDeviceDataUpdateCoordinator
-
-# Silver tier: parallel_updates - serialize API calls to prevent rate limiting
-PARALLEL_UPDATES: int = _PARALLEL_UPDATES
+# Commands go to one cloud, one at a time
+PARALLEL_UPDATES = 1
 
 
-class KwiksetSwitchEntityDescription(
-    SwitchEntityDescription, frozen_or_thawed=True, kw_only=True
-):
-    """Describes a Kwikset switch entity with value and control functions."""
+@dataclass(frozen=True, kw_only=True)
+class KwiksetSwitchEntityDescription(SwitchEntityDescription):
+    """Describes a setting switch of a Lock."""
 
-    value_fn: Callable[[KwiksetDeviceDataUpdateCoordinator], bool | None]
-    turn_on_fn: Callable[[KwiksetDeviceDataUpdateCoordinator], Awaitable[None]]
-    turn_off_fn: Callable[[KwiksetDeviceDataUpdateCoordinator], Awaitable[None]]
+    value_fn: Callable[[Device], bool | None]
+    set_fn: Callable[[CommandsApi, Device, bool], Awaitable[None]]
+    apply_fn: Callable[[Device, bool], Device]
+    """Return the device as the command leaves it, to show until the Lock reports."""
 
 
-SWITCH_DESCRIPTIONS: tuple[KwiksetSwitchEntityDescription, ...] = (
+def _autolock_delay(device: Device, on: bool) -> int | None:
+    """Return the delay to send with the auto-lock switch, keeping the Lock's as the app does.
+
+    A delay the picker doesn't offer (one set over BLE, or the 0 the cloud reports while
+    auto-lock is off) can't turn it on, so the library's default of 30 s does.
+    """
+    if on and device.autolock_delay not in PICKER_DELAYS:
+        return int(AutoLockDelay.S30)
+    return device.autolock_delay
+
+
+def _set_autolock(commands: CommandsApi, device: Device, on: bool) -> Awaitable[None]:
+    """Turn auto-lock on or off with the delay ``_autolock_delay`` picks."""
+    return commands.set_autolock(device.device_id, on, _autolock_delay(device, on))
+
+
+def _apply_autolock(device: Device, on: bool) -> Device:
+    """Return the device as turning auto-lock on or off leaves it, delay included."""
+    return replace(
+        device, autolock_enabled=on, autolock_delay=_autolock_delay(device, on)
+    )
+
+
+SWITCHES: Final = (
     KwiksetSwitchEntityDescription(
         key="led_switch",
         translation_key="led_switch",
         entity_category=EntityCategory.CONFIG,
-        value_fn=lambda c: c.led_status,
-        turn_on_fn=lambda c: c.set_led(True),
-        turn_off_fn=lambda c: c.set_led(False),
+        value_fn=lambda device: device.led_enabled,
+        set_fn=lambda commands, device, on: commands.set_led(device.device_id, on),
+        apply_fn=lambda device, on: replace(device, led_enabled=on),
     ),
     KwiksetSwitchEntityDescription(
         key="audio_switch",
         translation_key="audio_switch",
         entity_category=EntityCategory.CONFIG,
-        value_fn=lambda c: c.audio_status,
-        turn_on_fn=lambda c: c.set_audio(True),
-        turn_off_fn=lambda c: c.set_audio(False),
+        value_fn=lambda device: device.audio_enabled,
+        set_fn=lambda commands, device, on: commands.set_audio(device.device_id, on),
+        apply_fn=lambda device, on: replace(device, audio_enabled=on),
     ),
     KwiksetSwitchEntityDescription(
         key="secure_screen_switch",
         translation_key="secure_screen_switch",
         entity_category=EntityCategory.CONFIG,
         entity_registry_enabled_default=False,
-        value_fn=lambda c: c.secure_screen_status,
-        turn_on_fn=lambda c: c.set_secure_screen(True),
-        turn_off_fn=lambda c: c.set_secure_screen(False),
+        value_fn=lambda device: device.secure_screen_enabled,
+        set_fn=lambda commands, device, on: commands.set_secure_screen(
+            device.device_id, on
+        ),
+        apply_fn=lambda device, on: replace(device, secure_screen_enabled=on),
     ),
     KwiksetSwitchEntityDescription(
         key="autolock_switch",
         translation_key="autolock_switch",
         entity_category=EntityCategory.CONFIG,
-        value_fn=lambda c: c.autolock_status,
-        turn_on_fn=lambda c: c.set_autolock(True),
-        turn_off_fn=lambda c: c.set_autolock(False),
+        value_fn=lambda device: device.autolock_enabled,
+        set_fn=_set_autolock,
+        apply_fn=_apply_autolock,
+    ),
+    KwiksetSwitchEntityDescription(
+        key="secure_mode_switch",
+        translation_key="secure_mode_switch",
+        entity_category=EntityCategory.CONFIG,
+        value_fn=lambda device: device.secure_mode_enabled,
+        set_fn=lambda commands, device, on: commands.set_secure_mode(
+            device.device_id, on
+        ),
+        apply_fn=lambda device, on: replace(device, secure_mode_enabled=on),
+    ),
+    KwiksetSwitchEntityDescription(
+        key="double_tap_switch",
+        translation_key="double_tap_switch",
+        entity_category=EntityCategory.CONFIG,
+        entity_registry_enabled_default=False,
+        value_fn=lambda device: device.double_tap_enabled,
+        set_fn=lambda commands, device, on: commands.set_double_tap(
+            device.device_id, on
+        ),
+        apply_fn=lambda device, on: replace(device, double_tap_enabled=on),
     ),
 )
 
@@ -85,94 +115,55 @@ SWITCH_DESCRIPTIONS: tuple[KwiksetSwitchEntityDescription, ...] = (
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: KwiksetConfigEntry,
-    async_add_entities: AddEntitiesCallback,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Set up Kwikset switch entities from a config entry.
-
-    Gold tier: dynamic_devices - supports runtime discovery via bus events.
-    Creates LED, audio, and secure screen switches for each device.
-    """
-    devices = entry.runtime_data.devices
-    known_ids: set[str] = set()
-
-    @callback
-    def _async_add_new_devices() -> None:
-        """Add switch entities for newly discovered devices."""
-        new_ids = set(devices.keys()) - known_ids
-        if not new_ids:
-            return
-
-        async_add_entities(
-            KwiksetSwitch(devices[device_id], description)
-            for device_id in new_ids
-            for description in SWITCH_DESCRIPTIONS
-        )
-        known_ids.update(new_ids)
-        LOGGER.debug("Added switch entities for devices: %s", new_ids)
-
-    _async_add_new_devices()
-
-    entry.async_on_unload(
-        hass.bus.async_listen(
-            f"{DOMAIN}_new_device", lambda _: _async_add_new_devices()
-        )
+    """Add each Lock's setting switches, now and as Locks join the Home."""
+    coordinator = entry.runtime_data.coordinator
+    async_add_lock_entities(
+        entry,
+        async_add_entities,
+        lambda device_id: [
+            KwiksetSwitch(coordinator, device_id, description)
+            for description in SWITCHES
+        ],
     )
 
 
 class KwiksetSwitch(KwiksetEntity, SwitchEntity):
-    """Kwikset switch entity for device settings.
+    """Turns one setting of a Lock on or off.
 
-    Uses entity descriptions for data-driven entity creation.
-    All switches are CONFIG category as they control device settings.
-
-    Note: We override is_on as a property (not _attr_is_on) to ensure
-    the value is always fresh and never None, which prevents the
-    "unknown" state that causes lightning bolt buttons in the UI.
+    A setting the cloud leaves out reads as off, never as on or unknown. After a
+    command the switch shows the new setting until the Lock reports one.
     """
-
-    __slots__ = ()
 
     entity_description: KwiksetSwitchEntityDescription
 
     def __init__(
         self,
-        coordinator: KwiksetDeviceDataUpdateCoordinator,
+        coordinator: KwiksetCoordinator,
+        device_id: str,
         description: KwiksetSwitchEntityDescription,
     ) -> None:
-        """Initialize the switch entity."""
+        """Create the switch ``description`` names for the Lock ``device_id``."""
         self.entity_description = description
-        super().__init__(description.key, coordinator)
+        super().__init__(coordinator, device_id, description.key)
 
-    @property
-    def is_on(self) -> bool:
-        """Return True if the switch is on.
+    @callback
+    @override
+    def _async_update_attrs(self, lock: KwiksetLockData) -> None:
+        self._attr_is_on = self.entity_description.value_fn(lock.device) is True
 
-        Always returns a boolean (never None) to ensure the entity
-        state is always "on" or "off", never "unknown". This prevents
-        the frontend from showing lightning bolt buttons instead of
-        a toggle switch.
-
-        Returns False if the actual state is unknown/None.
-        """
-        value = self.entity_description.value_fn(self.coordinator)
-        return value if value is not None else False
-
+    @override
     async def async_turn_on(self, **kwargs: Any) -> None:
-        """Turn the switch on."""
-        try:
-            await self.entity_description.turn_on_fn(self.coordinator)
-        except Exception as err:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN,
-                translation_key="switch_on_failed",
-            ) from err
+        """Turn the setting on."""
+        await self._async_set(True)
 
+    @override
     async def async_turn_off(self, **kwargs: Any) -> None:
-        """Turn the switch off."""
-        try:
-            await self.entity_description.turn_off_fn(self.coordinator)
-        except Exception as err:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN,
-                translation_key="switch_off_failed",
-            ) from err
+        """Turn the setting off."""
+        await self._async_set(False)
+
+    async def _async_set(self, on: bool) -> None:
+        """Send the setting to the Lock, then show it."""
+        description = self.entity_description
+        await self.async_send_setting(description.set_fn, description.apply_fn, on)

@@ -1,12 +1,16 @@
 {
   "domain": "kwikset",
   "name": "Kwikset Smart Locks",
+  "categories": ["security_safety.locks_access"],
   "codeowners": ["@explosivo22"],
   "config_flow": true,
+  "connectivity": ["cloud"],
   "documentation": "https://github.com/explosivo22/kwikset-ha/",
+  "integration_type": "hub",
   "iot_class": "cloud_push",
   "issue_tracker": "https://github.com/explosivo22/kwikset-ha/issues",
+  "loggers": ["aiokwikset"],
   "quality_scale": "platinum",
-  "requirements": ["aiokwikset==0.8.1"],
-  "version": "0.8.0"
+  "requirements": ["aiokwikset==0.9.0"],
+  "version": "0.9.0"
 }

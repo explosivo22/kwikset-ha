@@ -1,0 +1,55 @@
+{
+  "_comment": "The live updates a real account received on 2026-12-22 when its Home was shared with an email address (ShareHome, 1.3 s after the invite) and unshared (DeleteShare, about 2 s after the removal), recorded by script/capture_sharing_events.py with personal data replaced. No onManageUser update arrived for either. Closes the spec's open item 2.",
+  "updates": [
+    {
+      "after_s": 1.3,
+      "kind": "onManageHome",
+      "update": {
+        "__typename": "Home",
+        "email": "user1@example.com",
+        "operationtype": "ShareHome",
+        "homeid": "home-0001",
+        "homename": "Home 1",
+        "isshared": null,
+        "ownerhome": null,
+        "sharedbyname": "Name1",
+        "useraccesslevel": "member",
+        "useraccesslevelstatus": null,
+        "shareddate": "1798001722136",
+        "sharedwith": "user2@example.com",
+        "updatesharedbyname": null,
+        "updateshareddate": null,
+        "deleteshareddate": null,
+        "disableshareddate": null,
+        "acceptrejectdate": null,
+        "acceptreject": null,
+        "enableshareddate": null
+      }
+    },
+    {
+      "after_s": 32.1,
+      "kind": "onManageHome",
+      "update": {
+        "__typename": "Home",
+        "email": "user1@example.com",
+        "operationtype": "DeleteShare",
+        "homeid": "home-0001",
+        "homename": "Home 1",
+        "isshared": null,
+        "ownerhome": null,
+        "sharedbyname": null,
+        "useraccesslevel": null,
+        "useraccesslevelstatus": null,
+        "shareddate": null,
+        "sharedwith": "user2@example.com",
+        "updatesharedbyname": null,
+        "updateshareddate": null,
+        "deleteshareddate": "1798001752036",
+        "disableshareddate": null,
+        "acceptrejectdate": null,
+        "acceptreject": null,
+        "enableshareddate": null
+      }
+    }
+  ]
+}

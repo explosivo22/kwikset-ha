@@ -1,0 +1,32 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "users/me"
+  },
+  "ok": true,
+  "body": {
+    "data": [
+      {
+        "firstname": "First1",
+        "lastname": "Last1",
+        "accountenabled": true,
+        "email": "user1@example.com",
+        "phoneactive": true,
+        "phonenumber": "+12015550101",
+        "brandname": "kwikset",
+        "preferredlanguage": "en-us",
+        "emailnotification": true,
+        "smsnotification": true,
+        "pushnotification": true,
+        "countrycode": "US",
+        "alexasetup": false,
+        "googlehomesetup": false,
+        "subjectmatter": "redacted-1",
+        "isratingpossible": true,
+        "smartthingssetup": false,
+        "mfaenabled": true
+      }
+    ],
+    "total": 1
+  }
+}

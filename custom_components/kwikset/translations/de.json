@@ -1,701 +1,673 @@
 {
-    "title": "Kwikset Smart Locks",
-    "services": {
-        "create_access_code": {
-            "name": "Create access code",
-            "description": "Create a new access code on a Kwikset smart lock.",
-            "fields": {
-                "device_id": {
-                    "name": "Device",
-                    "description": "The Kwikset lock device to create the access code on."
-                },
-                "code": {
-                    "name": "Code",
-                    "description": "A 4 to 8 digit numeric access code."
-                },
-                "name": {
-                    "name": "Name",
-                    "description": "A friendly name for the access code (e.g., 'Dog Walker')."
-                },
-                "slot": {
-                    "name": "Slot",
-                    "description": "Slot index on the lock (0 = auto-assign next available). Range: 0-255."
-                },
-                "schedule_type": {
-                    "name": "Schedule type",
-                    "description": "When the code is active: all_day (always), date_range, weekly, one_time_unlimited, one_time_24_hour."
-                },
-                "start_time": {
-                    "name": "Start time",
-                    "description": "Start time for date_range or weekly schedules (HH:MM format)."
-                },
-                "end_time": {
-                    "name": "End time",
-                    "description": "End time for date_range or weekly schedules (HH:MM format)."
-                },
-                "start_date": {
-                    "name": "Start date",
-                    "description": "Start date for date_range schedule (YYYY-MM-DD format)."
-                },
-                "end_date": {
-                    "name": "End date",
-                    "description": "End date for date_range schedule (YYYY-MM-DD format)."
-                },
-                "days_of_week": {
-                    "name": "Days of week",
-                    "description": "Active days for weekly schedule (e.g., monday, wednesday, friday)."
-                }
-            }
+  "title": "Kwikset Smart Locks",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Bei Kwikset anmelden",
+        "description": "Melde dich mit dem Konto an, das du in der Kwikset- oder Weiser-App verwendest.",
+        "data": {
+          "email": "E-Mail",
+          "password": "Passwort"
         },
-        "edit_access_code": {
-            "name": "Edit access code",
-            "description": "Edit an existing access code on a Kwikset smart lock.",
-            "fields": {
-                "device_id": {
-                    "name": "Device",
-                    "description": "The Kwikset lock device."
-                },
-                "code": {
-                    "name": "Code",
-                    "description": "The updated numeric access code (4-8 digits)."
-                },
-                "name": {
-                    "name": "Name",
-                    "description": "The updated friendly name for the access code."
-                },
-                "slot": {
-                    "name": "Slot",
-                    "description": "The slot index the code occupies on the lock (0-255)."
-                },
-                "schedule_type": {
-                    "name": "Schedule type",
-                    "description": "The updated schedule type for the access code."
-                },
-                "start_time": {
-                    "name": "Start time",
-                    "description": "Start time (HH:MM format)."
-                },
-                "end_time": {
-                    "name": "End time",
-                    "description": "End time (HH:MM format)."
-                },
-                "start_date": {
-                    "name": "Start date",
-                    "description": "Start date (YYYY-MM-DD)."
-                },
-                "end_date": {
-                    "name": "End date",
-                    "description": "End date (YYYY-MM-DD)."
-                },
-                "days_of_week": {
-                    "name": "Days of week",
-                    "description": "Active days for weekly schedule."
-                }
-            }
-        },
-        "disable_access_code": {
-            "name": "Disable access code",
-            "description": "Disable an existing access code on a Kwikset smart lock by slot number. If the code was created through Home Assistant, stored details are used automatically. For codes created outside HA, provide code, name, and schedule_type.",
-            "fields": {
-                "device_id": {
-                    "name": "Device",
-                    "description": "The Kwikset lock device."
-                },
-                "slot": {
-                    "name": "Slot",
-                    "description": "The slot index the code occupies on the lock (0-255)."
-                },
-                "code": {
-                    "name": "Code",
-                    "description": "Optional. The numeric access code. Required only if the code was not created through Home Assistant."
-                },
-                "name": {
-                    "name": "Name",
-                    "description": "Optional. Override the stored friendly name."
-                },
-                "schedule_type": {
-                    "name": "Schedule type",
-                    "description": "Optional. Override the stored schedule type."
-                },
-                "start_time": {
-                    "name": "Start time",
-                    "description": "Start time (HH:MM format)."
-                },
-                "end_time": {
-                    "name": "End time",
-                    "description": "End time (HH:MM format)."
-                },
-                "start_date": {
-                    "name": "Start date",
-                    "description": "Start date (YYYY-MM-DD)."
-                },
-                "end_date": {
-                    "name": "End date",
-                    "description": "End date (YYYY-MM-DD)."
-                },
-                "days_of_week": {
-                    "name": "Days of week",
-                    "description": "Active days for weekly schedule."
-                }
-            }
-        },
-        "enable_access_code": {
-            "name": "Enable access code",
-            "description": "Re-enable a previously disabled access code on a Kwikset smart lock by slot number. If the code was created through Home Assistant, stored details are used automatically. For codes created outside HA, provide code, name, and schedule_type.",
-            "fields": {
-                "device_id": {
-                    "name": "Device",
-                    "description": "The Kwikset lock device."
-                },
-                "slot": {
-                    "name": "Slot",
-                    "description": "Slot index (0-255)."
-                },
-                "code": {
-                    "name": "Code",
-                    "description": "Optional. The numeric access code. Required only if the code was not created through Home Assistant."
-                },
-                "name": {
-                    "name": "Name",
-                    "description": "Optional. Override the stored friendly name."
-                },
-                "schedule_type": {
-                    "name": "Schedule type",
-                    "description": "Optional. Override the stored schedule type."
-                },
-                "start_time": {
-                    "name": "Start time",
-                    "description": "Start time (HH:MM format)."
-                },
-                "end_time": {
-                    "name": "End time",
-                    "description": "End time (HH:MM format)."
-                },
-                "start_date": {
-                    "name": "Start date",
-                    "description": "Start date (YYYY-MM-DD)."
-                },
-                "end_date": {
-                    "name": "End date",
-                    "description": "End date (YYYY-MM-DD)."
-                },
-                "days_of_week": {
-                    "name": "Days of week",
-                    "description": "Active days."
-                }
-            }
-        },
-        "delete_access_code": {
-            "name": "Delete access code",
-            "description": "Delete a specific access code from a Kwikset smart lock by its slot number.",
-            "fields": {
-                "device_id": {
-                    "name": "Device",
-                    "description": "The Kwikset lock device."
-                },
-                "slot": {
-                    "name": "Slot",
-                    "description": "Slot index of the access code to delete (0-255)."
-                }
-            }
-        },
-        "delete_all_access_codes": {
-            "name": "Delete all access codes",
-            "description": "Delete all access codes from a Kwikset smart lock. This action cannot be undone.",
-            "fields": {
-                "device_id": {
-                    "name": "Device",
-                    "description": "The Kwikset lock device."
-                }
-            }
-        },
-        "list_access_codes": {
-            "name": "List access codes",
-            "description": "List all known access codes on a Kwikset smart lock, including codes managed through Home Assistant and codes detected from the lock.",
-            "fields": {
-                "device_id": {
-                    "name": "Device",
-                    "description": "The Kwikset lock device."
-                }
-            }
-        },
-        "invite_user": {
-            "name": "Invite user",
-            "description": "Invite a new user to your Kwikset home with a specified access level.",
-            "fields": {
-                "config_entry_id": {
-                    "name": "Config entry",
-                    "description": "The Kwikset integration config entry for the home."
-                },
-                "email": {
-                    "name": "Email",
-                    "description": "Email address of the user to invite."
-                },
-                "access_level": {
-                    "name": "Access level",
-                    "description": "Access level for the user: Member or Admin."
-                },
-                "nickname": {
-                    "name": "Nickname",
-                    "description": "A friendly name for the invited user."
-                },
-                "allowed_devices": {
-                    "name": "Allowed devices",
-                    "description": "The Kwikset lock devices the user is allowed to access."
-                },
-                "access_time_type": {
-                    "name": "Access time type",
-                    "description": "Type of time-based access restriction: date_range for a fixed period, or weekly for a recurring schedule."
-                },
-                "start_date": {
-                    "name": "Start date",
-                    "description": "Start date for date range access (YYYY-MM-DD)."
-                },
-                "end_date": {
-                    "name": "End date",
-                    "description": "End date for date range access (YYYY-MM-DD)."
-                },
-                "start_time": {
-                    "name": "Start time",
-                    "description": "Daily start time for weekly access (HH:MM:SS)."
-                },
-                "end_time": {
-                    "name": "End time",
-                    "description": "Daily end time for weekly access (HH:MM:SS)."
-                },
-                "days": {
-                    "name": "Days",
-                    "description": "Days of the week for weekly access (e.g., Mon, Tue, Wed)."
-                }
-            }
-        },
-        "update_user": {
-            "name": "Update user",
-            "description": "Update an existing user's access level or permissions in your Kwikset home.",
-            "fields": {
-                "config_entry_id": {
-                    "name": "Config entry",
-                    "description": "The Kwikset integration config entry for the home."
-                },
-                "email": {
-                    "name": "Email",
-                    "description": "Email address of the user to update."
-                },
-                "access_level": {
-                    "name": "Access level",
-                    "description": "Updated access level: Member or Admin."
-                },
-                "allowed_devices": {
-                    "name": "Allowed devices",
-                    "description": "The Kwikset lock devices the user is allowed to access."
-                },
-                "access_time_type": {
-                    "name": "Access time type",
-                    "description": "Type of time-based access restriction: date_range for a fixed period, or weekly for a recurring schedule."
-                },
-                "start_date": {
-                    "name": "Start date",
-                    "description": "Start date for date range access (YYYY-MM-DD)."
-                },
-                "end_date": {
-                    "name": "End date",
-                    "description": "End date for date range access (YYYY-MM-DD)."
-                },
-                "start_time": {
-                    "name": "Start time",
-                    "description": "Daily start time for weekly access (HH:MM:SS)."
-                },
-                "end_time": {
-                    "name": "End time",
-                    "description": "Daily end time for weekly access (HH:MM:SS)."
-                },
-                "days": {
-                    "name": "Days",
-                    "description": "Days of the week for weekly access (e.g., Mon, Tue, Wed)."
-                }
-            }
-        },
-        "delete_user": {
-            "name": "Delete user",
-            "description": "Remove a user from your Kwikset home.",
-            "fields": {
-                "config_entry_id": {
-                    "name": "Config entry",
-                    "description": "The Kwikset integration config entry for the home."
-                },
-                "email": {
-                    "name": "Email",
-                    "description": "Email address of the user to remove."
-                }
-            }
-        },
-        "list_users": {
-            "name": "List users",
-            "description": "List all users who have access to your Kwikset home.",
-            "fields": {
-                "config_entry_id": {
-                    "name": "Config entry",
-                    "description": "The Kwikset integration config entry for the home."
-                }
-            }
-        },
-        "set_autolock": {
-            "name": "Set auto-lock",
-            "description": "Enable or disable auto-lock on a Kwikset smart lock and choose how long the lock waits before re-locking.",
-            "fields": {
-                "device_id": {
-                    "name": "Device",
-                    "description": "The Kwikset lock device."
-                },
-                "enabled": {
-                    "name": "Enabled",
-                    "description": "Turn auto-lock on or off."
-                },
-                "delay": {
-                    "name": "Delay",
-                    "description": "How long (in seconds) the lock waits before automatically re-locking. Only applied when auto-lock is enabled. Defaults to 30 seconds."
-                }
-            }
+        "data_description": {
+          "email": "Die E-Mail-Adresse deines Kwikset- oder Weiser-Kontos.",
+          "password": "Das Passwort deines Kwikset- oder Weiser-Kontos. Home Assistant speichert es nicht."
         }
+      },
+      "mfa": {
+        "title": "Bestätigungscode eingeben",
+        "description": "Kwikset hat einen Bestätigungscode per SMS oder E-Mail gesendet. Gib ihn unten ein oder setze das Häkchen, um einen neuen Code zu erhalten.",
+        "data": {
+          "code": "Bestätigungscode",
+          "resend": "Neuen Code senden"
+        },
+        "data_description": {
+          "code": "Der Code aus der Nachricht von Kwikset.",
+          "resend": "Einen neuen Code senden, statt einen einzugeben. Er kommt auf demselben Weg wie der letzte."
+        }
+      },
+      "select_home": {
+        "title": "Zuhause auswählen",
+        "description": "Wähle das Zuhause, das hinzugefügt werden soll. Für ein weiteres Zuhause füge die Integration erneut hinzu.",
+        "data": {
+          "conf_home_id": "Zuhause"
+        },
+        "data_description": {
+          "conf_home_id": "Das Zuhause, dessen Schlösser Home Assistant steuert."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Erneut anmelden",
+        "description": "Kwikset akzeptiert die gespeicherte Anmeldung nicht mehr. Melde dich erneut mit einem Konto an, das Zugriff auf dieses Zuhause hat.",
+        "data": {
+          "email": "E-Mail",
+          "password": "Passwort"
+        },
+        "data_description": {
+          "email": "Die E-Mail-Adresse deines Kwikset- oder Weiser-Kontos.",
+          "password": "Das Passwort deines Kwikset- oder Weiser-Kontos. Home Assistant speichert es nicht."
+        }
+      },
+      "reconfigure": {
+        "title": "Konto ändern",
+        "description": "Melde dich mit diesem oder einem anderen Konto an, das Zugriff auf dieses Zuhause hat.",
+        "data": {
+          "email": "E-Mail",
+          "password": "Passwort"
+        },
+        "data_description": {
+          "email": "Die E-Mail-Adresse deines Kwikset- oder Weiser-Kontos.",
+          "password": "Das Passwort deines Kwikset- oder Weiser-Kontos. Home Assistant speichert es nicht."
+        }
+      }
     },
-    "config": {
-        "step": {
-            "user": {
-                "title": "Bei Kwikset anmelden",
-                "description": "Geben Sie Ihre Kwikset-Kontodaten ein, um Ihre Smart Locks zu verbinden.",
-                "data": {
-                    "email": "E-Mail",
-                    "password": "Passwort",
-                    "save_password": "Passwort für automatische Reauthentifizierung speichern"
-                },
-                "data_description": {
-                    "email": "Die E-Mail-Adresse für Ihr Kwikset-Konto",
-                    "password": "Ihr Kwikset-Kontopasswort",
-                    "save_password": "Wenn aktiviert, wird Ihr Passwort gespeichert, um sich automatisch erneut zu authentifizieren, wenn Ihre Sitzung abläuft. Andernfalls müssen Sie sich manuell erneut authentifizieren."
-                }
-            },
-            "select_home": {
-                "title": "Zuhause auswählen",
-                "description": "Wählen Sie aus, welches Kwikset-Zuhause konfiguriert werden soll. Jedes Zuhause wird als separater Integrationseintrag eingerichtet.",
-                "data": {
-                    "conf_home_id": "Zuhause"
-                },
-                "data_description": {
-                    "conf_home_id": "Wählen Sie das Kwikset-Zuhause mit Ihren Smart Locks aus"
-                }
-            },
-            "reauth_confirm": {
-                "title": "Erneute Authentifizierung erforderlich",
-                "description": "Die Kwikset-Integration muss Ihr Konto erneut authentifizieren. Bitte geben Sie Ihre Anmeldedaten ein.",
-                "data": {
-                    "email": "E-Mail",
-                    "password": "Passwort",
-                    "save_password": "Passwort für automatische Reauthentifizierung speichern"
-                },
-                "data_description": {
-                    "email": "Die E-Mail-Adresse für Ihr Kwikset-Konto",
-                    "password": "Ihr Kwikset-Kontopasswort",
-                    "save_password": "Wenn aktiviert, wird Ihr Passwort gespeichert, um sich automatisch erneut zu authentifizieren, wenn Ihre Sitzung abläuft. Andernfalls müssen Sie sich manuell erneut authentifizieren."
-                }
-            },
-            "reconfigure": {
-                "title": "Kwikset neu konfigurieren",
-                "description": "Geben Sie Ihre Kwikset-Kontodaten ein, um die Authentifizierung zu aktualisieren und neue Geräte zu entdecken.",
-                "data": {
-                    "email": "E-Mail",
-                    "password": "Passwort",
-                    "save_password": "Passwort für automatische Reauthentifizierung speichern"
-                },
-                "data_description": {
-                    "email": "Die E-Mail-Adresse für Ihr Kwikset-Konto",
-                    "password": "Ihr Kwikset-Kontopasswort",
-                    "save_password": "Wenn aktiviert, wird Ihr Passwort gespeichert, um sich automatisch erneut zu authentifizieren, wenn Ihre Sitzung abläuft. Andernfalls müssen Sie sich manuell erneut authentifizieren."
-                }
-            },
-            "mfa": {
-                "title": "Multi-Faktor-Authentifizierung",
-                "description": "Geben Sie den Bestätigungscode von Ihrer {mfa_type} ein.",
-                "data": {
-                    "mfa_code": "Bestätigungscode"
-                },
-                "data_description": {
-                    "mfa_code": "Der 6-stellige Code, der an Ihr Gerät gesendet wurde"
-                }
-            },
-            "mfa_reauth": {
-                "title": "Multi-Faktor-Authentifizierung",
-                "description": "Geben Sie den Bestätigungscode von Ihrer {mfa_type} ein, um die erneute Authentifizierung abzuschließen.",
-                "data": {
-                    "mfa_code": "Bestätigungscode"
-                },
-                "data_description": {
-                    "mfa_code": "Der 6-stellige Code, der an Ihr Gerät gesendet wurde"
-                }
-            },
-            "custom_challenge_delivery": {
-                "title": "Verification Code Delivery",
-                "description": "Choose how you would like to receive your verification code.",
-                "data": {
-                    "delivery_method": "Delivery method"
-                },
-                "data_description": {
-                    "delivery_method": "Select whether to receive the code via email or SMS"
-                }
-            },
-            "custom_challenge_delivery_reauth": {
-                "title": "Verification Code Delivery",
-                "description": "Choose how you would like to receive your verification code.",
-                "data": {
-                    "delivery_method": "Delivery method"
-                },
-                "data_description": {
-                    "delivery_method": "Select whether to receive the code via email or SMS"
-                }
-            },
-            "mfa_reconfigure": {
-                "title": "Multi-Faktor-Authentifizierung",
-                "description": "Geben Sie den Bestätigungscode von Ihrer {mfa_type} ein, um die Neukonfiguration abzuschließen.",
-                "data": {
-                    "mfa_code": "Bestätigungscode"
-                },
-                "data_description": {
-                    "mfa_code": "Der 6-stellige Code, der an Ihr Gerät gesendet wurde"
-                }
-            },
-            "custom_challenge_delivery_reconfigure": {
-                "title": "Verification Code Delivery",
-                "description": "Choose how you would like to receive your verification code.",
-                "data": {
-                    "delivery_method": "Delivery method"
-                },
-                "data_description": {
-                    "delivery_method": "Select whether to receive the code via email or SMS"
-                }
-            }
-        },
-        "error": {
-            "cannot_connect": "Verbindung fehlgeschlagen",
-            "invalid_auth": "Ungültige Authentifizierung",
-            "invalid_mfa": "Ungültiger Bestätigungscode. Bitte versuchen Sie es erneut.",
-            "unknown": "Unerwarteter Fehler",
-            "token_expired": "Authentifizierungstoken ist abgelaufen. Bitte melden Sie sich erneut an.",
-            "user_not_found": "Account not found. Please verify your email address is correct and that you have an active Kwikset account.",
-            "user_not_confirmed": "Your account has not been confirmed. Please check your email for a confirmation link from Kwikset."
-        },
-        "abort": {
-            "already_configured": "Gerät ist bereits konfiguriert",
-            "reauth_successful": "Erneute Authentifizierung war erfolgreich",
-            "reconfigure_successful": "Integration erfolgreich neu geladen. Neue Geräte werden in Kürze angezeigt.",
-            "no_available_homes": "Keine verfügbaren Zuhause zum Konfigurieren. Alle Zuhause sind bereits eingerichtet oder Sie haben keine Zuhause in Ihrem Kwikset-Konto.",
-            "user_not_found": "Account not found. Please verify your email address is correct and that you have an active Kwikset account.",
-            "user_not_confirmed": "Your account has not been confirmed. Please check your email for a confirmation link from Kwikset."
-        }
+    "error": {
+      "invalid_auth": "E-Mail oder Passwort ist falsch.",
+      "invalid_mfa": "Der Bestätigungscode ist falsch oder abgelaufen. Gib den neuesten Code ein oder lass dir einen neuen senden.",
+      "cannot_connect": "Die Kwikset-Cloud ist nicht erreichbar. Prüfe deine Internetverbindung und versuche es erneut.",
+      "unknown": "Die Kwikset-Cloud hat einen unerwarteten Fehler gemeldet. Versuche es später erneut."
     },
-    "options": {
-        "step": {
-            "init": {
-                "title": "Kwikset-Optionen",
-                "description": "Kwikset-Integrationsoptionen konfigurieren.",
-                "data": {
-                    "refresh_interval": "Abfrageintervall (Sekunden)"
-                },
-                "data_description": {
-                    "refresh_interval": "Wie oft der Gerätestatus von der Kwikset-Cloud abgefragt wird (30-900 Sekunden). Niedrigere Werte bieten schnellere Aktualisierungen, können aber die API-Last erhöhen und die Batterielebensdauer verkürzen."
-                }
-            }
-        }
-    },
-    "entity": {
-        "event": {
-            "lock_event": {
-                "name": "Schloss-Ereignis",
-                "state_attributes": {
-                    "event_type": {
-                        "name": "Ereignistyp",
-                        "state": {
-                            "locked": "Gesperrt",
-                            "unlocked": "Entsperrt",
-                            "jammed": "Blockiert"
-                        }
-                    }
-                }
-            }
-        },
-        "lock": {
-            "lock": {
-                "name": "Schloss",
-                "state": {
-                    "locked": "Gesperrt",
-                    "unlocked": "Entsperrt",
-                    "locking": "Wird gesperrt",
-                    "unlocking": "Wird entsperrt",
-                    "jammed": "Blockiert"
-                }
-            }
-        },
-        "sensor": {
-            "battery": {
-                "name": "Batterie"
-            },
-            "last_lock_event": {
-                "name": "Last Lock Event"
-            },
-            "access_code_count": {
-                "name": "Access Code Count"
-            },
-            "last_lock_user": {
-                "name": "Last Lock User"
-            },
-            "last_lock_method": {
-                "name": "Last Lock Method"
-            },
-            "last_lock_category": {
-                "name": "Last Lock Category"
-            },
-            "home_user_count": {
-                "name": "Home user count"
-            }
-        },
-        "switch": {
-            "led_switch": {
-                "name": "LED"
-            },
-            "audio_switch": {
-                "name": "Audio"
-            },
-            "secure_screen_switch": {
-                "name": "Sicherer Bildschirm"
-            },
-            "autolock_switch": {
-                "name": "Auto Lock"
-            }
-        },
-        "binary_sensor": {
-            "connectivity": {
-                "name": "Connectivity"
-            }
-        }
-    },
-    "exceptions": {
-        "auth_failed": {
-            "message": "Authentifizierung fehlgeschlagen. Bitte überprüfen Sie Ihre Anmeldedaten und versuchen Sie es erneut."
-        },
-        "connection_error": {
-            "message": "Verbindung zum Kwikset-Cloud-Dienst nicht möglich. Bitte überprüfen Sie Ihre Internetverbindung und versuchen Sie es erneut."
-        },
-        "token_refresh_failed": {
-            "message": "Fehler beim Aktualisieren des Authentifizierungstokens. Bitte authentifizieren Sie sich erneut."
-        },
-        "lock_failed": {
-            "message": "Gerät konnte nicht gesperrt werden. Das Gerät ist möglicherweise offline oder es liegt ein vorübergehendes Verbindungsproblem vor. Bitte versuchen Sie es erneut."
-        },
-        "unlock_failed": {
-            "message": "Gerät konnte nicht entsperrt werden. Das Gerät ist möglicherweise offline oder es liegt ein vorübergehendes Verbindungsproblem vor. Bitte versuchen Sie es erneut."
-        },
-        "switch_on_failed": {
-            "message": "Einstellung konnte nicht aktiviert werden. Bitte versuchen Sie es erneut."
-        },
-        "switch_off_failed": {
-            "message": "Einstellung konnte nicht deaktiviert werden. Bitte versuchen Sie es erneut."
-        },
-        "device_offline": {
-            "message": "Das Gerät scheint offline zu sein. Bitte überprüfen Sie, ob das Schloss Strom hat und mit Ihrem WLAN-Netzwerk verbunden ist."
-        },
-        "api_error": {
-            "message": "Bei der Kommunikation mit dem Kwikset-Dienst ist ein Fehler aufgetreten. Bitte versuchen Sie es später erneut."
-        },
-        "websocket_subscription_failed": {
-            "message": "Real-time event subscription failed for {email}. Falling back to polling."
-        },
-        "edit_access_code_failed": {
-            "message": "Failed to edit access code on the lock. The device may be offline or the slot may be invalid. Please try again."
-        },
-        "create_access_code_failed": {
-            "message": "Failed to create access code on the lock. The device may be offline or the code may be invalid. Please try again."
-        },
-        "disable_access_code_failed": {
-            "message": "Failed to disable access code. The device may be offline or the slot may be invalid. Please try again."
-        },
-        "enable_access_code_failed": {
-            "message": "Failed to enable access code. The device may be offline or the slot may be invalid. Please try again."
-        },
-        "delete_access_code_failed": {
-            "message": "Failed to delete access code. The device may be offline or the slot may be invalid. Please try again."
-        },
-        "delete_all_access_codes_failed": {
-            "message": "Failed to delete all access codes. The device may be offline. Please try again."
-        },
-        "device_not_found": {
-            "message": "Device not found: {device_id}. Please verify the device ID is correct."
-        },
-        "device_not_kwikset": {
-            "message": "Device {device_id} is not a Kwikset lock device."
-        },
-        "device_not_loaded": {
-            "message": "Device {device_id} is not currently loaded. The integration may need to be reloaded."
-        },
-        "invalid_schedule_params": {
-            "message": "Invalid schedule parameters. Date range schedules require start_date and end_date. Weekly schedules require days_of_week."
-        },
-        "access_code_not_tracked": {
-            "message": "Access code at slot {slot} was not created through Home Assistant and no code was provided. Provide the code, name, and schedule_type fields to disable or enable codes not managed by HA."
-        },
-        "cannot_delete_last_access_code": {
-            "message": "Der letzte Zugangscode kann nicht gelöscht werden. Jedes Schloss muss mindestens einen Zugangscode haben. Fügen Sie einen weiteren Code hinzu, bevor Sie diesen löschen."
-        },
-        "cannot_delete_all_access_codes": {
-            "message": "Alle Zugangscodes können nicht gelöscht werden. Jedes Schloss muss mindestens einen Zugangscode haben. Verwenden Sie den Dienst zum Löschen einzelner Zugangscodes."
-        },
-        "invite_user_failed": {
-            "message": "Failed to invite user. Please check the email address and try again."
-        },
-        "update_user_failed": {
-            "message": "Failed to update user. The user may not exist or there may be a connectivity issue. Please try again."
-        },
-        "delete_user_failed": {
-            "message": "Failed to remove user. The user may not exist or there may be a connectivity issue. Please try again."
-        },
-        "list_users_failed": {
-            "message": "Failed to retrieve user list. Please check your connection and try again."
-        },
-        "config_entry_not_found": {
-            "message": "Config entry not found. Please verify the config entry ID is correct."
-        },
-        "config_entry_not_loaded": {
-            "message": "Config entry is not loaded. The integration may need to be reloaded."
-        },
-        "missing_date_range_fields": {
-            "message": "Date range access requires both start_date and end_date to be provided."
-        },
-        "missing_weekly_fields": {
-            "message": "Weekly access requires start_time, end_time, and days to be provided."
-        },
-        "set_autolock_failed": {
-            "message": "Failed to update auto-lock settings. The device may be offline. Please try again."
-        },
-        "lock_offline": {
-            "message": "The lock is offline. Check its batteries and connection, then try again."
-        }
-    },
-    "issues": {
-        "device_offline": {
-            "title": "Gerät offline: {device_name}",
-            "description": "Das Schloss **{device_name}** scheint offline zu sein. Dies könnte folgende Ursachen haben:\n\n- Niedriger Batteriestand\n- WLAN-Verbindungsprobleme\n- Gerät außer Reichweite\n\nBitte überprüfen Sie das Gerät und stellen Sie sicher, dass es Strom und WLAN-Verbindung hat."
-        },
-        "auth_failed": {
-            "title": "Authentifizierung erforderlich",
-            "description": "Die Kwikset-Integration muss sich erneut authentifizieren. Gehen Sie zu **Einstellungen → Geräte & Dienste → Kwikset** und klicken Sie auf **Neu konfigurieren**, um Ihre Anmeldedaten zu aktualisieren."
-        },
-        "auth_expired": {
-            "title": "Authentifizierung abgelaufen: {entry_title}",
-            "fix_flow": {
-                "step": {
-                    "confirm": {
-                        "title": "Kwikset erneut authentifizieren",
-                        "description": "Die Authentifizierungstoken für die Kwikset-Integration (**{entry_title}**) sind abgelaufen und müssen aktualisiert werden.\n\nDies geschieht normalerweise, wenn:\n- Die Token nach einer langen Zeit natürlich abgelaufen sind\n- Das Passwort in der Kwikset-App geändert wurde\n- Das Konto von einem anderen Gerät abgemeldet wurde\n\nKlicken Sie auf **Absenden**, um den Neuauthentifizierungsvorgang zu starten."
-                    }
-                }
-            }
-        }
+    "abort": {
+      "already_configured": "Dieses Zuhause ist bereits hinzugefügt.",
+      "no_available_homes": "Alle Zuhause dieses Kontos sind bereits hinzugefügt.",
+      "wrong_account": "Dieses Konto hat keinen Zugriff auf das Zuhause dieses Eintrags. Melde dich mit einem Konto an, das Zugriff hat."
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Kwikset-Optionen",
+        "data": {
+          "refresh_interval": "Aktualisierungsintervall"
+        },
+        "data_description": {
+          "refresh_interval": "Wie oft die Kwikset-Cloud nach Schlossänderungen gefragt wird, während Live-Updates neu verbinden, in Sekunden (30 bis 900)."
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "connectivity": {
+        "name": "Konnektivität"
+      },
+      "door": {
+        "name": "Tür"
+      }
+    },
+    "button": {
+      "refresh_lock_status": {
+        "name": "Schlossstatus aktualisieren"
+      }
+    },
+    "event": {
+      "lock_event": {
+        "name": "Schlossereignis",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "locked": "Verriegelt",
+              "unlocked": "Entriegelt",
+              "jammed": "Blockiert"
+            }
+          },
+          "method_short": {
+            "name": "Methode",
+            "state": {
+              "manual": "Manuell",
+              "keypad": "Tastenfeld",
+              "app": "App",
+              "unknown": "Unbekannt"
+            }
+          }
+        }
+      }
+    },
+    "select": {
+      "autolock_delay": {
+        "name": "Verzögerung der automatischen Verriegelung",
+        "state": {
+          "15": "15 Sekunden",
+          "30": "30 Sekunden",
+          "60": "1 Minute",
+          "180": "3 Minuten",
+          "300": "5 Minuten",
+          "600": "10 Minuten",
+          "1500": "25 Minuten"
+        }
+      },
+      "keypad_brightness": {
+        "name": "Tastenfeldhelligkeit",
+        "state": {
+          "dim": "Gedimmt",
+          "normal": "Normal",
+          "bright": "Hell"
+        }
+      }
+    },
+    "sensor": {
+      "battery": {
+        "name": "Batterie"
+      },
+      "last_lock_event": {
+        "name": "Letztes Schlossereignis"
+      },
+      "last_lock_user": {
+        "name": "Letzter Schlossbenutzer"
+      },
+      "last_lock_method": {
+        "name": "Letzte Schlossmethode"
+      },
+      "last_lock_category": {
+        "name": "Letzte Schlosskategorie"
+      },
+      "access_code_count": {
+        "name": "Zugangscodes"
+      },
+      "home_user_count": {
+        "name": "Geteilte Benutzer"
+      }
+    },
+    "switch": {
+      "led_switch": {
+        "name": "LED"
+      },
+      "audio_switch": {
+        "name": "Ton"
+      },
+      "secure_screen_switch": {
+        "name": "Sicherer Bildschirm"
+      },
+      "autolock_switch": {
+        "name": "Automatische Verriegelung"
+      },
+      "secure_mode_switch": {
+        "name": "Sicherheitsmodus"
+      },
+      "double_tap_switch": {
+        "name": "Doppeltippen"
+      }
+    }
+  },
+  "exceptions": {
+    "reauth_required": {
+      "message": "Kwikset akzeptiert die gespeicherte Anmeldung nicht mehr. Melde dich erneut an."
+    },
+    "cannot_connect": {
+      "message": "Die Kwikset-Cloud ist nicht erreichbar."
+    },
+    "api_error": {
+      "message": "Die Kwikset-Cloud hat einen Fehler gemeldet: {error}"
+    },
+    "command_failed": {
+      "message": "Das Schloss hat den Befehl abgelehnt: {reason}"
+    },
+    "device_not_found": {
+      "message": "{device_id} ist kein Schloss eines Kwikset-Zuhauses."
+    },
+    "config_entry_not_found": {
+      "message": "{config_entry_id} ist kein Kwikset-Zuhause."
+    },
+    "config_entry_not_loaded": {
+      "message": "Das Zuhause {title} ist nicht geladen. Prüfe die Integration und versuche es erneut."
+    },
+    "invalid_access_code_name": {
+      "message": "Der Name eines Zugangscodes muss {min} bis {max} Zeichen lang sein."
+    },
+    "missing_schedule_dates": {
+      "message": "Ein Zeitraum braucht ein Start- und ein Enddatum."
+    },
+    "missing_schedule_start_date": {
+      "message": "Ein einmaliger 24-Stunden-Code braucht ein Startdatum."
+    },
+    "missing_schedule_days": {
+      "message": "Ein wöchentlicher Code braucht mindestens einen Wochentag."
+    },
+    "missing_access_time_weekly": {
+      "message": "Eine wöchentliche Zugriffszeit braucht eine Startzeit, eine Endzeit und mindestens einen Tag."
+    },
+    "access_time_ends_before_start": {
+      "message": "Ein Zeitraum kann nicht vor seinem Beginn enden."
+    },
+    "schedule_ends_before_start": {
+      "message": "Der Beginn eines Zeitplans muss vor seinem Ende liegen."
+    },
+    "schedule_year_out_of_range": {
+      "message": "Die Daten eines Zeitplans müssen in den Jahren {first} bis {last} liegen."
+    },
+    "no_free_slot": {
+      "message": "Jeder Platz des Schlosses ist belegt. Lösche zuerst einen Code."
+    },
+    "slot_occupied": {
+      "message": "Platz {slot} ist bereits belegt. Bearbeite den Code oder wähle einen anderen Platz."
+    },
+    "access_code_not_recorded": {
+      "message": "Home Assistant kennt die PIN des Zugangscodes auf Platz {slot} nicht. Gib den Code an."
+    },
+    "cannot_delete_last_access_code": {
+      "message": "Ein Schloss muss mindestens einen Zugangscode behalten. Füge zuerst einen weiteren hinzu."
+    },
+    "lock_status_refresh_skipped": {
+      "message": "Der Schlossstatus wurde vor weniger als {minutes} Minuten angefordert; versuche es später erneut."
+    },
+    "autolock_state_unknown": {
+      "message": "Das Schloss hat nicht gemeldet, ob die automatische Verriegelung aktiv ist, daher wurde die Verzögerung nicht gesendet. Versuche es erneut, sobald es sie meldet."
+    },
+    "access_code_too_similar": {
+      "message": "Diese PIN entspricht dem Zugangscode auf Platz {slot} oder beginnt mit denselben 4 Ziffern. Wähle eine andere PIN."
+    }
+  },
+  "services": {
+    "create_access_code": {
+      "name": "Zugangscode erstellen",
+      "description": "Stores a new Access code on a Lock and records it, PIN included, since the cloud can't read a code back.",
+      "fields": {
+        "device_id": {
+          "name": "Schloss",
+          "description": "The Lock that holds the Access code."
+        },
+        "code": {
+          "name": "Code",
+          "description": "The PIN: 4 to 8 digits, not starting with 999999."
+        },
+        "name": {
+          "name": "Name",
+          "description": "2 to 14 characters, such as Dog walker."
+        },
+        "schedule_type": {
+          "name": "Zeitplantyp",
+          "description": "When the code works."
+        },
+        "slot": {
+          "name": "Platz",
+          "description": "Where on the Lock to store the code, 1 to 250. Leave it out, or give 0, for the lowest free Slot."
+        },
+        "start_time": {
+          "name": "Startzeit",
+          "description": "When the code starts working each day (weekly) or on the start date. Defaults to 00:00."
+        },
+        "end_time": {
+          "name": "Endzeit",
+          "description": "When the code stops working each day (weekly) or on the end date. Defaults to 23:59."
+        },
+        "start_date": {
+          "name": "Startdatum",
+          "description": "The first day of a date range, or the day a one-time 24-hour code starts. Needed for both."
+        },
+        "end_date": {
+          "name": "Enddatum",
+          "description": "The last day of a date range. Needed for a date range."
+        },
+        "days_of_week": {
+          "name": "Wochentage",
+          "description": "The days a weekly code works. Needed for a weekly code."
+        }
+      }
+    },
+    "edit_access_code": {
+      "name": "Zugangscode bearbeiten",
+      "description": "Replaces the PIN, name and schedule of the Access code in a Slot, and turns it on.",
+      "fields": {
+        "device_id": {
+          "name": "Schloss",
+          "description": "The Lock that holds the Access code."
+        },
+        "code": {
+          "name": "Code",
+          "description": "The PIN: 4 to 8 digits, not starting with 999999."
+        },
+        "name": {
+          "name": "Name",
+          "description": "2 to 14 characters, such as Dog walker."
+        },
+        "schedule_type": {
+          "name": "Zeitplantyp",
+          "description": "When the code works."
+        },
+        "slot": {
+          "name": "Platz",
+          "description": "Where on the Lock the code is stored, 1 to 250."
+        },
+        "start_time": {
+          "name": "Startzeit",
+          "description": "When the code starts working each day (weekly) or on the start date. Defaults to 00:00."
+        },
+        "end_time": {
+          "name": "Endzeit",
+          "description": "When the code stops working each day (weekly) or on the end date. Defaults to 23:59."
+        },
+        "start_date": {
+          "name": "Startdatum",
+          "description": "The first day of a date range, or the day a one-time 24-hour code starts. Needed for both."
+        },
+        "end_date": {
+          "name": "Enddatum",
+          "description": "The last day of a date range. Needed for a date range."
+        },
+        "days_of_week": {
+          "name": "Wochentage",
+          "description": "The days a weekly code works. Needed for a weekly code."
+        }
+      }
+    },
+    "enable_access_code": {
+      "name": "Zugangscode aktivieren",
+      "description": "Turns on the Access code in a Slot, sending its recorded PIN, name and schedule unless the action gives them.",
+      "fields": {
+        "device_id": {
+          "name": "Schloss",
+          "description": "The Lock that holds the Access code."
+        },
+        "slot": {
+          "name": "Platz",
+          "description": "Where on the Lock the code is stored, 1 to 250."
+        },
+        "code": {
+          "name": "Code",
+          "description": "The PIN. Needed only for a code with no PIN on record, such as one created in the Kwikset app."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Replaces the recorded name."
+        },
+        "schedule_type": {
+          "name": "Zeitplantyp",
+          "description": "Replaces the recorded schedule; give its dates, times or days too."
+        },
+        "start_time": {
+          "name": "Startzeit",
+          "description": "When the code starts working each day (weekly) or on the start date. Defaults to 00:00."
+        },
+        "end_time": {
+          "name": "Endzeit",
+          "description": "When the code stops working each day (weekly) or on the end date. Defaults to 23:59."
+        },
+        "start_date": {
+          "name": "Startdatum",
+          "description": "The first day of a date range, or the day a one-time 24-hour code starts. Needed for both."
+        },
+        "end_date": {
+          "name": "Enddatum",
+          "description": "The last day of a date range. Needed for a date range."
+        },
+        "days_of_week": {
+          "name": "Wochentage",
+          "description": "The days a weekly code works. Needed for a weekly code."
+        }
+      }
+    },
+    "disable_access_code": {
+      "name": "Zugangscode deaktivieren",
+      "description": "Turns off the Access code in a Slot without deleting it, sending its recorded PIN, name and schedule unless the action gives them.",
+      "fields": {
+        "device_id": {
+          "name": "Schloss",
+          "description": "The Lock that holds the Access code."
+        },
+        "slot": {
+          "name": "Platz",
+          "description": "Where on the Lock the code is stored, 1 to 250."
+        },
+        "code": {
+          "name": "Code",
+          "description": "The PIN. Needed only for a code with no PIN on record, such as one created in the Kwikset app."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Replaces the recorded name."
+        },
+        "schedule_type": {
+          "name": "Zeitplantyp",
+          "description": "Replaces the recorded schedule; give its dates, times or days too."
+        },
+        "start_time": {
+          "name": "Startzeit",
+          "description": "When the code starts working each day (weekly) or on the start date. Defaults to 00:00."
+        },
+        "end_time": {
+          "name": "Endzeit",
+          "description": "When the code stops working each day (weekly) or on the end date. Defaults to 23:59."
+        },
+        "start_date": {
+          "name": "Startdatum",
+          "description": "The first day of a date range, or the day a one-time 24-hour code starts. Needed for both."
+        },
+        "end_date": {
+          "name": "Enddatum",
+          "description": "The last day of a date range. Needed for a date range."
+        },
+        "days_of_week": {
+          "name": "Wochentage",
+          "description": "The days a weekly code works. Needed for a weekly code."
+        }
+      }
+    },
+    "delete_access_code": {
+      "name": "Zugangscode löschen",
+      "description": "Deletes the Access code in a Slot. A Lock always keeps at least one code.",
+      "fields": {
+        "device_id": {
+          "name": "Schloss",
+          "description": "The Lock that holds the Access code."
+        },
+        "slot": {
+          "name": "Platz",
+          "description": "Where on the Lock the code is stored, 1 to 250."
+        }
+      }
+    },
+    "list_access_codes": {
+      "name": "Zugangscodes auflisten",
+      "description": "Lists the Access codes recorded for a Lock, those created in Home Assistant and those found from the Kwikset app, without their PINs.",
+      "fields": {
+        "device_id": {
+          "name": "Schloss",
+          "description": "The Lock that holds the Access code."
+        }
+      }
+    },
+    "get_history": {
+      "name": "Verlauf abrufen",
+      "description": "Returns a lock's latest events as the Kwikset app lists them, newest first: what happened, how, who did it and when.",
+      "fields": {
+        "device_id": {
+          "name": "Schloss",
+          "description": "The lock whose history to read."
+        },
+        "count": {
+          "name": "Anzahl",
+          "description": "How many of the latest events to return, from 1 to 200."
+        }
+      }
+    },
+    "invite_user": {
+      "name": "Benutzer einladen",
+      "description": "Shares the home with someone, as an admin or as a member of the chosen locks.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Zuhause",
+          "description": "The Kwikset home, by its config entry."
+        },
+        "email": {
+          "name": "E-Mail",
+          "description": "The email address of the Kwikset account to share the home with."
+        },
+        "access_level": {
+          "name": "Zugriffsstufe",
+          "description": "An admin may use every lock at any time; a member only the allowed locks, within the access time."
+        },
+        "nickname": {
+          "name": "Spitzname",
+          "description": "The name the home's users see for them."
+        },
+        "allowed_devices": {
+          "name": "Erlaubte Schlösser",
+          "description": "The locks a member may use. An admin may use every lock, so this is ignored for one."
+        },
+        "access_time_type": {
+          "name": "Zugriffszeit",
+          "description": "When a member may use the locks: a fixed date range, or the same hours on chosen days each week. Leave it empty for any time."
+        },
+        "start_date": {
+          "name": "Startdatum",
+          "description": "For a date range: the first day of access."
+        },
+        "end_date": {
+          "name": "Enddatum",
+          "description": "For a date range: the day access ends."
+        },
+        "start_time": {
+          "name": "Startzeit",
+          "description": "For a weekly schedule: when access starts each day."
+        },
+        "end_time": {
+          "name": "Endzeit",
+          "description": "For a weekly schedule: when access ends each day."
+        },
+        "days": {
+          "name": "Tage",
+          "description": "For a weekly schedule: the days of the week with access."
+        }
+      }
+    },
+    "update_user": {
+      "name": "Benutzer aktualisieren",
+      "description": "Changes the access level, locks and, if given, access time of someone the home is shared with.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Zuhause",
+          "description": "The Kwikset home, by its config entry."
+        },
+        "email": {
+          "name": "E-Mail",
+          "description": "The email address of the shared user to change."
+        },
+        "access_level": {
+          "name": "Zugriffsstufe",
+          "description": "An admin may use every lock at any time; a member only the allowed locks, within the access time."
+        },
+        "allowed_devices": {
+          "name": "Erlaubte Schlösser",
+          "description": "The locks a member may use. An admin may use every lock, so this is ignored for one."
+        },
+        "access_time_type": {
+          "name": "Zugriffszeit",
+          "description": "When a member may use the locks from now on: a fixed date range, or the same hours on chosen days each week. Leave it empty to keep the current one."
+        },
+        "start_date": {
+          "name": "Startdatum",
+          "description": "For a date range: the first day of access."
+        },
+        "end_date": {
+          "name": "Enddatum",
+          "description": "For a date range: the day access ends."
+        },
+        "start_time": {
+          "name": "Startzeit",
+          "description": "For a weekly schedule: when access starts each day."
+        },
+        "end_time": {
+          "name": "Endzeit",
+          "description": "For a weekly schedule: when access ends each day."
+        },
+        "days": {
+          "name": "Tage",
+          "description": "For a weekly schedule: the days of the week with access."
+        }
+      }
+    },
+    "delete_user": {
+      "name": "Benutzer löschen",
+      "description": "Stops sharing the home with someone.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Zuhause",
+          "description": "The Kwikset home, by its config entry."
+        },
+        "email": {
+          "name": "E-Mail",
+          "description": "The email address of the shared user to remove."
+        }
+      }
+    },
+    "list_users": {
+      "name": "Benutzer auflisten",
+      "description": "Lists everyone the home is shared with, with their access level.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Zuhause",
+          "description": "The Kwikset home, by its config entry."
+        }
+      }
+    },
+    "set_autolock": {
+      "name": "Automatische Verriegelung setzen",
+      "description": "Deprecated: use the lock's Auto-lock switch and Auto-lock delay select instead. Turns auto-lock on or off on a lock, and sets how long it waits before locking itself.",
+      "fields": {
+        "device_id": {
+          "name": "Schloss",
+          "description": "The lock to change."
+        },
+        "enabled": {
+          "name": "Aktiviert",
+          "description": "Turn auto-lock on or off."
+        },
+        "delay": {
+          "name": "Verzögerung",
+          "description": "How long the lock waits before locking itself. Turning on: 30 seconds if not given. Turning off: the lock keeps its own delay if not given."
+        }
+      }
+    }
+  },
+  "selector": {
+    "schedule_type": {
+      "options": {
+        "all_day": "Immer",
+        "date_range": "Zeitraum",
+        "weekly": "Wöchentlich",
+        "one_time_unlimited": "Einmalig, ohne Zeitlimit",
+        "one_time_24_hour": "Einmalig, für 24 Stunden"
+      }
+    },
+    "days_of_week": {
+      "options": {
+        "sunday": "Sonntag",
+        "monday": "Montag",
+        "tuesday": "Dienstag",
+        "wednesday": "Mittwoch",
+        "thursday": "Donnerstag",
+        "friday": "Freitag",
+        "saturday": "Samstag"
+      }
+    },
+    "access_level": {
+      "options": {
+        "member": "Mitglied",
+        "admin": "Administrator"
+      }
+    },
+    "access_time_type": {
+      "options": {
+        "date_range": "Zeitraum",
+        "weekly": "Wöchentlich"
+      }
+    },
+    "autolock_delay": {
+      "options": {
+        "15": "15 Sekunden",
+        "30": "30 Sekunden",
+        "60": "1 Minute",
+        "180": "3 Minuten",
+        "300": "5 Minuten",
+        "600": "10 Minuten",
+        "1500": "25 Minuten"
+      }
+    }
+  },
+  "issues": {
+    "deprecated_set_autolock": {
+      "title": "Die Aktion „Automatische Verriegelung setzen“ ist veraltet",
+      "description": "The `kwikset.set_autolock` action will be removed in {version}. Update your scripts and automations to use each lock's Auto-lock switch (`switch.turn_on` / `switch.turn_off`) and Auto-lock delay select (`select.select_option`) instead, then restart Home Assistant to clear this issue."
+    }
+  }
 }

@@ -1,0 +1,19 @@
+{
+  "request": {
+    "method": "PATCH",
+    "path": "devices/device-0001/status",
+    "json": {
+      "action": "lock",
+      "source": "{\"name\":\"Name12\",\"device\":\"apikwik\"}"
+    }
+  },
+  "ok": true,
+  "body": {
+    "data": [
+      {
+        "lastupdatestatus": 1797430405
+      }
+    ],
+    "total": 1
+  }
+}

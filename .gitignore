@@ -46,6 +46,7 @@ htmlcov/
 .cache
 nosetests.xml
 coverage.xml
+coverage.json
 *.cover
 *.py,cover
 .hypothesis/
@@ -135,3 +136,5 @@ dmypy.json
 .github/instructions/
 .github/prompts/
 .github/apks/
+# Worktrees made by script/worktree.sh
+.worktrees/

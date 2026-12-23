@@ -1,0 +1,67 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "homes/home-0001/sharedusers"
+  },
+  "ok": true,
+  "body": {
+    "data": [
+      {
+        "sharedwithname": "Name3",
+        "sharedbyname": "Name1",
+        "useraccesslevel": "Member",
+        "useraccesslevelstatus": "Enabled",
+        "email": "user3@example.com",
+        "alloweddevices": [
+          "device-0001"
+        ],
+        "accesstime": {}
+      },
+      {
+        "sharedwithname": "Name4",
+        "sharedbyname": "Name1",
+        "useraccesslevel": "Member",
+        "useraccesslevelstatus": "Enabled",
+        "email": "user4@example.com",
+        "alloweddevices": [
+          "device-0001"
+        ],
+        "accesstime": {}
+      },
+      {
+        "sharedwithname": "Name5",
+        "sharedbyname": "Name1",
+        "useraccesslevel": "Member",
+        "useraccesslevelstatus": "Enabled",
+        "email": "user5@example.com",
+        "alloweddevices": [
+          "device-0001"
+        ],
+        "accesstime": {}
+      },
+      {
+        "sharedwithname": "Name1",
+        "sharedbyname": "Name1",
+        "useraccesslevel": "Member",
+        "useraccesslevelstatus": "Enabled",
+        "email": "user6@example.com",
+        "alloweddevices": [
+          "device-0001"
+        ],
+        "accesstime": {}
+      },
+      {
+        "sharedwithname": "Name6",
+        "sharedbyname": "Name1",
+        "useraccesslevel": "Member",
+        "useraccesslevelstatus": "Enabled",
+        "email": "user7@example.com",
+        "alloweddevices": [
+          "device-0001"
+        ],
+        "accesstime": {}
+      }
+    ],
+    "total": 5
+  }
+}

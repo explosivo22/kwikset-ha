@@ -1,0 +1,19 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "devices/device-0001/accesscode",
+    "json": {
+      "message": "(not kept: it holds the throwaway code)"
+    }
+  },
+  "ok": true,
+  "body": {
+    "data": [
+      {
+        "token": "REDACTED-TOKEN-1",
+        "lastupdatestatus": 1797889941
+      }
+    ],
+    "total": 1
+  }
+}

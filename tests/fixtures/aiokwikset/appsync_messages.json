@@ -1,0 +1,504 @@
+[
+  {
+    "after_s": 0.2,
+    "message": {
+      "type": "connection_ack",
+      "payload": {
+        "connectionTimeoutMs": 300000
+      }
+    }
+  },
+  {
+    "after_s": 0.2,
+    "message": {
+      "type": "ka"
+    }
+  },
+  {
+    "after_s": 0.3,
+    "message": {
+      "id": "f994baed-4aa4-4b77-ae3d-7532060bfc23",
+      "type": "start_ack"
+    }
+  },
+  {
+    "after_s": 0.3,
+    "message": {
+      "id": "ca2ef25b-3b0f-4c8b-bd53-b57c9eba9974",
+      "type": "start_ack"
+    }
+  },
+  {
+    "after_s": 0.3,
+    "message": {
+      "id": "30ad9acf-42df-470b-be1c-033cea5ae205",
+      "type": "start_ack"
+    }
+  },
+  {
+    "after_s": 15.5,
+    "message": {
+      "id": "ca2ef25b-3b0f-4c8b-bd53-b57c9eba9974",
+      "type": "data",
+      "payload": {
+        "data": {
+          "onManageDevice": {
+            "__typename": "Device",
+            "email": "user1@example.com",
+            "operationtype": "SyncAccessCode",
+            "deviceid": "device-0001",
+            "devicename": null,
+            "batterypercentage": null,
+            "firmwareversion": null,
+            "devicestatus": null,
+            "batterystate": null,
+            "issyncsuccess": true,
+            "failurereason": null,
+            "autolockstate": null,
+            "autolockdelay": null,
+            "audiostatus": null,
+            "devicetimezone": null,
+            "doubletapstatus": null,
+            "sku": null,
+            "securemodeenabled": null,
+            "securemodeactive": null,
+            "productfamily": null,
+            "securescreenstatus": null,
+            "locktamperstate": null,
+            "lockmqresponse": "REDACTED-TOKEN-1,03011E,11",
+            "ledstatus": null,
+            "modelnumber": null,
+            "eventtype": null,
+            "connectivitystatus": null,
+            "lastupdatestatus": null,
+            "isdoorstatusenabled": null,
+            "doorstatusfrequency": null,
+            "accesscodecrc": null,
+            "accesscodesixtyfour": null,
+            "accesscodeeight": null,
+            "accesscodebyindex": null,
+            "doorsettings": null,
+            "doorposition": null,
+            "dooropenedtime": null,
+            "lockopmode": null,
+            "lockopstate": null,
+            "lockopmodehex": null,
+            "lockopstatehex": null,
+            "batterystatushex": null,
+            "batterytypehex": null,
+            "proxyeventstatushex": null,
+            "brightness": null
+          }
+        }
+      }
+    }
+  },
+  {
+    "after_s": 61.3,
+    "message": {
+      "type": "ka"
+    }
+  },
+  {
+    "after_s": 122.4,
+    "message": {
+      "type": "ka"
+    }
+  },
+  {
+    "after_s": 183.6,
+    "message": {
+      "type": "ka"
+    }
+  },
+  {
+    "after_s": 244.7,
+    "message": {
+      "type": "ka"
+    }
+  },
+  {
+    "after_s": 305.9,
+    "message": {
+      "type": "ka"
+    }
+  },
+  {
+    "after_s": 323.6,
+    "message": {
+      "id": "ca2ef25b-3b0f-4c8b-bd53-b57c9eba9974",
+      "type": "data",
+      "payload": {
+        "data": {
+          "onManageDevice": {
+            "__typename": "Device",
+            "email": "user1@example.com",
+            "operationtype": "SyncAccessCode",
+            "deviceid": "device-0001",
+            "devicename": null,
+            "batterypercentage": null,
+            "firmwareversion": null,
+            "devicestatus": null,
+            "batterystate": null,
+            "issyncsuccess": false,
+            "failurereason": "TIMEOUT",
+            "autolockstate": null,
+            "autolockdelay": null,
+            "audiostatus": null,
+            "devicetimezone": null,
+            "doubletapstatus": null,
+            "sku": null,
+            "securemodeenabled": null,
+            "securemodeactive": null,
+            "productfamily": null,
+            "securescreenstatus": null,
+            "locktamperstate": null,
+            "lockmqresponse": "REDACTED-TOKEN-2,05011E",
+            "ledstatus": null,
+            "modelnumber": null,
+            "eventtype": null,
+            "connectivitystatus": null,
+            "lastupdatestatus": null,
+            "isdoorstatusenabled": null,
+            "doorstatusfrequency": null,
+            "accesscodecrc": null,
+            "accesscodesixtyfour": null,
+            "accesscodeeight": null,
+            "accesscodebyindex": null,
+            "doorsettings": null,
+            "doorposition": null,
+            "dooropenedtime": null,
+            "lockopmode": null,
+            "lockopstate": null,
+            "lockopmodehex": null,
+            "lockopstatehex": null,
+            "batterystatushex": null,
+            "batterytypehex": null,
+            "proxyeventstatushex": null,
+            "brightness": null
+          }
+        }
+      }
+    }
+  },
+  {
+    "after_s": 323.7,
+    "message": {
+      "id": "ca2ef25b-3b0f-4c8b-bd53-b57c9eba9974",
+      "type": "data",
+      "payload": {
+        "data": {
+          "onManageDevice": {
+            "__typename": "Device",
+            "email": "user1@example.com",
+            "operationtype": "SyncAccessCode",
+            "deviceid": "device-0001",
+            "devicename": null,
+            "batterypercentage": null,
+            "firmwareversion": null,
+            "devicestatus": null,
+            "batterystate": null,
+            "issyncsuccess": false,
+            "failurereason": "TIMEOUT",
+            "autolockstate": null,
+            "autolockdelay": null,
+            "audiostatus": null,
+            "devicetimezone": null,
+            "doubletapstatus": null,
+            "sku": null,
+            "securemodeenabled": null,
+            "securemodeactive": null,
+            "productfamily": null,
+            "securescreenstatus": null,
+            "locktamperstate": null,
+            "lockmqresponse": "REDACTED-TOKEN-3,05011E",
+            "ledstatus": null,
+            "modelnumber": null,
+            "eventtype": null,
+            "connectivitystatus": null,
+            "lastupdatestatus": null,
+            "isdoorstatusenabled": null,
+            "doorstatusfrequency": null,
+            "accesscodecrc": null,
+            "accesscodesixtyfour": null,
+            "accesscodeeight": null,
+            "accesscodebyindex": null,
+            "doorsettings": null,
+            "doorposition": null,
+            "dooropenedtime": null,
+            "lockopmode": null,
+            "lockopstate": null,
+            "lockopmodehex": null,
+            "lockopstatehex": null,
+            "batterystatushex": null,
+            "batterytypehex": null,
+            "proxyeventstatushex": null,
+            "brightness": null
+          }
+        }
+      }
+    }
+  },
+  {
+    "after_s": 323.7,
+    "message": {
+      "id": "ca2ef25b-3b0f-4c8b-bd53-b57c9eba9974",
+      "type": "data",
+      "payload": {
+        "data": {
+          "onManageDevice": {
+            "__typename": "Device",
+            "email": "user1@example.com",
+            "operationtype": "SyncAccessCode",
+            "deviceid": "device-0001",
+            "devicename": null,
+            "batterypercentage": null,
+            "firmwareversion": null,
+            "devicestatus": null,
+            "batterystate": null,
+            "issyncsuccess": false,
+            "failurereason": "TIMEOUT",
+            "autolockstate": null,
+            "autolockdelay": null,
+            "audiostatus": null,
+            "devicetimezone": null,
+            "doubletapstatus": null,
+            "sku": null,
+            "securemodeenabled": null,
+            "securemodeactive": null,
+            "productfamily": null,
+            "securescreenstatus": null,
+            "locktamperstate": null,
+            "lockmqresponse": "80653173,051E",
+            "ledstatus": null,
+            "modelnumber": null,
+            "eventtype": null,
+            "connectivitystatus": null,
+            "lastupdatestatus": null,
+            "isdoorstatusenabled": null,
+            "doorstatusfrequency": null,
+            "accesscodecrc": null,
+            "accesscodesixtyfour": null,
+            "accesscodeeight": null,
+            "accesscodebyindex": null,
+            "doorsettings": null,
+            "doorposition": null,
+            "dooropenedtime": null,
+            "lockopmode": null,
+            "lockopstate": null,
+            "lockopmodehex": null,
+            "lockopstatehex": null,
+            "batterystatushex": null,
+            "batterytypehex": null,
+            "proxyeventstatushex": null,
+            "brightness": null
+          }
+        }
+      }
+    }
+  },
+  {
+    "after_s": 340.5,
+    "message": {
+      "id": "ca2ef25b-3b0f-4c8b-bd53-b57c9eba9974",
+      "type": "data",
+      "payload": {
+        "data": {
+          "onManageDevice": {
+            "__typename": "Device",
+            "email": "user1@example.com",
+            "operationtype": "UpdateDeviceStatus",
+            "deviceid": "device-0001",
+            "devicename": "Lock 1",
+            "batterypercentage": null,
+            "firmwareversion": null,
+            "devicestatus": "Locked",
+            "batterystate": null,
+            "issyncsuccess": null,
+            "failurereason": null,
+            "autolockstate": null,
+            "autolockdelay": null,
+            "audiostatus": null,
+            "devicetimezone": null,
+            "doubletapstatus": null,
+            "sku": null,
+            "securemodeenabled": null,
+            "securemodeactive": null,
+            "productfamily": null,
+            "securescreenstatus": null,
+            "locktamperstate": null,
+            "lockmqresponse": null,
+            "ledstatus": null,
+            "modelnumber": null,
+            "eventtype": null,
+            "connectivitystatus": null,
+            "lastupdatestatus": null,
+            "isdoorstatusenabled": null,
+            "doorstatusfrequency": null,
+            "accesscodecrc": null,
+            "accesscodesixtyfour": null,
+            "accesscodeeight": null,
+            "accesscodebyindex": null,
+            "doorsettings": null,
+            "doorposition": null,
+            "dooropenedtime": null,
+            "lockopmode": null,
+            "lockopstate": null,
+            "lockopmodehex": null,
+            "lockopstatehex": null,
+            "batterystatushex": null,
+            "batterytypehex": null,
+            "proxyeventstatushex": null,
+            "brightness": null
+          }
+        }
+      }
+    }
+  },
+  {
+    "after_s": 343.5,
+    "message": {
+      "id": "ca2ef25b-3b0f-4c8b-bd53-b57c9eba9974",
+      "type": "data",
+      "payload": {
+        "data": {
+          "onManageDevice": {
+            "__typename": "Device",
+            "email": "user1@example.com",
+            "operationtype": "UpdateDeviceStatus",
+            "deviceid": "device-0001",
+            "devicename": "Lock 1",
+            "batterypercentage": null,
+            "firmwareversion": null,
+            "devicestatus": "Unlocked",
+            "batterystate": null,
+            "issyncsuccess": null,
+            "failurereason": null,
+            "autolockstate": null,
+            "autolockdelay": null,
+            "audiostatus": null,
+            "devicetimezone": null,
+            "doubletapstatus": null,
+            "sku": null,
+            "securemodeenabled": null,
+            "securemodeactive": null,
+            "productfamily": null,
+            "securescreenstatus": null,
+            "locktamperstate": null,
+            "lockmqresponse": null,
+            "ledstatus": null,
+            "modelnumber": null,
+            "eventtype": null,
+            "connectivitystatus": null,
+            "lastupdatestatus": null,
+            "isdoorstatusenabled": null,
+            "doorstatusfrequency": null,
+            "accesscodecrc": null,
+            "accesscodesixtyfour": null,
+            "accesscodeeight": null,
+            "accesscodebyindex": null,
+            "doorsettings": null,
+            "doorposition": null,
+            "dooropenedtime": null,
+            "lockopmode": null,
+            "lockopstate": null,
+            "lockopmodehex": null,
+            "lockopstatehex": null,
+            "batterystatushex": null,
+            "batterytypehex": null,
+            "proxyeventstatushex": null,
+            "brightness": null
+          }
+        }
+      }
+    }
+  },
+  {
+    "after_s": 367.0,
+    "message": {
+      "type": "ka"
+    }
+  },
+  {
+    "after_s": 428.1,
+    "message": {
+      "type": "ka"
+    }
+  },
+  {
+    "after_s": 489.4,
+    "message": {
+      "type": "ka"
+    }
+  },
+  {
+    "after_s": 550.5,
+    "message": {
+      "type": "ka"
+    }
+  },
+  {
+    "after_s": 611.7,
+    "message": {
+      "type": "ka"
+    }
+  },
+  {
+    "after_s": 632.3,
+    "message": {
+      "id": "ca2ef25b-3b0f-4c8b-bd53-b57c9eba9974",
+      "type": "data",
+      "payload": {
+        "data": {
+          "onManageDevice": {
+            "__typename": "Device",
+            "email": "user1@example.com",
+            "operationtype": "SyncAccessCode",
+            "deviceid": "device-0001",
+            "devicename": null,
+            "batterypercentage": null,
+            "firmwareversion": null,
+            "devicestatus": null,
+            "batterystate": null,
+            "issyncsuccess": true,
+            "failurereason": null,
+            "autolockstate": null,
+            "autolockdelay": null,
+            "audiostatus": null,
+            "devicetimezone": null,
+            "doubletapstatus": null,
+            "sku": null,
+            "securemodeenabled": null,
+            "securemodeactive": null,
+            "productfamily": null,
+            "securescreenstatus": null,
+            "locktamperstate": null,
+            "lockmqresponse": "REDACTED-TOKEN-4,,19",
+            "ledstatus": null,
+            "modelnumber": null,
+            "eventtype": null,
+            "connectivitystatus": null,
+            "lastupdatestatus": null,
+            "isdoorstatusenabled": null,
+            "doorstatusfrequency": null,
+            "accesscodecrc": null,
+            "accesscodesixtyfour": null,
+            "accesscodeeight": null,
+            "accesscodebyindex": null,
+            "doorsettings": null,
+            "doorposition": null,
+            "dooropenedtime": null,
+            "lockopmode": null,
+            "lockopstate": null,
+            "lockopmodehex": null,
+            "lockopstatehex": null,
+            "batterystatushex": null,
+            "batterytypehex": null,
+            "proxyeventstatushex": null,
+            "brightness": null
+          }
+        }
+      }
+    }
+  }
+]

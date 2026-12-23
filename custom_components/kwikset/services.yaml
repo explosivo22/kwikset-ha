@@ -1,3 +1,4 @@
+# The Access code actions. Each takes a Lock's device.
 create_access_code:
   fields:
     device_id:
@@ -10,33 +11,29 @@ create_access_code:
       example: "1234"
       selector:
         text:
+          type: password
     name:
       required: true
-      example: "Guest Code"
+      example: "Dog walker"
       selector:
         text:
     schedule_type:
       required: true
       selector:
         select:
+          translation_key: schedule_type
           options:
-            - value: "all_day"
-              label: "All Day"
-            - value: "date_range"
-              label: "Date Range"
-            - value: "weekly"
-              label: "Weekly"
-            - value: "one_time_unlimited"
-              label: "One Time Unlimited"
-            - value: "one_time_24_hour"
-              label: "One Time 24 Hour"
+            - "all_day"
+            - "date_range"
+            - "weekly"
+            - "one_time_unlimited"
+            - "one_time_24_hour"
     slot:
       required: false
-      default: 0
       selector:
         number:
           min: 0
-          max: 255
+          max: 250
           mode: box
     start_time:
       required: false
@@ -59,21 +56,15 @@ create_access_code:
       selector:
         select:
           multiple: true
+          translation_key: days_of_week
           options:
-            - value: "sunday"
-              label: "Sunday"
-            - value: "monday"
-              label: "Monday"
-            - value: "tuesday"
-              label: "Tuesday"
-            - value: "wednesday"
-              label: "Wednesday"
-            - value: "thursday"
-              label: "Thursday"
-            - value: "friday"
-              label: "Friday"
-            - value: "saturday"
-              label: "Saturday"
+            - "sunday"
+            - "monday"
+            - "tuesday"
+            - "wednesday"
+            - "thursday"
+            - "friday"
+            - "saturday"
 
 edit_access_code:
   fields:
@@ -87,32 +78,29 @@ edit_access_code:
       example: "1234"
       selector:
         text:
+          type: password
     name:
       required: true
-      example: "Guest Code"
+      example: "Dog walker"
       selector:
         text:
     schedule_type:
       required: true
       selector:
         select:
+          translation_key: schedule_type
           options:
-            - value: "all_day"
-              label: "All Day"
-            - value: "date_range"
-              label: "Date Range"
-            - value: "weekly"
-              label: "Weekly"
-            - value: "one_time_unlimited"
-              label: "One Time Unlimited"
-            - value: "one_time_24_hour"
-              label: "One Time 24 Hour"
+            - "all_day"
+            - "date_range"
+            - "weekly"
+            - "one_time_unlimited"
+            - "one_time_24_hour"
     slot:
       required: true
       selector:
         number:
-          min: 0
-          max: 255
+          min: 1
+          max: 250
           mode: box
     start_time:
       required: false
@@ -135,97 +123,15 @@ edit_access_code:
       selector:
         select:
           multiple: true
+          translation_key: days_of_week
           options:
-            - value: "sunday"
-              label: "Sunday"
-            - value: "monday"
-              label: "Monday"
-            - value: "tuesday"
-              label: "Tuesday"
-            - value: "wednesday"
-              label: "Wednesday"
-            - value: "thursday"
-              label: "Thursday"
-            - value: "friday"
-              label: "Friday"
-            - value: "saturday"
-              label: "Saturday"
-
-disable_access_code:
-  fields:
-    device_id:
-      required: true
-      selector:
-        device:
-          integration: kwikset
-    slot:
-      required: true
-      selector:
-        number:
-          min: 0
-          max: 255
-          mode: box
-    code:
-      required: false
-      example: "1234"
-      selector:
-        text:
-    name:
-      required: false
-      example: "Guest Code"
-      selector:
-        text:
-    schedule_type:
-      required: false
-      selector:
-        select:
-          options:
-            - value: "all_day"
-              label: "All Day"
-            - value: "date_range"
-              label: "Date Range"
-            - value: "weekly"
-              label: "Weekly"
-            - value: "one_time_unlimited"
-              label: "One Time Unlimited"
-            - value: "one_time_24_hour"
-              label: "One Time 24 Hour"
-    start_time:
-      required: false
-      selector:
-        time:
-    end_time:
-      required: false
-      selector:
-        time:
-    start_date:
-      required: false
-      selector:
-        date:
-    end_date:
-      required: false
-      selector:
-        date:
-    days_of_week:
-      required: false
-      selector:
-        select:
-          multiple: true
-          options:
-            - value: "sunday"
-              label: "Sunday"
-            - value: "monday"
-              label: "Monday"
-            - value: "tuesday"
-              label: "Tuesday"
-            - value: "wednesday"
-              label: "Wednesday"
-            - value: "thursday"
-              label: "Thursday"
-            - value: "friday"
-              label: "Friday"
-            - value: "saturday"
-              label: "Saturday"
+            - "sunday"
+            - "monday"
+            - "tuesday"
+            - "wednesday"
+            - "thursday"
+            - "friday"
+            - "saturday"
 
 enable_access_code:
   fields:
@@ -238,34 +144,31 @@ enable_access_code:
       required: true
       selector:
         number:
-          min: 0
-          max: 255
+          min: 1
+          max: 250
           mode: box
     code:
       required: false
       example: "1234"
       selector:
         text:
+          type: password
     name:
       required: false
-      example: "Guest Code"
+      example: "Dog walker"
       selector:
         text:
     schedule_type:
       required: false
       selector:
         select:
+          translation_key: schedule_type
           options:
-            - value: "all_day"
-              label: "All Day"
-            - value: "date_range"
-              label: "Date Range"
-            - value: "weekly"
-              label: "Weekly"
-            - value: "one_time_unlimited"
-              label: "One Time Unlimited"
-            - value: "one_time_24_hour"
-              label: "One Time 24 Hour"
+            - "all_day"
+            - "date_range"
+            - "weekly"
+            - "one_time_unlimited"
+            - "one_time_24_hour"
     start_time:
       required: false
       selector:
@@ -287,21 +190,82 @@ enable_access_code:
       selector:
         select:
           multiple: true
+          translation_key: days_of_week
           options:
-            - value: "sunday"
-              label: "Sunday"
-            - value: "monday"
-              label: "Monday"
-            - value: "tuesday"
-              label: "Tuesday"
-            - value: "wednesday"
-              label: "Wednesday"
-            - value: "thursday"
-              label: "Thursday"
-            - value: "friday"
-              label: "Friday"
-            - value: "saturday"
-              label: "Saturday"
+            - "sunday"
+            - "monday"
+            - "tuesday"
+            - "wednesday"
+            - "thursday"
+            - "friday"
+            - "saturday"
+
+disable_access_code:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: kwikset
+    slot:
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 250
+          mode: box
+    code:
+      required: false
+      example: "1234"
+      selector:
+        text:
+          type: password
+    name:
+      required: false
+      example: "Dog walker"
+      selector:
+        text:
+    schedule_type:
+      required: false
+      selector:
+        select:
+          translation_key: schedule_type
+          options:
+            - "all_day"
+            - "date_range"
+            - "weekly"
+            - "one_time_unlimited"
+            - "one_time_24_hour"
+    start_time:
+      required: false
+      selector:
+        time:
+    end_time:
+      required: false
+      selector:
+        time:
+    start_date:
+      required: false
+      selector:
+        date:
+    end_date:
+      required: false
+      selector:
+        date:
+    days_of_week:
+      required: false
+      selector:
+        select:
+          multiple: true
+          translation_key: days_of_week
+          options:
+            - "sunday"
+            - "monday"
+            - "tuesday"
+            - "wednesday"
+            - "thursday"
+            - "friday"
+            - "saturday"
 
 delete_access_code:
   fields:
@@ -314,17 +278,9 @@ delete_access_code:
       required: true
       selector:
         number:
-          min: 0
-          max: 255
+          min: 1
+          max: 250
           mode: box
-
-delete_all_access_codes:
-  fields:
-    device_id:
-      required: true
-      selector:
-        device:
-          integration: kwikset
 
 list_access_codes:
   fields:
@@ -334,6 +290,24 @@ list_access_codes:
         device:
           integration: kwikset
 
+# A Lock's history, as the app lists it
+get_history:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: kwikset
+    count:
+      required: false
+      default: 20
+      selector:
+        number:
+          min: 1
+          max: 200
+          mode: box
+
+# The Shared user actions. Each takes a Home's config entry.
 invite_user:
   fields:
     config_entry_id:
@@ -343,21 +317,21 @@ invite_user:
           integration: kwikset
     email:
       required: true
-      example: "guest@example.com"
+      example: "person@example.com"
       selector:
         text:
+          type: email
     access_level:
       required: true
       selector:
         select:
+          translation_key: access_level
           options:
-            - value: "Member"
-              label: "Member"
-            - value: "Admin"
-              label: "Admin"
+            - "member"
+            - "admin"
     nickname:
       required: true
-      example: "Guest User"
+      example: "Alex"
       selector:
         text:
     allowed_devices:
@@ -370,11 +344,10 @@ invite_user:
       required: false
       selector:
         select:
+          translation_key: access_time_type
           options:
-            - value: "date_range"
-              label: "Date Range"
-            - value: "weekly"
-              label: "Weekly"
+            - "date_range"
+            - "weekly"
     start_date:
       required: false
       selector:
@@ -396,21 +369,15 @@ invite_user:
       selector:
         select:
           multiple: true
+          translation_key: days_of_week
           options:
-            - value: "Sun"
-              label: "Sunday"
-            - value: "Mon"
-              label: "Monday"
-            - value: "Tue"
-              label: "Tuesday"
-            - value: "Wed"
-              label: "Wednesday"
-            - value: "Thu"
-              label: "Thursday"
-            - value: "Fri"
-              label: "Friday"
-            - value: "Sat"
-              label: "Saturday"
+            - "sunday"
+            - "monday"
+            - "tuesday"
+            - "wednesday"
+            - "thursday"
+            - "friday"
+            - "saturday"
 
 update_user:
   fields:
@@ -421,18 +388,18 @@ update_user:
           integration: kwikset
     email:
       required: true
-      example: "guest@example.com"
+      example: "person@example.com"
       selector:
         text:
+          type: email
     access_level:
       required: true
       selector:
         select:
+          translation_key: access_level
           options:
-            - value: "Member"
-              label: "Member"
-            - value: "Admin"
-              label: "Admin"
+            - "member"
+            - "admin"
     allowed_devices:
       required: true
       selector:
@@ -443,11 +410,10 @@ update_user:
       required: false
       selector:
         select:
+          translation_key: access_time_type
           options:
-            - value: "date_range"
-              label: "Date Range"
-            - value: "weekly"
-              label: "Weekly"
+            - "date_range"
+            - "weekly"
     start_date:
       required: false
       selector:
@@ -469,21 +435,15 @@ update_user:
       selector:
         select:
           multiple: true
+          translation_key: days_of_week
           options:
-            - value: "Sun"
-              label: "Sunday"
-            - value: "Mon"
-              label: "Monday"
-            - value: "Tue"
-              label: "Tuesday"
-            - value: "Wed"
-              label: "Wednesday"
-            - value: "Thu"
-              label: "Thursday"
-            - value: "Fri"
-              label: "Friday"
-            - value: "Sat"
-              label: "Saturday"
+            - "sunday"
+            - "monday"
+            - "tuesday"
+            - "wednesday"
+            - "thursday"
+            - "friday"
+            - "saturday"
 
 delete_user:
   fields:
@@ -494,9 +454,10 @@ delete_user:
           integration: kwikset
     email:
       required: true
-      example: "guest@example.com"
+      example: "person@example.com"
       selector:
         text:
+          type: email
 
 list_users:
   fields:
@@ -506,6 +467,7 @@ list_users:
         config_entry:
           integration: kwikset
 
+# Deprecated: each Lock's Auto-lock switch and Auto-lock delay select replace it in 0.10.0
 set_autolock:
   fields:
     device_id:
@@ -522,18 +484,12 @@ set_autolock:
       default: "30"
       selector:
         select:
+          translation_key: autolock_delay
           options:
-            - value: "15"
-              label: "15 seconds"
-            - value: "30"
-              label: "30 seconds"
-            - value: "60"
-              label: "1 minute"
-            - value: "180"
-              label: "3 minutes"
-            - value: "300"
-              label: "5 minutes"
-            - value: "600"
-              label: "10 minutes"
-            - value: "1500"
-              label: "25 minutes"
+            - "15"
+            - "30"
+            - "60"
+            - "180"
+            - "300"
+            - "600"
+            - "1500"

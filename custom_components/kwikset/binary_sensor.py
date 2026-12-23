@@ -1,55 +1,64 @@
-"""Support for Kwikset smart lock binary sensors.
-
-Provides a diagnostic connectivity sensor that reports whether the lock itself
-is reachable (powered and connected), as distinct from the Kwikset cloud being
-reachable.  It stays available while the lock is offline so users can see why
-the other entities are unavailable.
-
-Quality Scale: Bronze (has_entity_name, entity_unique_id),
-Silver (parallel_updates), Gold (dynamic_devices).
-"""
-
-from __future__ import annotations
+"""Binary sensors of each Lock."""
 
 from collections.abc import Callable
-from typing import TYPE_CHECKING
+from dataclasses import dataclass
+from typing import Final, override
 
-from homeassistant.components.binary_sensor import BinarySensorDeviceClass
-from homeassistant.components.binary_sensor import BinarySensorEntity
-from homeassistant.components.binary_sensor import BinarySensorEntityDescription
+from aiokwikset import Device, DoorPosition
+
+from homeassistant.components.binary_sensor import (
+    BinarySensorDeviceClass,
+    BinarySensorEntity,
+    BinarySensorEntityDescription,
+)
 from homeassistant.const import EntityCategory
-from homeassistant.core import HomeAssistant
-from homeassistant.core import callback
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import DOMAIN
-from .const import LOGGER
-from .const import PARALLEL_UPDATES as _PARALLEL_UPDATES
-from .entity import KwiksetEntity
+from .coordinator import KwiksetConfigEntry, KwiksetCoordinator, KwiksetLockData
+from .entity import KwiksetEntity, async_add_lock_entities, is_connected
 
-if TYPE_CHECKING:
-    from . import KwiksetConfigEntry
-    from .device import KwiksetDeviceDataUpdateCoordinator
-
-# Silver tier: parallel_updates - serialize API calls to prevent rate limiting
-PARALLEL_UPDATES: int = _PARALLEL_UPDATES
+# Read-only: the coordinator does every read
+PARALLEL_UPDATES = 0
 
 
-class KwiksetBinarySensorEntityDescription(
-    BinarySensorEntityDescription, frozen_or_thawed=True, kw_only=True
-):
-    """Describes a Kwikset binary sensor entity with a value function."""
+@dataclass(frozen=True, kw_only=True)
+class KwiksetBinarySensorEntityDescription(BinarySensorEntityDescription):
+    """Describes a binary sensor of a Lock."""
 
-    value_fn: Callable[[KwiksetDeviceDataUpdateCoordinator], bool]
+    value_fn: Callable[[Device], bool | None]
+    exists_fn: Callable[[Device], bool] = lambda _device: True
+    """Return whether the Lock has the sensor, when its entities are first added."""
+    available_while_offline: bool = False
 
 
-BINARY_SENSOR_DESCRIPTIONS: tuple[KwiksetBinarySensorEntityDescription, ...] = (
+def _door_open(device: Device) -> bool | None:
+    """Return whether the door is open, or None if its sensor can't tell."""
+    match device.door_position:
+        case DoorPosition.OPENED:
+            return True
+        case DoorPosition.CLOSED:
+            return False
+        case _:
+            return None
+
+
+BINARY_SENSORS: Final = (
     KwiksetBinarySensorEntityDescription(
         key="connectivity",
         translation_key="connectivity",
         device_class=BinarySensorDeviceClass.CONNECTIVITY,
         entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda c: c.is_online,
+        value_fn=is_connected,
+        available_while_offline=True,
+    ),
+    KwiksetBinarySensorEntityDescription(
+        key="door",
+        translation_key="door",
+        device_class=BinarySensorDeviceClass.DOOR,
+        value_fn=_door_open,
+        # Only a Lock with a door-position sensor reports one
+        exists_fn=lambda device: device.door_position is not None,
     ),
 )
 
@@ -57,61 +66,38 @@ BINARY_SENSOR_DESCRIPTIONS: tuple[KwiksetBinarySensorEntityDescription, ...] = (
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: KwiksetConfigEntry,
-    async_add_entities: AddEntitiesCallback,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Set up Kwikset binary sensor entities from a config entry.
-
-    Gold tier: dynamic_devices - supports runtime discovery via bus events.
-    """
-    devices = entry.runtime_data.devices
-    known_ids: set[str] = set()
-
-    @callback
-    def _async_add_new_devices() -> None:
-        """Add binary sensor entities for newly discovered devices."""
-        new_ids = set(devices.keys()) - known_ids
-        if not new_ids:
-            return
-
-        async_add_entities(
-            KwiksetBinarySensor(devices[device_id], description)
-            for device_id in new_ids
-            for description in BINARY_SENSOR_DESCRIPTIONS
-        )
-        known_ids.update(new_ids)
-        LOGGER.debug("Added binary sensor entities for devices: %s", new_ids)
-
-    _async_add_new_devices()
-
-    entry.async_on_unload(
-        hass.bus.async_listen(
-            f"{DOMAIN}_new_device", lambda _: _async_add_new_devices()
-        )
+    """Add each Lock's binary sensors, now and as Locks join the Home."""
+    coordinator = entry.runtime_data.coordinator
+    async_add_lock_entities(
+        entry,
+        async_add_entities,
+        lambda device_id: [
+            KwiksetBinarySensor(coordinator, device_id, description)
+            for description in BINARY_SENSORS
+            if description.exists_fn(coordinator.data.locks[device_id].device)
+        ],
     )
 
 
 class KwiksetBinarySensor(KwiksetEntity, BinarySensorEntity):
-    """Kwikset binary sensor entity driven by an entity description."""
-
-    __slots__ = ()
+    """A binary sensor of a Lock, read from the Home's device list."""
 
     entity_description: KwiksetBinarySensorEntityDescription
 
     def __init__(
         self,
-        coordinator: KwiksetDeviceDataUpdateCoordinator,
+        coordinator: KwiksetCoordinator,
+        device_id: str,
         description: KwiksetBinarySensorEntityDescription,
     ) -> None:
-        """Initialize the binary sensor entity."""
+        """Create the binary sensor ``description`` names for the Lock ``device_id``."""
         self.entity_description = description
-        super().__init__(description.key, coordinator)
+        self._available_while_offline = description.available_while_offline
+        super().__init__(coordinator, device_id, description.key)
 
-    @property
-    def available(self) -> bool:
-        """Stay available while the lock is offline; only a cloud failure hides it."""
-        return self.coordinator.last_update_success
-
-    @property
-    def is_on(self) -> bool:
-        """Return True when the lock is connected."""
-        return self.entity_description.value_fn(self.coordinator)
+    @callback
+    @override
+    def _async_update_attrs(self, lock: KwiksetLockData) -> None:
+        self._attr_is_on = self.entity_description.value_fn(lock.device)

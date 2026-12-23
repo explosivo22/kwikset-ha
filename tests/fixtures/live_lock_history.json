@@ -1,0 +1,157 @@
+[
+  {
+    "device_id": "device-0001",
+    "top": 200,
+    "page": {
+      "data": [
+        {
+          "lse": "02",
+          "user": null,
+          "timestamp": 1798028400,
+          "eventtype": "Manual (Turn Piece, Key)",
+          "event": "Unlocked",
+          "eventcategory": "Lock Mechanism",
+          "devicename": "Lock 1",
+          "homeid": "home-0001",
+          "timezone": "GMT-6:00",
+          "isissue": 0
+        },
+        {
+          "lse": "61",
+          "user": "Name1",
+          "timestamp": 1798028180,
+          "eventtype": "Mobile ( WiFi, LTE, ETC)",
+          "event": "Locked",
+          "eventcategory": "Lock Mechanism",
+          "devicename": "Lock 1",
+          "homeid": "home-0001",
+          "timezone": "GMT-6:00",
+          "isissue": 0
+        },
+        {
+          "lse": "62",
+          "user": "Name1",
+          "timestamp": 1798027874,
+          "eventtype": "Mobile ( WiFi, LTE, ETC)",
+          "event": "Unlocked",
+          "eventcategory": "Lock Mechanism",
+          "devicename": "Lock 1",
+          "homeid": "home-0001",
+          "timezone": "GMT-6:00",
+          "isissue": 0
+        },
+        {
+          "lse": "01",
+          "user": null,
+          "timestamp": 1798027222,
+          "eventtype": "Manual (Turn Piece, Key)",
+          "event": "Locked",
+          "eventcategory": "Lock Mechanism",
+          "devicename": "Lock 1",
+          "homeid": "home-0001",
+          "timezone": "GMT-6:00",
+          "isissue": 0
+        },
+        {
+          "lse": "41",
+          "user": null,
+          "timestamp": 1798015049,
+          "eventtype": "Keypad",
+          "event": "Locked",
+          "eventcategory": "Lock Mechanism",
+          "devicename": "Lock 1",
+          "homeid": "home-0001",
+          "timezone": "GMT-6:00",
+          "isissue": 0
+        },
+        {
+          "lse": "42",
+          "user": "Name2",
+          "timestamp": 1797966286,
+          "eventtype": "Keypad",
+          "event": "Unlocked",
+          "eventcategory": "Lock Mechanism",
+          "devicename": "Lock 1",
+          "homeid": "home-0001",
+          "timezone": "GMT-6:00",
+          "isissue": 0
+        },
+        {
+          "lse": "11",
+          "user": null,
+          "timestamp": 1797930086,
+          "eventtype": "Unknown Source",
+          "event": "Locked",
+          "eventcategory": "Lock Mechanism",
+          "devicename": "Lock 1",
+          "homeid": "home-0001",
+          "timezone": "GMT-6:00",
+          "isissue": 0
+        },
+        {
+          "lse": "60",
+          "user": "Name1",
+          "timestamp": 1797929915,
+          "eventtype": "Mobile ( WiFi, LTE, ETC)",
+          "event": "Jammed",
+          "eventcategory": "Lock Mechanism",
+          "devicename": "Lock 1",
+          "homeid": "home-0001",
+          "timezone": "GMT-6:00",
+          "isissue": 0
+        },
+        {
+          "lse": "40",
+          "user": "Name3",
+          "timestamp": 1797929867,
+          "eventtype": "Keypad",
+          "event": "Jammed",
+          "eventcategory": "Lock Mechanism",
+          "devicename": "Lock 1",
+          "homeid": "home-0001",
+          "timezone": "GMT-6:00",
+          "isissue": 0
+        },
+        {
+          "lse": "40",
+          "user": null,
+          "timestamp": 1797929854,
+          "eventtype": "Keypad",
+          "event": "Jammed",
+          "eventcategory": "Lock Mechanism",
+          "devicename": "Lock 1",
+          "homeid": "home-0001",
+          "timezone": "GMT-6:00",
+          "isissue": 0
+        },
+        {
+          "lse": "02",
+          "user": null,
+          "timestamp": 1797929828,
+          "eventtype": "Manual (Turn Piece, Key)",
+          "event": "Unlocked",
+          "eventcategory": "Lock Mechanism",
+          "devicename": "Lock 1",
+          "homeid": "home-0001",
+          "timezone": "GMT-6:00",
+          "isissue": 0
+        },
+        {
+          "lse": "01",
+          "user": null,
+          "timestamp": 1797929829,
+          "eventtype": "Manual (Turn Piece, Key)",
+          "event": "Locked",
+          "eventcategory": "Lock Mechanism",
+          "devicename": "Lock 1",
+          "homeid": "home-0001",
+          "timezone": "GMT-6:00",
+          "isissue": 0
+        }
+      ],
+      "issues": [],
+      "total": 1222,
+      "lastupdatestatus": 1798050003
+    }
+  }
+]

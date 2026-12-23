@@ -1,0 +1,19 @@
+{
+  "request": {
+    "method": "DELETE",
+    "path": "devices/device-0001/accesscode",
+    "json": {
+      "message": "BQEe"
+    }
+  },
+  "ok": true,
+  "body": {
+    "data": [
+      {
+        "token": "REDACTED-TOKEN-2",
+        "lastupdatestatus": 1797890289
+      }
+    ],
+    "total": 1
+  }
+}

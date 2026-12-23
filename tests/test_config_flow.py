@@ -1,1665 +1,583 @@
-"""Tests for Kwikset config flow.
+"""Tests for the Kwikset config flow."""
 
-Tests the complete config flow including:
-- Initial user setup flow
-- Home selection step
-- MFA challenge handling
-- Reauthentication flow
-- Reconfigure flow
-- Options flow
-- Error handling
+import dataclasses
+from typing import Any
+from unittest.mock import AsyncMock
 
-Quality Scale: Gold tier - comprehensive config flow test coverage.
-"""
-
-from __future__ import annotations
-
-from unittest.mock import MagicMock
-from unittest.mock import patch
-
-from aiokwikset.errors import MFAChallengeRequired
-from aiokwikset.errors import RequestError
-from aiokwikset.errors import UserNotConfirmed
-from aiokwikset.errors import UserNotFound
-from homeassistant import config_entries
-from homeassistant.const import CONF_EMAIL
-from homeassistant.const import CONF_PASSWORD
-from homeassistant.core import HomeAssistant
-from homeassistant.data_entry_flow import FlowResultType
+from aiokwikset import (
+    ApiError,
+    InvalidCredentialsError,
+    KwiksetConnectionError,
+    MFACodeInvalidError,
+    MFARequiredError,
+    ReauthRequiredError,
+    UserNotFoundError,
+)
+import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.kwikset.config_flow import KwiksetFlowHandler
-from custom_components.kwikset.config_flow import KwiksetOptionsFlow
-from custom_components.kwikset.const import CONF_ACCESS_TOKEN
-from custom_components.kwikset.const import CONF_HOME_ID
-from custom_components.kwikset.const import CONF_ID_TOKEN
-from custom_components.kwikset.const import CONF_REFRESH_INTERVAL
-from custom_components.kwikset.const import CONF_REFRESH_TOKEN
-from custom_components.kwikset.const import CONF_SAVE_PASSWORD
-from custom_components.kwikset.const import CONF_STORED_PASSWORD
-from custom_components.kwikset.const import DEFAULT_REFRESH_INTERVAL
-from custom_components.kwikset.const import DOMAIN
-
-from .conftest import MOCK_ACCESS_TOKEN
-from .conftest import MOCK_EMAIL
-from .conftest import MOCK_HOME_ID
-from .conftest import MOCK_HOME_NAME
-from .conftest import MOCK_ID_TOKEN
-from .conftest import MOCK_PASSWORD
-from .conftest import MOCK_REFRESH_TOKEN
-
-# =============================================================================
-# User Flow Tests
-# =============================================================================
-
-
-class TestUserFlow:
-    """Tests for the initial user setup flow."""
-
-    async def test_show_user_form(
-        self,
-        hass: HomeAssistant,
-        mock_api_config_flow: MagicMock,
-    ) -> None:
-        """Test that user form is shown on init."""
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": config_entries.SOURCE_USER}
+from custom_components.kwikset.config_flow import CONF_RESEND
+from custom_components.kwikset.const import (
+    CONF_HOME_ID,
+    CONF_REFRESH_INTERVAL,
+    CONF_TOKENS,
+    DEFAULT_REFRESH_INTERVAL,
+    DOMAIN,
+)
+from homeassistant.config_entries import SOURCE_USER, ConfigEntryState, ConfigFlowResult
+from homeassistant.const import CONF_CODE, CONF_EMAIL, CONF_PASSWORD
+from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType, InvalidData
+
+from .common import (
+    MOCK_CHALLENGE,
+    MOCK_EMAIL,
+    MOCK_HOME_ID,
+    MOCK_HOME_NAME,
+    MOCK_TOKENS,
+)
+from .conftest import PatchedLibrary
+
+pytestmark = pytest.mark.usefixtures("mock_flow_library")
+
+CREDENTIALS = {CONF_EMAIL: MOCK_EMAIL, CONF_PASSWORD: "test-password"}
+
+
+def _suggested(result: ConfigFlowResult, field: str) -> Any:
+    """Return the value a form suggests for ``field`` (whatever type the field has)."""
+    schema = result["data_schema"]
+    assert schema is not None
+    for key in schema.schema:
+        if key == field:
+            return (key.description or {}).get("suggested_value")
+    raise AssertionError(f"The form has no {field} field")
+
+
+@pytest.mark.usefixtures("mock_setup_library")
+async def test_user_signs_in_without_mfa(
+    hass: HomeAssistant, mock_auth: AsyncMock, mock_flow_library: PatchedLibrary
+) -> None:
+    """Signing in and choosing a Home creates an entry holding its token set."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "user"
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], CREDENTIALS
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "select_home"
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_HOME_ID: MOCK_HOME_ID}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"] == MOCK_HOME_NAME
+    assert result["result"].unique_id == MOCK_HOME_ID
+    assert result["data"] == {
+        CONF_EMAIL: MOCK_EMAIL,
+        CONF_HOME_ID: MOCK_HOME_ID,
+        CONF_TOKENS: MOCK_TOKENS.to_dict(),
+    }
+    assert result["options"] == {CONF_REFRESH_INTERVAL: DEFAULT_REFRESH_INTERVAL}
+    mock_auth.login.assert_awaited_once_with(MOCK_EMAIL, "test-password")
+    kwargs = mock_flow_library.client_class.call_args.kwargs
+    assert kwargs["client_device_name"] == "HomeAsst"
+    await hass.async_block_till_done()
+    assert result["result"].state is ConfigEntryState.LOADED
+
+
+async def _start_mfa(hass: HomeAssistant, mock_auth: AsyncMock) -> str:
+    """Sign in to an account with MFA on; return the flow ID, at the mfa step."""
+    mock_auth.login.side_effect = MFARequiredError(MOCK_CHALLENGE)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], CREDENTIALS
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "mfa"
+    return result["flow_id"]
+
+
+@pytest.mark.usefixtures("mock_setup_library")
+async def test_user_signs_in_with_mfa(
+    hass: HomeAssistant, mock_auth: AsyncMock
+) -> None:
+    """The code the broker sent finishes signing in, then the Home is chosen."""
+    flow_id = await _start_mfa(hass, mock_auth)
+
+    result = await hass.config_entries.flow.async_configure(
+        flow_id, {CONF_CODE: "123456"}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "select_home"
+    mock_auth.verify_mfa.assert_awaited_once_with(MOCK_CHALLENGE, "123456")
+
+    result = await hass.config_entries.flow.async_configure(
+        flow_id, {CONF_HOME_ID: MOCK_HOME_ID}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"][CONF_TOKENS] == MOCK_TOKENS.to_dict()
+    await hass.async_block_till_done()
+    assert result["result"].state is ConfigEntryState.LOADED
+
+
+async def test_mfa_wrong_code_retries_with_the_new_challenge(
+    hass: HomeAssistant, mock_auth: AsyncMock
+) -> None:
+    """A rejected code shows invalid_mfa; the next try uses the broker's new session."""
+    flow_id = await _start_mfa(hass, mock_auth)
+    retry = dataclasses.replace(MOCK_CHALLENGE, session="mock-session-2")
+    mock_auth.verify_mfa.side_effect = [MFACodeInvalidError(retry), MOCK_TOKENS]
+
+    result = await hass.config_entries.flow.async_configure(
+        flow_id, {CONF_CODE: "000000"}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "mfa"
+    assert result["errors"] == {"base": "invalid_mfa"}
+
+    result = await hass.config_entries.flow.async_configure(
+        flow_id, {CONF_CODE: "123456"}
+    )
+    assert result["step_id"] == "select_home"
+    assert mock_auth.verify_mfa.await_args_list[1].args == (retry, "123456")
+
+
+async def test_mfa_send_again(hass: HomeAssistant, mock_auth: AsyncMock) -> None:
+    """Asking for a new code resends it by the same medium and verifies with its challenge."""
+    flow_id = await _start_mfa(hass, mock_auth)
+    resent = dataclasses.replace(MOCK_CHALLENGE, session="mock-session-2")
+    mock_auth.resend_mfa.return_value = resent
+
+    result = await hass.config_entries.flow.async_configure(
+        flow_id, {CONF_CODE: "", CONF_RESEND: True}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "mfa"
+    assert result["errors"] == {}
+    mock_auth.resend_mfa.assert_awaited_once_with(MOCK_CHALLENGE, "email")
+    mock_auth.verify_mfa.assert_not_awaited()
+
+    result = await hass.config_entries.flow.async_configure(
+        flow_id, {CONF_CODE: "123456"}
+    )
+    assert result["step_id"] == "select_home"
+    mock_auth.verify_mfa.assert_awaited_once_with(resent, "123456")
+
+
+async def test_mfa_without_a_code(hass: HomeAssistant, mock_auth: AsyncMock) -> None:
+    """Submitting no code and no resend asks for the code again, sending nothing."""
+    flow_id = await _start_mfa(hass, mock_auth)
+
+    result = await hass.config_entries.flow.async_configure(flow_id, {})
+    assert result["step_id"] == "mfa"
+    assert result["errors"] == {"base": "invalid_mfa"}
+    mock_auth.verify_mfa.assert_not_awaited()
+
+
+# Each failure the library can raise from a sign-in call, and the form error it shows
+SIGN_IN_ERRORS = [
+    (InvalidCredentialsError("rejected"), "invalid_auth"),
+    (UserNotFoundError("no account"), "invalid_auth"),
+    (KwiksetConnectionError("unreachable"), "cannot_connect"),
+    (ApiError(500, None, "server error"), "unknown"),
+    (RuntimeError("unexpected"), "unknown"),
+]
+
+
+@pytest.mark.parametrize(("error", "reason"), SIGN_IN_ERRORS)
+async def test_user_sign_in_error_then_recovery(
+    hass: HomeAssistant, mock_auth: AsyncMock, error: Exception, reason: str
+) -> None:
+    """A failed sign-in shows its error on the form, and a second try goes through."""
+    mock_auth.login.side_effect = [error, MOCK_TOKENS]
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], CREDENTIALS
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "user"
+    assert result["errors"] == {"base": reason}
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], CREDENTIALS
+    )
+    assert result["step_id"] == "select_home"
+
+
+@pytest.mark.parametrize(
+    ("error", "reason"),
+    [
+        (KwiksetConnectionError("unreachable"), "cannot_connect"),
+        (ApiError(500, None, "server error"), "unknown"),
+        (RuntimeError("unexpected"), "unknown"),
+    ],
+)
+async def test_mfa_verify_error_then_recovery(
+    hass: HomeAssistant, mock_auth: AsyncMock, error: Exception, reason: str
+) -> None:
+    """A failed verify keeps the mfa form open with its error, and a retry goes through."""
+    flow_id = await _start_mfa(hass, mock_auth)
+    mock_auth.verify_mfa.side_effect = [error, MOCK_TOKENS]
+
+    result = await hass.config_entries.flow.async_configure(
+        flow_id, {CONF_CODE: "123456"}
+    )
+    assert result["step_id"] == "mfa"
+    assert result["errors"] == {"base": reason}
+
+    result = await hass.config_entries.flow.async_configure(
+        flow_id, {CONF_CODE: "123456"}
+    )
+    assert result["step_id"] == "select_home"
+    assert mock_auth.verify_mfa.await_args_list[1].args == (MOCK_CHALLENGE, "123456")
+
+
+@pytest.mark.parametrize(
+    ("error", "reason"),
+    [
+        (KwiksetConnectionError("unreachable"), "cannot_connect"),
+        (ApiError(500, None, "server error"), "unknown"),
+        (RuntimeError("unexpected"), "unknown"),
+    ],
+)
+async def test_mfa_send_again_error_then_recovery(
+    hass: HomeAssistant, mock_auth: AsyncMock, error: Exception, reason: str
+) -> None:
+    """A failed resend shows its error; the code already sent still works."""
+    flow_id = await _start_mfa(hass, mock_auth)
+    mock_auth.resend_mfa.side_effect = error
+
+    result = await hass.config_entries.flow.async_configure(
+        flow_id, {CONF_CODE: "", CONF_RESEND: True}
+    )
+    assert result["step_id"] == "mfa"
+    assert result["errors"] == {"base": reason}
+
+    result = await hass.config_entries.flow.async_configure(
+        flow_id, {CONF_CODE: "123456"}
+    )
+    assert result["step_id"] == "select_home"
+    mock_auth.verify_mfa.assert_awaited_once_with(MOCK_CHALLENGE, "123456")
+
+
+async def test_mfa_by_phone_sends_again_by_phone(
+    hass: HomeAssistant, mock_auth: AsyncMock
+) -> None:
+    """A code that went by text message is sent again by text message."""
+    by_phone = dataclasses.replace(MOCK_CHALLENGE, medium="phone")
+    mock_auth.login.side_effect = MFARequiredError(by_phone)
+    mock_auth.resend_mfa.return_value = by_phone
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], CREDENTIALS
+    )
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_RESEND: True}
+    )
+    assert result["step_id"] == "mfa"
+    mock_auth.resend_mfa.assert_awaited_once_with(by_phone, "phone")
+
+
+@pytest.mark.parametrize(
+    ("error", "reason"),
+    [
+        (ReauthRequiredError("refused"), "invalid_auth"),
+        *SIGN_IN_ERRORS[2:],
+    ],
+)
+async def test_listing_homes_error_then_recovery(
+    hass: HomeAssistant,
+    mock_client: AsyncMock,
+    error: Exception,
+    reason: str,
+) -> None:
+    """If the Homes can't be listed, the sign-in form shows why and can be sent again."""
+    homes = mock_client.homes.list.return_value
+    mock_client.homes.list.side_effect = [error, homes]
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], CREDENTIALS
+    )
+    assert result["step_id"] == "user"
+    assert result["errors"] == {"base": reason}
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], CREDENTIALS
+    )
+    assert result["step_id"] == "select_home"
+
+
+async def test_configured_homes_are_not_offered(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry
+) -> None:
+    """A Home that already has an entry is left out of the choice."""
+    mock_config_entry.add_to_hass(hass)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], CREDENTIALS
+    )
+    schema = result["data_schema"]
+    assert schema is not None
+    options = schema.schema[CONF_HOME_ID].config["options"]
+    assert options == [{"value": "home-0002", "label": "Home 2"}]
+
+
+async def test_no_homes_left_to_add(
+    hass: HomeAssistant, mock_client: AsyncMock, mock_config_entry: MockConfigEntry
+) -> None:
+    """An account whose every Home is configured aborts the flow."""
+    mock_config_entry.add_to_hass(hass)
+    mock_client.homes.list.return_value = mock_client.homes.list.return_value[:1]
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], CREDENTIALS
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "no_available_homes"
+
+
+async def test_duplicate_home_aborts(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry
+) -> None:
+    """A Home configured while the flow was open is not added twice."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], CREDENTIALS
+    )
+    mock_config_entry.add_to_hass(hass)
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_HOME_ID: MOCK_HOME_ID}
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+
+
+# What a fresh sign-in returns, so a test can tell the stored tokens were replaced
+NEW_TOKENS = dataclasses.replace(MOCK_TOKENS, id_token="new-id-token")
+
+
+@pytest.fixture
+def signed_in_again(mock_auth: AsyncMock) -> None:
+    """Make the next sign-in, with or without MFA, return ``NEW_TOKENS``."""
+    mock_auth.login.return_value = NEW_TOKENS
+    mock_auth.verify_mfa.return_value = NEW_TOKENS
+
+
+@pytest.mark.usefixtures("signed_in_again", "mock_setup_library")
+async def test_reauth(hass: HomeAssistant, mock_config_entry: MockConfigEntry) -> None:
+    """Signing in again stores the new token set and reloads the entry."""
+    mock_config_entry.add_to_hass(hass)
+
+    result = await mock_config_entry.start_reauth_flow(hass)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "reauth_confirm"
+    assert _suggested(result, CONF_EMAIL) == MOCK_EMAIL
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], CREDENTIALS
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reauth_successful"
+    # Wait for the reload the flow started, so it doesn't outlive the test
+    await hass.async_block_till_done()
+    assert mock_config_entry.data[CONF_TOKENS] == NEW_TOKENS.to_dict()
+    assert mock_config_entry.data[CONF_HOME_ID] == MOCK_HOME_ID
+
+
+@pytest.mark.usefixtures("signed_in_again", "mock_setup_library")
+async def test_reauth_with_mfa(
+    hass: HomeAssistant, mock_auth: AsyncMock, mock_config_entry: MockConfigEntry
+) -> None:
+    """Reauth goes through the same MFA step as a new setup."""
+    mock_config_entry.add_to_hass(hass)
+    mock_auth.login.side_effect = MFARequiredError(MOCK_CHALLENGE)
+
+    result = await mock_config_entry.start_reauth_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], CREDENTIALS
+    )
+    assert result["step_id"] == "mfa"
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_CODE: "123456"}
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reauth_successful"
+    # Wait for the reload the flow started, so it doesn't outlive the test
+    await hass.async_block_till_done()
+    assert mock_config_entry.data[CONF_TOKENS] == NEW_TOKENS.to_dict()
+
+
+@pytest.mark.usefixtures("mock_setup_library")
+@pytest.mark.parametrize(("error", "reason"), SIGN_IN_ERRORS)
+async def test_reauth_error_then_recovery(
+    hass: HomeAssistant,
+    mock_auth: AsyncMock,
+    mock_config_entry: MockConfigEntry,
+    error: Exception,
+    reason: str,
+) -> None:
+    """A failed sign-in during reauth shows on the reauth form, and a retry works."""
+    mock_config_entry.add_to_hass(hass)
+    mock_auth.login.side_effect = [error, NEW_TOKENS]
+
+    result = await mock_config_entry.start_reauth_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], CREDENTIALS
+    )
+    assert result["step_id"] == "reauth_confirm"
+    assert result["errors"] == {"base": reason}
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], CREDENTIALS
+    )
+    assert result["reason"] == "reauth_successful"
+    # Wait for the reload the flow started, so it doesn't outlive the test
+    await hass.async_block_till_done()
+
+
+async def test_reauth_with_another_account_aborts(
+    hass: HomeAssistant,
+    mock_client: AsyncMock,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """An account without the entry's Home can't take the entry over."""
+    mock_config_entry.add_to_hass(hass)
+    mock_client.homes.list.return_value = mock_client.homes.list.return_value[1:]
+
+    result = await mock_config_entry.start_reauth_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], CREDENTIALS
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "wrong_account"
+    assert mock_config_entry.data[CONF_TOKENS] == MOCK_TOKENS.to_dict()
+
+
+@pytest.mark.usefixtures("signed_in_again", "mock_setup_library")
+async def test_reconfigure(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry
+) -> None:
+    """Reconfigure signs in with another email that shares the Home."""
+    mock_config_entry.add_to_hass(hass)
+    other = {CONF_EMAIL: "user2@example.com", CONF_PASSWORD: "other-password"}
+
+    result = await mock_config_entry.start_reconfigure_flow(hass)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "reconfigure"
+    assert _suggested(result, CONF_EMAIL) == MOCK_EMAIL
+
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], other)
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+    # Wait for the reload the flow started, so it doesn't outlive the test
+    await hass.async_block_till_done()
+    # The email stored is the token set's, which the broker signed in
+    assert mock_config_entry.data[CONF_EMAIL] == NEW_TOKENS.email
+    assert mock_config_entry.data[CONF_TOKENS] == NEW_TOKENS.to_dict()
+
+
+@pytest.mark.usefixtures("mock_setup_library")
+@pytest.mark.parametrize(("error", "reason"), SIGN_IN_ERRORS)
+async def test_reconfigure_error_then_recovery(
+    hass: HomeAssistant,
+    mock_auth: AsyncMock,
+    mock_config_entry: MockConfigEntry,
+    error: Exception,
+    reason: str,
+) -> None:
+    """A failed sign-in during reconfigure shows on its form, and a retry works."""
+    mock_config_entry.add_to_hass(hass)
+    mock_auth.login.side_effect = [error, NEW_TOKENS]
+
+    result = await mock_config_entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], CREDENTIALS
+    )
+    assert result["step_id"] == "reconfigure"
+    assert result["errors"] == {"base": reason}
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], CREDENTIALS
+    )
+    assert result["reason"] == "reconfigure_successful"
+    # Wait for the reload the flow started, so it doesn't outlive the test
+    await hass.async_block_till_done()
+
+
+async def test_reconfigure_with_another_account_aborts(
+    hass: HomeAssistant,
+    mock_client: AsyncMock,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """Reconfigure can't move the entry to an account without its Home."""
+    mock_config_entry.add_to_hass(hass)
+    mock_client.homes.list.return_value = []
+
+    result = await mock_config_entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], CREDENTIALS
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "wrong_account"
+
+
+@pytest.mark.usefixtures("mock_setup_library")
+async def test_options_set_the_refresh_interval(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry
+) -> None:
+    """The options form shows the current interval and stores a new one, then reloads."""
+    mock_config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    result = await hass.config_entries.options.async_init(mock_config_entry.entry_id)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "init"
+    assert _suggested(result, CONF_REFRESH_INTERVAL) == DEFAULT_REFRESH_INTERVAL
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {CONF_REFRESH_INTERVAL: 120}
+    )
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert mock_config_entry.options == {CONF_REFRESH_INTERVAL: 120}
+    assert mock_config_entry.state is ConfigEntryState.LOADED
+
+
+@pytest.mark.parametrize("interval", [29, 901])
+async def test_options_refuse_an_interval_out_of_range(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, interval: int
+) -> None:
+    """The interval stays within 0.8's 30 to 900 seconds."""
+    mock_config_entry.add_to_hass(hass)
+    result = await hass.config_entries.options.async_init(mock_config_entry.entry_id)
+
+    with pytest.raises(InvalidData):
+        await hass.config_entries.options.async_configure(
+            result["flow_id"], {CONF_REFRESH_INTERVAL: interval}
         )
-
-        assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "user"
-        assert result["errors"] == {}
-
-    async def test_user_flow_success(
-        self,
-        hass: HomeAssistant,
-        mock_api_config_flow: MagicMock,
-    ) -> None:
-        """Test successful user flow with home selection."""
-        # Start the flow
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": config_entries.SOURCE_USER}
-        )
-
-        # Submit credentials
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"],
-            {CONF_EMAIL: MOCK_EMAIL, CONF_PASSWORD: MOCK_PASSWORD},
-        )
-
-        # Should show home selection
-        assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "select_home"
-
-    async def test_user_flow_cannot_connect(
-        self,
-        hass: HomeAssistant,
-        mock_api_config_flow: MagicMock,
-    ) -> None:
-        """Test user flow with connection error."""
-        mock_api_config_flow.async_login.side_effect = RequestError("Connection failed")
-
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": config_entries.SOURCE_USER}
-        )
-
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"],
-            {CONF_EMAIL: MOCK_EMAIL, CONF_PASSWORD: MOCK_PASSWORD},
-        )
-
-        # Should abort due to connection error in select_home step
-        assert result["type"] == FlowResultType.ABORT
-        assert result["reason"] == "cannot_connect"
-
-    async def test_user_flow_auth_timeout(
-        self,
-        hass: HomeAssistant,
-        mock_api_config_flow: MagicMock,
-    ) -> None:
-        """Test user flow surfaces cannot_connect on auth TimeoutError (#122)."""
-        mock_api_config_flow.async_login.side_effect = TimeoutError()
-
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": config_entries.SOURCE_USER}
-        )
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"],
-            {CONF_EMAIL: MOCK_EMAIL, CONF_PASSWORD: MOCK_PASSWORD},
-        )
-
-        assert result["type"] == FlowResultType.ABORT
-        assert result["reason"] == "cannot_connect"
-
-    async def test_user_flow_unknown_error(
-        self,
-        hass: HomeAssistant,
-        mock_api_config_flow: MagicMock,
-    ) -> None:
-        """Test user flow with unexpected error."""
-        mock_api_config_flow.async_login.side_effect = Exception("Unexpected error")
-
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": config_entries.SOURCE_USER}
-        )
-
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"],
-            {CONF_EMAIL: MOCK_EMAIL, CONF_PASSWORD: MOCK_PASSWORD},
-        )
-
-        assert result["type"] == FlowResultType.ABORT
-        assert result["reason"] == "unknown"
-
-    async def test_user_flow_user_not_found(
-        self,
-        hass: HomeAssistant,
-        mock_api_config_flow: MagicMock,
-    ) -> None:
-        """Test user flow with user not found error."""
-        mock_api_config_flow.async_login.side_effect = UserNotFound(
-            "User does not exist"
-        )
-
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": config_entries.SOURCE_USER}
-        )
-
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"],
-            {CONF_EMAIL: MOCK_EMAIL, CONF_PASSWORD: MOCK_PASSWORD},
-        )
-
-        assert result["type"] == FlowResultType.ABORT
-        assert result["reason"] == "user_not_found"
-
-    async def test_user_flow_user_not_confirmed(
-        self,
-        hass: HomeAssistant,
-        mock_api_config_flow: MagicMock,
-    ) -> None:
-        """Test user flow with user not confirmed error."""
-        mock_api_config_flow.async_login.side_effect = UserNotConfirmed(
-            "User not confirmed"
-        )
-
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": config_entries.SOURCE_USER}
-        )
-
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"],
-            {CONF_EMAIL: MOCK_EMAIL, CONF_PASSWORD: MOCK_PASSWORD},
-        )
-
-        assert result["type"] == FlowResultType.ABORT
-        assert result["reason"] == "user_not_confirmed"
-
-
-# =============================================================================
-# Home Selection Tests
-# =============================================================================
-
-
-class TestHomeSelection:
-    """Tests for the home selection step."""
-
-    async def test_select_home_creates_entry(
-        self,
-        hass: HomeAssistant,
-        mock_api_config_flow: MagicMock,
-    ) -> None:
-        """Test selecting a home creates a config entry."""
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": config_entries.SOURCE_USER}
-        )
-
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"],
-            {CONF_EMAIL: MOCK_EMAIL, CONF_PASSWORD: MOCK_PASSWORD},
-        )
-
-        # Mock async_setup_entry to prevent actual setup
-        with patch(
-            "custom_components.kwikset.async_setup_entry",
-            return_value=True,
-        ):
-            # Select home
-            result = await hass.config_entries.flow.async_configure(
-                result["flow_id"],
-                {CONF_HOME_ID: MOCK_HOME_ID},
-            )
-
-        assert result["type"] == FlowResultType.CREATE_ENTRY
-        assert result["title"] == MOCK_HOME_NAME
-        assert result["data"][CONF_EMAIL] == MOCK_EMAIL
-        assert result["data"][CONF_HOME_ID] == MOCK_HOME_ID
-        assert result["data"][CONF_ACCESS_TOKEN] == MOCK_ACCESS_TOKEN
-        assert result["data"][CONF_REFRESH_TOKEN] == MOCK_REFRESH_TOKEN
-        assert result["options"][CONF_REFRESH_INTERVAL] == DEFAULT_REFRESH_INTERVAL
-
-    async def test_no_available_homes_aborts(
-        self,
-        hass: HomeAssistant,
-        mock_api_config_flow: MagicMock,
-    ) -> None:
-        """Test that flow aborts when all homes are already configured."""
-        # Create existing entry for all homes
-        mock_api_config_flow.user.get_homes.return_value = [
-            {"homeid": MOCK_HOME_ID, "homename": MOCK_HOME_NAME}
-        ]
-
-        # Create an existing entry
-        existing_entry = MagicMock()
-        existing_entry.data = {CONF_HOME_ID: MOCK_HOME_ID}
-
-        with patch.object(
-            KwiksetFlowHandler,
-            "_async_current_entries",
-            return_value=[existing_entry],
-        ):
-            result = await hass.config_entries.flow.async_init(
-                DOMAIN, context={"source": config_entries.SOURCE_USER}
-            )
-
-            result = await hass.config_entries.flow.async_configure(
-                result["flow_id"],
-                {CONF_EMAIL: MOCK_EMAIL, CONF_PASSWORD: MOCK_PASSWORD},
-            )
-
-            assert result["type"] == FlowResultType.ABORT
-            assert result["reason"] == "no_available_homes"
-
-
-# =============================================================================
-# MFA Flow Tests
-# =============================================================================
-
-
-class TestMFAFlow:
-    """Tests for multi-factor authentication flow."""
-
-    async def test_mfa_challenge_required(
-        self,
-        hass: HomeAssistant,
-        mock_api_config_flow: MagicMock,
-    ) -> None:
-        """Test MFA challenge is handled correctly."""
-        mock_api_config_flow.async_login.side_effect = MFAChallengeRequired(
-            mfa_type="SOFTWARE_TOKEN_MFA",
-            mfa_tokens={"session": "mock_session"},
-        )
-
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": config_entries.SOURCE_USER}
-        )
-
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"],
-            {CONF_EMAIL: MOCK_EMAIL, CONF_PASSWORD: MOCK_PASSWORD},
-        )
-
-        assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "mfa"
-
-    async def test_mfa_success(
-        self,
-        hass: HomeAssistant,
-        mock_api_config_flow: MagicMock,
-    ) -> None:
-        """Test successful MFA verification."""
-        # First call triggers MFA, subsequent calls succeed
-        mock_api_config_flow.async_login.side_effect = [
-            MFAChallengeRequired(
-                mfa_type="SOFTWARE_TOKEN_MFA",
-                mfa_tokens={"session": "mock_session"},
-            ),
-            None,  # Second call succeeds after MFA
-        ]
-
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": config_entries.SOURCE_USER}
-        )
-
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"],
-            {CONF_EMAIL: MOCK_EMAIL, CONF_PASSWORD: MOCK_PASSWORD},
-        )
-
-        # Submit MFA code
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"],
-            {"mfa_code": "123456"},
-        )
-
-        # Should proceed to home selection
-        assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "select_home"
-
-    async def test_mfa_invalid_code(
-        self,
-        hass: HomeAssistant,
-        mock_api_config_flow: MagicMock,
-    ) -> None:
-        """Test invalid MFA code shows error."""
-        mock_api_config_flow.async_login.side_effect = MFAChallengeRequired(
-            mfa_type="SMS_MFA",
-            mfa_tokens={"session": "mock_session"},
-        )
-        mock_api_config_flow.async_respond_to_mfa_challenge.side_effect = RequestError(
-            "Invalid MFA code"
-        )
-
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": config_entries.SOURCE_USER}
-        )
-
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"],
-            {CONF_EMAIL: MOCK_EMAIL, CONF_PASSWORD: MOCK_PASSWORD},
-        )
-
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"],
-            {"mfa_code": "wrong_code"},
-        )
-
-        assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "mfa"
-        assert result["errors"]["base"] == "invalid_mfa"
-
-    async def test_mfa_custom_challenge(
-        self,
-        hass: HomeAssistant,
-        mock_api_config_flow: MagicMock,
-    ) -> None:
-        """Test MFA with custom challenge type (Kwikset email verification)."""
-        mock_api_config_flow.async_login.side_effect = MFAChallengeRequired(
-            mfa_type="CUSTOM_CHALLENGE",
-            mfa_tokens={"session": "mock_session", "challenge": "custom"},
-        )
-        mock_api_config_flow.async_request_custom_challenge_code.return_value = {
-            "session": "updated_session",
-            "challenge": "custom",
-        }
-
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": config_entries.SOURCE_USER}
-        )
-
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"],
-            {CONF_EMAIL: MOCK_EMAIL, CONF_PASSWORD: MOCK_PASSWORD},
-        )
-
-        # Should show delivery method selection
-        assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "custom_challenge_delivery"
-
-        # Select email delivery
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"],
-            {"delivery_method": "email"},
-        )
-
-        assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "mfa"
-        assert result["description_placeholders"]["mfa_type"] == "email verification"
-        # Verify code request was triggered
-        mock_api_config_flow.async_request_custom_challenge_code.assert_called_once_with(
-            code_type="email",
-            mfa_tokens={"session": "mock_session", "challenge": "custom"},
-        )
-
-    async def test_mfa_custom_challenge_sms_delivery(
-        self,
-        hass: HomeAssistant,
-        mock_api_config_flow: MagicMock,
-    ) -> None:
-        """Test CUSTOM_CHALLENGE with SMS delivery method."""
-        mock_api_config_flow.async_login.side_effect = MFAChallengeRequired(
-            mfa_type="CUSTOM_CHALLENGE",
-            mfa_tokens={"session": "mock_session"},
-        )
-        mock_api_config_flow.async_request_custom_challenge_code.return_value = {
-            "session": "updated_session",
-        }
-
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": config_entries.SOURCE_USER}
-        )
-
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"],
-            {CONF_EMAIL: MOCK_EMAIL, CONF_PASSWORD: MOCK_PASSWORD},
-        )
-
-        assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "custom_challenge_delivery"
-
-        # Select SMS delivery
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"],
-            {"delivery_method": "phone"},
-        )
-
-        assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "mfa"
-        assert result["description_placeholders"]["mfa_type"] == "SMS verification"
-        mock_api_config_flow.async_request_custom_challenge_code.assert_called_once_with(
-            code_type="phone",
-            mfa_tokens={"session": "mock_session"},
-        )
-
-    async def test_mfa_custom_challenge_full_flow(
-        self,
-        hass: HomeAssistant,
-        mock_api_config_flow: MagicMock,
-    ) -> None:
-        """Test full CUSTOM_CHALLENGE flow: login -> delivery -> code request -> MFA submit."""
-        mock_api_config_flow.async_login.side_effect = [
-            MFAChallengeRequired(
-                mfa_type="CUSTOM_CHALLENGE",
-                mfa_tokens={"session": "initial_session"},
-            ),
-            AssertionError("must not log in again after MFA"),
-        ]
-        mock_api_config_flow.async_request_custom_challenge_code.return_value = {
-            "session": "updated_session",
-        }
-
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": config_entries.SOURCE_USER}
-        )
-
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"],
-            {CONF_EMAIL: MOCK_EMAIL, CONF_PASSWORD: MOCK_PASSWORD},
-        )
-
-        # Delivery method selection
-        assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "custom_challenge_delivery"
-
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"],
-            {"delivery_method": "email"},
-        )
-
-        assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "mfa"
-
-        # Submit MFA code
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"],
-            {"mfa_code": "123456"},
-        )
-
-        # Should proceed to home selection
-        assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "select_home"
-
-        # Verify MFA response used the updated tokens from code request
-        mock_api_config_flow.async_respond_to_mfa_challenge.assert_called_once_with(
-            mfa_code="123456",
-            mfa_type="CUSTOM_CHALLENGE",
-            mfa_tokens={"session": "updated_session"},
-        )
-        # The broker re-challenges every login, so a second login would loop
-        mock_api_config_flow.async_login.assert_called_once()
-
-    async def test_mfa_custom_challenge_code_request_failure(
-        self,
-        hass: HomeAssistant,
-        mock_api_config_flow: MagicMock,
-    ) -> None:
-        """Test CUSTOM_CHALLENGE proceeds even if code request fails."""
-        mock_api_config_flow.async_login.side_effect = MFAChallengeRequired(
-            mfa_type="CUSTOM_CHALLENGE",
-            mfa_tokens={"session": "original_session"},
-        )
-        mock_api_config_flow.async_request_custom_challenge_code.side_effect = (
-            Exception("Network error")
-        )
-
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": config_entries.SOURCE_USER}
-        )
-
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"],
-            {CONF_EMAIL: MOCK_EMAIL, CONF_PASSWORD: MOCK_PASSWORD},
-        )
-
-        assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "custom_challenge_delivery"
-
-        # Select delivery method (code request will fail)
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"],
-            {"delivery_method": "email"},
-        )
-
-        # Should still show MFA form with original tokens
-        assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "mfa"
-
-
-# =============================================================================
-# Reauthentication Flow Tests
-# =============================================================================
-
-
-class TestReauthFlow:
-    """Tests for reauthentication flow."""
-
-    async def test_reauth_flow_shows_form(
-        self,
-        hass: HomeAssistant,
-        mock_api_config_flow: MagicMock,
-    ) -> None:
-        """Test reauthentication shows the confirm form."""
-        # Create a mock config entry for reauth
-        entry = MockConfigEntry(
-            domain=DOMAIN,
-            data={
-                CONF_EMAIL: MOCK_EMAIL,
-                CONF_HOME_ID: MOCK_HOME_ID,
-                CONF_ACCESS_TOKEN: "old_token",
-                CONF_REFRESH_TOKEN: "old_refresh",
-            },
-            title="Test Home",
-            unique_id=MOCK_HOME_ID,
-            version=6,
-        )
-        entry.add_to_hass(hass)
-
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN,
-            context={
-                "source": config_entries.SOURCE_REAUTH,
-                "entry_id": entry.entry_id,
-            },
-            data=entry.data,
-        )
-
-        assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "reauth_confirm"
-
-    async def test_reauth_with_mfa(
-        self,
-        hass: HomeAssistant,
-        mock_api_config_flow: MagicMock,
-    ) -> None:
-        """Test reauthentication with MFA challenge."""
-        mock_api_config_flow.async_login.side_effect = MFAChallengeRequired(
-            mfa_type="SOFTWARE_TOKEN_MFA",
-            mfa_tokens={"session": "mock_session"},
-        )
-
-        # Create a mock config entry for reauth
-        entry = MockConfigEntry(
-            domain=DOMAIN,
-            data={
-                CONF_EMAIL: MOCK_EMAIL,
-                CONF_HOME_ID: MOCK_HOME_ID,
-                CONF_ACCESS_TOKEN: "old_token",
-                CONF_REFRESH_TOKEN: "old_refresh",
-            },
-            title="Test Home",
-            unique_id=MOCK_HOME_ID,
-            version=6,
-        )
-        entry.add_to_hass(hass)
-
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN,
-            context={
-                "source": config_entries.SOURCE_REAUTH,
-                "entry_id": entry.entry_id,
-            },
-            data=entry.data,
-        )
-
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"],
-            {CONF_EMAIL: MOCK_EMAIL, CONF_PASSWORD: MOCK_PASSWORD},
-        )
-
-        assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "mfa_reauth"
-
-    async def test_reauth_with_custom_challenge_mfa(
-        self,
-        hass: HomeAssistant,
-        mock_api_config_flow: MagicMock,
-    ) -> None:
-        """Test reauthentication with custom challenge MFA."""
-        mock_api_config_flow.async_login.side_effect = MFAChallengeRequired(
-            mfa_type="CUSTOM_CHALLENGE",
-            mfa_tokens={"session": "mock_session", "challenge": "custom"},
-        )
-        mock_api_config_flow.async_request_custom_challenge_code.return_value = {
-            "session": "updated_session",
-            "challenge": "custom",
-        }
-
-        entry = MockConfigEntry(
-            domain=DOMAIN,
-            data={
-                CONF_EMAIL: MOCK_EMAIL,
-                CONF_HOME_ID: MOCK_HOME_ID,
-                CONF_ACCESS_TOKEN: "old_token",
-                CONF_REFRESH_TOKEN: "old_refresh",
-            },
-            title="Test Home",
-            unique_id=MOCK_HOME_ID,
-            version=6,
-        )
-        entry.add_to_hass(hass)
-
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN,
-            context={
-                "source": config_entries.SOURCE_REAUTH,
-                "entry_id": entry.entry_id,
-            },
-            data=entry.data,
-        )
-
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"],
-            {CONF_EMAIL: MOCK_EMAIL, CONF_PASSWORD: MOCK_PASSWORD},
-        )
-
-        # Should show delivery method selection for reauth
-        assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "custom_challenge_delivery_reauth"
-
-        # Select delivery method
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"],
-            {"delivery_method": "email"},
-        )
-
-        assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "mfa_reauth"
-        # Verify code request was triggered during reauth too
-        mock_api_config_flow.async_request_custom_challenge_code.assert_called_once()
-
-
-# =============================================================================
-# Reconfigure Flow Tests
-# =============================================================================
-
-
-class TestReconfigureFlow:
-    """Tests for reconfigure flow."""
-
-    async def test_reconfigure_form_shown(
-        self,
-        hass: HomeAssistant,
-        mock_api_config_flow: MagicMock,
-    ) -> None:
-        """Test reconfigure form is displayed."""
-        # Create a mock config entry for reconfigure
-        entry = MockConfigEntry(
-            domain=DOMAIN,
-            data={
-                CONF_EMAIL: MOCK_EMAIL,
-                CONF_HOME_ID: MOCK_HOME_ID,
-                CONF_ACCESS_TOKEN: MOCK_ACCESS_TOKEN,
-                CONF_REFRESH_TOKEN: MOCK_REFRESH_TOKEN,
-            },
-            title="Test Home",
-            unique_id=MOCK_HOME_ID,
-            version=6,
-        )
-        entry.add_to_hass(hass)
-
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN,
-            context={
-                "source": config_entries.SOURCE_RECONFIGURE,
-                "entry_id": entry.entry_id,
-            },
-        )
-
-        assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "reconfigure"
-
-
-# =============================================================================
-# Options Flow Tests
-# =============================================================================
-
-
-class TestOptionsFlow:
-    """Tests for options flow."""
-
-    async def test_options_flow_init(
-        self,
-        hass: HomeAssistant,
-        mock_api_config_flow: MagicMock,
-    ) -> None:
-        """Test options flow initialization."""
-        # Create a mock config entry
-        entry = MockConfigEntry(
-            domain=DOMAIN,
-            data={
-                CONF_EMAIL: MOCK_EMAIL,
-                CONF_HOME_ID: MOCK_HOME_ID,
-                CONF_ACCESS_TOKEN: MOCK_ACCESS_TOKEN,
-                CONF_REFRESH_TOKEN: MOCK_REFRESH_TOKEN,
-            },
-            options={CONF_REFRESH_INTERVAL: DEFAULT_REFRESH_INTERVAL},
-            title="Test Home",
-            unique_id=MOCK_HOME_ID,
-            version=6,
-        )
-        entry.add_to_hass(hass)
-
-        # Initialize options flow
-        result = await hass.config_entries.options.async_init(entry.entry_id)
-
-        assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "init"
-
-    async def test_options_flow_saves_interval(
-        self,
-        hass: HomeAssistant,
-        mock_api_config_flow: MagicMock,
-    ) -> None:
-        """Test options flow saves new refresh interval."""
-        # Create a mock config entry
-        entry = MockConfigEntry(
-            domain=DOMAIN,
-            data={
-                CONF_EMAIL: MOCK_EMAIL,
-                CONF_HOME_ID: MOCK_HOME_ID,
-                CONF_ACCESS_TOKEN: MOCK_ACCESS_TOKEN,
-                CONF_REFRESH_TOKEN: MOCK_REFRESH_TOKEN,
-            },
-            options={CONF_REFRESH_INTERVAL: DEFAULT_REFRESH_INTERVAL},
-            title="Test Home",
-            unique_id=MOCK_HOME_ID,
-            version=6,
-        )
-        entry.add_to_hass(hass)
-
-        # Initialize and complete options flow
-        result = await hass.config_entries.options.async_init(entry.entry_id)
-        result = await hass.config_entries.options.async_configure(
-            result["flow_id"],
-            {CONF_REFRESH_INTERVAL: 45},
-        )
-
-        assert result["type"] == FlowResultType.CREATE_ENTRY
-        assert result["data"][CONF_REFRESH_INTERVAL] == 45
-
-    async def test_options_flow_reloads_entry(
-        self,
-        hass: HomeAssistant,
-        mock_api_config_flow: MagicMock,
-    ) -> None:
-        """Test saving options schedules an entry reload (no update listener)."""
-        entry = MockConfigEntry(
-            domain=DOMAIN,
-            data={
-                CONF_EMAIL: MOCK_EMAIL,
-                CONF_HOME_ID: MOCK_HOME_ID,
-                CONF_ACCESS_TOKEN: MOCK_ACCESS_TOKEN,
-                CONF_REFRESH_TOKEN: MOCK_REFRESH_TOKEN,
-            },
-            options={CONF_REFRESH_INTERVAL: DEFAULT_REFRESH_INTERVAL},
-            title="Test Home",
-            unique_id=MOCK_HOME_ID,
-            version=6,
-        )
-        entry.add_to_hass(hass)
-
-        assert issubclass(KwiksetOptionsFlow, config_entries.OptionsFlowWithReload)
-
-        result = await hass.config_entries.options.async_init(entry.entry_id)
-        with patch.object(
-            hass.config_entries, "async_schedule_reload"
-        ) as mock_schedule_reload:
-            result = await hass.config_entries.options.async_configure(
-                result["flow_id"],
-                {CONF_REFRESH_INTERVAL: 45},
-            )
-
-        assert result["type"] == FlowResultType.CREATE_ENTRY
-        mock_schedule_reload.assert_called_once_with(entry.entry_id)
-
-
-# =============================================================================
-# Edge Cases
-# =============================================================================
-
-
-class TestEdgeCases:
-    """Tests for edge cases and error handling."""
-
-    async def test_duplicate_entry_prevented(
-        self,
-        hass: HomeAssistant,
-        mock_api_config_flow: MagicMock,
-    ) -> None:
-        """Test that duplicate entries are prevented via unique_id."""
-        # Mock async_setup_entry to prevent actual setup
-        with patch(
-            "custom_components.kwikset.async_setup_entry",
-            return_value=True,
-        ):
-            # Complete first flow
-            result = await hass.config_entries.flow.async_init(
-                DOMAIN, context={"source": config_entries.SOURCE_USER}
-            )
-
-            result = await hass.config_entries.flow.async_configure(
-                result["flow_id"],
-                {CONF_EMAIL: MOCK_EMAIL, CONF_PASSWORD: MOCK_PASSWORD},
-            )
-
-            result = await hass.config_entries.flow.async_configure(
-                result["flow_id"],
-                {CONF_HOME_ID: MOCK_HOME_ID},
-            )
-
-            assert result["type"] == FlowResultType.CREATE_ENTRY
-
-        # Try to create another entry for the same home
-        mock_api_config_flow.user.get_homes.return_value = [
-            {"homeid": "home_002", "homename": "Vacation Home"}
-        ]
-
-        result2 = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": config_entries.SOURCE_USER}
-        )
-
-        result2 = await hass.config_entries.flow.async_configure(
-            result2["flow_id"],
-            {CONF_EMAIL: MOCK_EMAIL, CONF_PASSWORD: MOCK_PASSWORD},
-        )
-
-        # Should show vacation home since home_001 is already configured
-        assert result2["type"] == FlowResultType.FORM
-        assert result2["step_id"] == "select_home"
-
-    def test_cannot_connect_exception(self) -> None:
-        """Test HomeAssistantError is available."""
-        from homeassistant import exceptions
-
-        assert issubclass(exceptions.HomeAssistantError, Exception)
-
-    async def test_flow_handler_version(self) -> None:
-        """Test flow handler has correct version."""
-        assert KwiksetFlowHandler.VERSION == 6
-
-
-# =============================================================================
-# Reauth Success Tests
-# =============================================================================
-
-
-class TestReauthSuccess:
-    """Tests for successful reauthentication completion."""
-
-    async def test_reauth_success_updates_tokens(
-        self,
-        hass: HomeAssistant,
-        mock_api_config_flow: MagicMock,
-    ) -> None:
-        """Test successful reauth updates tokens and reloads entry."""
-        entry = MockConfigEntry(
-            domain=DOMAIN,
-            data={
-                CONF_EMAIL: MOCK_EMAIL,
-                CONF_HOME_ID: MOCK_HOME_ID,
-                CONF_ID_TOKEN: "old_id_token",
-                CONF_ACCESS_TOKEN: "old_access_token",
-                CONF_REFRESH_TOKEN: "old_refresh_token",
-            },
-            title="Test Home",
-            unique_id=MOCK_HOME_ID,
-            version=6,
-        )
-        entry.add_to_hass(hass)
-
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN,
-            context={
-                "source": config_entries.SOURCE_REAUTH,
-                "entry_id": entry.entry_id,
-            },
-            data=entry.data,
-        )
-
-        assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "reauth_confirm"
-
-        with patch(
-            "custom_components.kwikset.async_setup_entry",
-            return_value=True,
-        ):
-            result = await hass.config_entries.flow.async_configure(
-                result["flow_id"],
-                {CONF_EMAIL: MOCK_EMAIL, CONF_PASSWORD: MOCK_PASSWORD},
-            )
-
-        assert result["type"] == FlowResultType.ABORT
-        assert result["reason"] == "reauth_successful"
-
-        # Verify tokens were updated
-        assert entry.data[CONF_ID_TOKEN] == MOCK_ID_TOKEN
-        assert entry.data[CONF_ACCESS_TOKEN] == MOCK_ACCESS_TOKEN
-        assert entry.data[CONF_REFRESH_TOKEN] == MOCK_REFRESH_TOKEN
-
-
-# =============================================================================
-# Reconfigure Flow Extended Tests
-# =============================================================================
-
-
-class TestReconfigureFlowExtended:
-    """Extended tests for reconfigure flow success and error paths."""
-
-    async def test_reconfigure_success(
-        self,
-        hass: HomeAssistant,
-        mock_api_config_flow: MagicMock,
-    ) -> None:
-        """Test successful reconfigure updates tokens and reloads."""
-        entry = MockConfigEntry(
-            domain=DOMAIN,
-            data={
-                CONF_EMAIL: MOCK_EMAIL,
-                CONF_HOME_ID: MOCK_HOME_ID,
-                CONF_ID_TOKEN: MOCK_ID_TOKEN,
-                CONF_ACCESS_TOKEN: MOCK_ACCESS_TOKEN,
-                CONF_REFRESH_TOKEN: MOCK_REFRESH_TOKEN,
-            },
-            title="Test Home",
-            unique_id=MOCK_HOME_ID,
-            version=6,
-        )
-        entry.add_to_hass(hass)
-
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN,
-            context={
-                "source": config_entries.SOURCE_RECONFIGURE,
-                "entry_id": entry.entry_id,
-            },
-        )
-
-        assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "reconfigure"
-
-        with patch(
-            "custom_components.kwikset.async_setup_entry",
-            return_value=True,
-        ):
-            result = await hass.config_entries.flow.async_configure(
-                result["flow_id"],
-                {CONF_EMAIL: MOCK_EMAIL, CONF_PASSWORD: MOCK_PASSWORD},
-            )
-
-        assert result["type"] == FlowResultType.ABORT
-        assert result["reason"] == "reconfigure_successful"
-
-        # Verify tokens were updated
-        assert entry.data[CONF_ID_TOKEN] == MOCK_ID_TOKEN
-        assert entry.data[CONF_ACCESS_TOKEN] == MOCK_ACCESS_TOKEN
-        assert entry.data[CONF_REFRESH_TOKEN] == MOCK_REFRESH_TOKEN
-
-    async def test_reconfigure_invalid_auth(
-        self,
-        hass: HomeAssistant,
-        mock_api_config_flow: MagicMock,
-    ) -> None:
-        """Test reconfigure with invalid credentials shows error."""
-        mock_api_config_flow.async_login.side_effect = RequestError(
-            "Invalid credentials"
-        )
-
-        entry = MockConfigEntry(
-            domain=DOMAIN,
-            data={
-                CONF_EMAIL: MOCK_EMAIL,
-                CONF_HOME_ID: MOCK_HOME_ID,
-                CONF_ID_TOKEN: MOCK_ID_TOKEN,
-                CONF_ACCESS_TOKEN: MOCK_ACCESS_TOKEN,
-                CONF_REFRESH_TOKEN: MOCK_REFRESH_TOKEN,
-            },
-            title="Test Home",
-            unique_id=MOCK_HOME_ID,
-            version=6,
-        )
-        entry.add_to_hass(hass)
-
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN,
-            context={
-                "source": config_entries.SOURCE_RECONFIGURE,
-                "entry_id": entry.entry_id,
-            },
-        )
-
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"],
-            {CONF_EMAIL: MOCK_EMAIL, CONF_PASSWORD: "wrong_password"},
-        )
-
-        assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "reconfigure"
-        assert result["errors"]["base"] == "cannot_connect"
-
-    async def test_reconfigure_connection_error(
-        self,
-        hass: HomeAssistant,
-        mock_api_config_flow: MagicMock,
-    ) -> None:
-        """Test reconfigure with connection error shows error."""
-        mock_api_config_flow.async_login.side_effect = RequestError("Connection failed")
-
-        entry = MockConfigEntry(
-            domain=DOMAIN,
-            data={
-                CONF_EMAIL: MOCK_EMAIL,
-                CONF_HOME_ID: MOCK_HOME_ID,
-                CONF_ID_TOKEN: MOCK_ID_TOKEN,
-                CONF_ACCESS_TOKEN: MOCK_ACCESS_TOKEN,
-                CONF_REFRESH_TOKEN: MOCK_REFRESH_TOKEN,
-            },
-            title="Test Home",
-            unique_id=MOCK_HOME_ID,
-            version=6,
-        )
-        entry.add_to_hass(hass)
-
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN,
-            context={
-                "source": config_entries.SOURCE_RECONFIGURE,
-                "entry_id": entry.entry_id,
-            },
-        )
-
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"],
-            {CONF_EMAIL: MOCK_EMAIL, CONF_PASSWORD: MOCK_PASSWORD},
-        )
-
-        assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "reconfigure"
-        assert result["errors"]["base"] == "cannot_connect"
-
-    async def test_reconfigure_unknown_error(
-        self,
-        hass: HomeAssistant,
-        mock_api_config_flow: MagicMock,
-    ) -> None:
-        """Test reconfigure with unexpected error shows error."""
-        mock_api_config_flow.async_login.side_effect = Exception("Unexpected error")
-
-        entry = MockConfigEntry(
-            domain=DOMAIN,
-            data={
-                CONF_EMAIL: MOCK_EMAIL,
-                CONF_HOME_ID: MOCK_HOME_ID,
-                CONF_ID_TOKEN: MOCK_ID_TOKEN,
-                CONF_ACCESS_TOKEN: MOCK_ACCESS_TOKEN,
-                CONF_REFRESH_TOKEN: MOCK_REFRESH_TOKEN,
-            },
-            title="Test Home",
-            unique_id=MOCK_HOME_ID,
-            version=6,
-        )
-        entry.add_to_hass(hass)
-
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN,
-            context={
-                "source": config_entries.SOURCE_RECONFIGURE,
-                "entry_id": entry.entry_id,
-            },
-        )
-
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"],
-            {CONF_EMAIL: MOCK_EMAIL, CONF_PASSWORD: MOCK_PASSWORD},
-        )
-
-        assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "reconfigure"
-        assert result["errors"]["base"] == "unknown"
-
-    async def test_reconfigure_with_mfa(
-        self,
-        hass: HomeAssistant,
-        mock_api_config_flow: MagicMock,
-    ) -> None:
-        """Test reconfigure triggers MFA flow when required."""
-        mock_api_config_flow.async_login.side_effect = MFAChallengeRequired(
-            mfa_type="SOFTWARE_TOKEN_MFA",
-            mfa_tokens={"session": "mock_session"},
-        )
-
-        entry = MockConfigEntry(
-            domain=DOMAIN,
-            data={
-                CONF_EMAIL: MOCK_EMAIL,
-                CONF_HOME_ID: MOCK_HOME_ID,
-                CONF_ID_TOKEN: MOCK_ID_TOKEN,
-                CONF_ACCESS_TOKEN: MOCK_ACCESS_TOKEN,
-                CONF_REFRESH_TOKEN: MOCK_REFRESH_TOKEN,
-            },
-            title="Test Home",
-            unique_id=MOCK_HOME_ID,
-            version=6,
-        )
-        entry.add_to_hass(hass)
-
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN,
-            context={
-                "source": config_entries.SOURCE_RECONFIGURE,
-                "entry_id": entry.entry_id,
-            },
-        )
-
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"],
-            {CONF_EMAIL: MOCK_EMAIL, CONF_PASSWORD: MOCK_PASSWORD},
-        )
-
-        assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "mfa_reconfigure"
-
-    async def test_reconfigure_with_custom_challenge_mfa(
-        self,
-        hass: HomeAssistant,
-        mock_api_config_flow: MagicMock,
-    ) -> None:
-        """Test reconfigure with CUSTOM_CHALLENGE MFA goes through delivery method."""
-        mock_api_config_flow.async_login.side_effect = MFAChallengeRequired(
-            mfa_type="CUSTOM_CHALLENGE",
-            mfa_tokens={"session": "mock_session", "challenge": "custom"},
-        )
-        mock_api_config_flow.async_request_custom_challenge_code.return_value = {
-            "session": "updated_session",
-            "challenge": "custom",
-        }
-
-        entry = MockConfigEntry(
-            domain=DOMAIN,
-            data={
-                CONF_EMAIL: MOCK_EMAIL,
-                CONF_HOME_ID: MOCK_HOME_ID,
-                CONF_ID_TOKEN: MOCK_ID_TOKEN,
-                CONF_ACCESS_TOKEN: MOCK_ACCESS_TOKEN,
-                CONF_REFRESH_TOKEN: MOCK_REFRESH_TOKEN,
-            },
-            title="Test Home",
-            unique_id=MOCK_HOME_ID,
-            version=6,
-        )
-        entry.add_to_hass(hass)
-
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN,
-            context={
-                "source": config_entries.SOURCE_RECONFIGURE,
-                "entry_id": entry.entry_id,
-            },
-        )
-
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"],
-            {CONF_EMAIL: MOCK_EMAIL, CONF_PASSWORD: MOCK_PASSWORD},
-        )
-
-        assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "custom_challenge_delivery_reconfigure"
-
-        # Select email delivery
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"],
-            {"delivery_method": "email"},
-        )
-
-        assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "mfa_reconfigure"
-
-    async def test_reconfigure_mfa_success(
-        self,
-        hass: HomeAssistant,
-        mock_api_config_flow: MagicMock,
-    ) -> None:
-        """Test full reconfigure MFA flow completes successfully."""
-        mock_api_config_flow.async_login.side_effect = MFAChallengeRequired(
-            mfa_type="SOFTWARE_TOKEN_MFA",
-            mfa_tokens={"session": "mock_session"},
-        )
-
-        entry = MockConfigEntry(
-            domain=DOMAIN,
-            data={
-                CONF_EMAIL: MOCK_EMAIL,
-                CONF_HOME_ID: MOCK_HOME_ID,
-                CONF_ID_TOKEN: "old_id",
-                CONF_ACCESS_TOKEN: "old_access",
-                CONF_REFRESH_TOKEN: "old_refresh",
-            },
-            title="Test Home",
-            unique_id=MOCK_HOME_ID,
-            version=6,
-        )
-        entry.add_to_hass(hass)
-
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN,
-            context={
-                "source": config_entries.SOURCE_RECONFIGURE,
-                "entry_id": entry.entry_id,
-            },
-        )
-
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"],
-            {CONF_EMAIL: MOCK_EMAIL, CONF_PASSWORD: MOCK_PASSWORD},
-        )
-
-        assert result["step_id"] == "mfa_reconfigure"
-
-        with patch(
-            "custom_components.kwikset.async_setup_entry",
-            return_value=True,
-        ):
-            result = await hass.config_entries.flow.async_configure(
-                result["flow_id"],
-                {"mfa_code": "123456"},
-            )
-
-        assert result["type"] == FlowResultType.ABORT
-        assert result["reason"] == "reconfigure_successful"
-
-    async def test_reconfigure_with_save_password(
-        self,
-        hass: HomeAssistant,
-        mock_api_config_flow: MagicMock,
-    ) -> None:
-        """Test reconfigure with save_password stores the password."""
-        entry = MockConfigEntry(
-            domain=DOMAIN,
-            data={
-                CONF_EMAIL: MOCK_EMAIL,
-                CONF_HOME_ID: MOCK_HOME_ID,
-                CONF_ID_TOKEN: MOCK_ID_TOKEN,
-                CONF_ACCESS_TOKEN: MOCK_ACCESS_TOKEN,
-                CONF_REFRESH_TOKEN: MOCK_REFRESH_TOKEN,
-            },
-            title="Test Home",
-            unique_id=MOCK_HOME_ID,
-            version=6,
-        )
-        entry.add_to_hass(hass)
-
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN,
-            context={
-                "source": config_entries.SOURCE_RECONFIGURE,
-                "entry_id": entry.entry_id,
-            },
-        )
-
-        with patch(
-            "custom_components.kwikset.async_setup_entry",
-            return_value=True,
-        ):
-            result = await hass.config_entries.flow.async_configure(
-                result["flow_id"],
-                {
-                    CONF_EMAIL: MOCK_EMAIL,
-                    CONF_PASSWORD: MOCK_PASSWORD,
-                    CONF_SAVE_PASSWORD: True,
-                },
-            )
-
-        assert result["type"] == FlowResultType.ABORT
-        assert result["reason"] == "reconfigure_successful"
-        assert entry.data[CONF_STORED_PASSWORD] == MOCK_PASSWORD
-
-    async def test_reconfigure_without_save_password_clears_stored(
-        self,
-        hass: HomeAssistant,
-        mock_api_config_flow: MagicMock,
-    ) -> None:
-        """Test reconfigure without save_password clears any previously stored password."""
-        entry = MockConfigEntry(
-            domain=DOMAIN,
-            data={
-                CONF_EMAIL: MOCK_EMAIL,
-                CONF_HOME_ID: MOCK_HOME_ID,
-                CONF_ID_TOKEN: MOCK_ID_TOKEN,
-                CONF_ACCESS_TOKEN: MOCK_ACCESS_TOKEN,
-                CONF_REFRESH_TOKEN: MOCK_REFRESH_TOKEN,
-                CONF_STORED_PASSWORD: "old_password",
-            },
-            title="Test Home",
-            unique_id=MOCK_HOME_ID,
-            version=6,
-        )
-        entry.add_to_hass(hass)
-
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN,
-            context={
-                "source": config_entries.SOURCE_RECONFIGURE,
-                "entry_id": entry.entry_id,
-            },
-        )
-
-        with patch(
-            "custom_components.kwikset.async_setup_entry",
-            return_value=True,
-        ):
-            result = await hass.config_entries.flow.async_configure(
-                result["flow_id"],
-                {
-                    CONF_EMAIL: MOCK_EMAIL,
-                    CONF_PASSWORD: MOCK_PASSWORD,
-                    CONF_SAVE_PASSWORD: False,
-                },
-            )
-
-        assert result["type"] == FlowResultType.ABORT
-        assert result["reason"] == "reconfigure_successful"
-        # Stored password should be cleared (empty string)
-        assert entry.data[CONF_STORED_PASSWORD] == ""
-
-    async def test_reconfigure_prefills_email_and_save_password(
-        self,
-        hass: HomeAssistant,
-        mock_api_config_flow: MagicMock,
-    ) -> None:
-        """Test reconfigure form pre-fills email and save_password from existing entry."""
-        entry = MockConfigEntry(
-            domain=DOMAIN,
-            data={
-                CONF_EMAIL: MOCK_EMAIL,
-                CONF_HOME_ID: MOCK_HOME_ID,
-                CONF_ID_TOKEN: MOCK_ID_TOKEN,
-                CONF_ACCESS_TOKEN: MOCK_ACCESS_TOKEN,
-                CONF_REFRESH_TOKEN: MOCK_REFRESH_TOKEN,
-                CONF_STORED_PASSWORD: "saved_pw",
-            },
-            title="Test Home",
-            unique_id=MOCK_HOME_ID,
-            version=6,
-        )
-        entry.add_to_hass(hass)
-
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN,
-            context={
-                "source": config_entries.SOURCE_RECONFIGURE,
-                "entry_id": entry.entry_id,
-            },
-        )
-
-        assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "reconfigure"
-        # Schema should have default values pre-filled
-        schema = result["data_schema"].schema
-        email_key = next(k for k in schema if str(k) == CONF_EMAIL)
-        save_pw_key = next(k for k in schema if str(k) == CONF_SAVE_PASSWORD)
-        assert email_key.default() == MOCK_EMAIL
-        assert save_pw_key.default() is True
-
-
-# =============================================================================
-# Save Password Tests
-# =============================================================================
-
-
-class TestSavePassword:
-    """Tests for optional password storage feature."""
-
-    async def test_user_flow_with_save_password_stores_password(
-        self,
-        hass: HomeAssistant,
-        mock_api_config_flow: MagicMock,
-    ) -> None:
-        """Test user flow with save_password=True stores password in entry data."""
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": config_entries.SOURCE_USER}
-        )
-
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"],
-            {
-                CONF_EMAIL: MOCK_EMAIL,
-                CONF_PASSWORD: MOCK_PASSWORD,
-                CONF_SAVE_PASSWORD: True,
-            },
-        )
-
-        assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "select_home"
-
-        with patch(
-            "custom_components.kwikset.async_setup_entry",
-            return_value=True,
-        ):
-            result = await hass.config_entries.flow.async_configure(
-                result["flow_id"],
-                {CONF_HOME_ID: MOCK_HOME_ID},
-            )
-
-        assert result["type"] == FlowResultType.CREATE_ENTRY
-        assert result["data"][CONF_STORED_PASSWORD] == MOCK_PASSWORD
-
-    async def test_user_flow_without_save_password_excludes_password(
-        self,
-        hass: HomeAssistant,
-        mock_api_config_flow: MagicMock,
-    ) -> None:
-        """Test user flow with save_password=False does NOT store password."""
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": config_entries.SOURCE_USER}
-        )
-
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"],
-            {
-                CONF_EMAIL: MOCK_EMAIL,
-                CONF_PASSWORD: MOCK_PASSWORD,
-                CONF_SAVE_PASSWORD: False,
-            },
-        )
-
-        assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "select_home"
-
-        with patch(
-            "custom_components.kwikset.async_setup_entry",
-            return_value=True,
-        ):
-            result = await hass.config_entries.flow.async_configure(
-                result["flow_id"],
-                {CONF_HOME_ID: MOCK_HOME_ID},
-            )
-
-        assert result["type"] == FlowResultType.CREATE_ENTRY
-        assert CONF_STORED_PASSWORD not in result["data"]
-
-    async def test_user_flow_default_save_password_is_false(
-        self,
-        hass: HomeAssistant,
-        mock_api_config_flow: MagicMock,
-    ) -> None:
-        """Test user flow without explicit save_password defaults to False."""
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": config_entries.SOURCE_USER}
-        )
-
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"],
-            {
-                CONF_EMAIL: MOCK_EMAIL,
-                CONF_PASSWORD: MOCK_PASSWORD,
-            },
-        )
-
-        assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "select_home"
-
-        with patch(
-            "custom_components.kwikset.async_setup_entry",
-            return_value=True,
-        ):
-            result = await hass.config_entries.flow.async_configure(
-                result["flow_id"],
-                {CONF_HOME_ID: MOCK_HOME_ID},
-            )
-
-        assert result["type"] == FlowResultType.CREATE_ENTRY
-        assert CONF_STORED_PASSWORD not in result["data"]
-
-    async def test_reauth_with_save_password_stores_password(
-        self,
-        hass: HomeAssistant,
-        mock_api_config_flow: MagicMock,
-    ) -> None:
-        """Test reauth flow with save_password=True stores password."""
-        entry = MockConfigEntry(
-            domain=DOMAIN,
-            data={
-                CONF_EMAIL: MOCK_EMAIL,
-                CONF_HOME_ID: MOCK_HOME_ID,
-                CONF_ID_TOKEN: MOCK_ID_TOKEN,
-                CONF_ACCESS_TOKEN: MOCK_ACCESS_TOKEN,
-                CONF_REFRESH_TOKEN: MOCK_REFRESH_TOKEN,
-            },
-            title="Test Home",
-            unique_id=MOCK_HOME_ID,
-            version=6,
-        )
-        entry.add_to_hass(hass)
-
-        result = await entry.start_reauth_flow(hass)
-        assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "reauth_confirm"
-
-        with patch(
-            "custom_components.kwikset.async_setup_entry",
-            return_value=True,
-        ):
-            result = await hass.config_entries.flow.async_configure(
-                result["flow_id"],
-                {
-                    CONF_EMAIL: MOCK_EMAIL,
-                    CONF_PASSWORD: MOCK_PASSWORD,
-                    CONF_SAVE_PASSWORD: True,
-                },
-            )
-
-        assert result["type"] == FlowResultType.ABORT
-        assert result["reason"] == "reauth_successful"
-        assert entry.data.get(CONF_STORED_PASSWORD) == MOCK_PASSWORD
-
-    async def test_reauth_without_save_password_removes_stored_password(
-        self,
-        hass: HomeAssistant,
-        mock_api_config_flow: MagicMock,
-    ) -> None:
-        """Test reauth with save_password=False removes previously stored password."""
-        entry = MockConfigEntry(
-            domain=DOMAIN,
-            data={
-                CONF_EMAIL: MOCK_EMAIL,
-                CONF_HOME_ID: MOCK_HOME_ID,
-                CONF_ID_TOKEN: MOCK_ID_TOKEN,
-                CONF_ACCESS_TOKEN: MOCK_ACCESS_TOKEN,
-                CONF_REFRESH_TOKEN: MOCK_REFRESH_TOKEN,
-                CONF_STORED_PASSWORD: "old_password",
-            },
-            title="Test Home",
-            unique_id=MOCK_HOME_ID,
-            version=6,
-        )
-        entry.add_to_hass(hass)
-
-        result = await entry.start_reauth_flow(hass)
-        assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "reauth_confirm"
-
-        with patch(
-            "custom_components.kwikset.async_setup_entry",
-            return_value=True,
-        ):
-            result = await hass.config_entries.flow.async_configure(
-                result["flow_id"],
-                {
-                    CONF_EMAIL: MOCK_EMAIL,
-                    CONF_PASSWORD: MOCK_PASSWORD,
-                    CONF_SAVE_PASSWORD: False,
-                },
-            )
-
-        assert result["type"] == FlowResultType.ABORT
-        assert result["reason"] == "reauth_successful"
-        assert entry.data.get(CONF_STORED_PASSWORD) == ""
-
-    async def test_reauth_shows_existing_save_password_preference(
-        self,
-        hass: HomeAssistant,
-        mock_api_config_flow: MagicMock,
-    ) -> None:
-        """Test reauth form pre-fills save_password based on existing stored password."""
-        entry = MockConfigEntry(
-            domain=DOMAIN,
-            data={
-                CONF_EMAIL: MOCK_EMAIL,
-                CONF_HOME_ID: MOCK_HOME_ID,
-                CONF_ID_TOKEN: MOCK_ID_TOKEN,
-                CONF_ACCESS_TOKEN: MOCK_ACCESS_TOKEN,
-                CONF_REFRESH_TOKEN: MOCK_REFRESH_TOKEN,
-                CONF_STORED_PASSWORD: MOCK_PASSWORD,
-            },
-            title="Test Home",
-            unique_id=MOCK_HOME_ID,
-            version=6,
-        )
-        entry.add_to_hass(hass)
-
-        result = await entry.start_reauth_flow(hass)
-        assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "reauth_confirm"
-
-        # The schema should contain the save_password field
-        schema = result["data_schema"]
-        assert schema is not None
-        schema_keys = [str(k) for k in schema.schema]
-        assert CONF_SAVE_PASSWORD in schema_keys
-
-    async def test_user_form_contains_save_password_field(
-        self,
-        hass: HomeAssistant,
-        mock_api_config_flow: MagicMock,
-    ) -> None:
-        """Test that the user form includes the save_password checkbox."""
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": config_entries.SOURCE_USER}
-        )
-
-        assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "user"
-
-        schema = result["data_schema"]
-        assert schema is not None
-        schema_keys = [str(k) for k in schema.schema]
-        assert CONF_SAVE_PASSWORD in schema_keys

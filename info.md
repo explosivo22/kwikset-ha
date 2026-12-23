@@ -1,38 +1,31 @@
-# //Kwikset Smart Locks for Home Assistant
+# Kwikset Smart Locks for Home Assistant
 
-Support for [Kwikset Smart Locks](https://www.kwikset.com/products/electronic/electronic-smart-locks) for Home Assistant.
-
-[![License](https://img.shields.io/github/license/explosivo22/rinnaicontrolr-ha?style=for-the-badge)](https://opensource.org/licenses/Apache-2.0)
+[![License](https://img.shields.io/github/license/explosivo22/kwikset-ha?style=for-the-badge)](https://opensource.org/licenses/Apache-2.0)
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg?style=for-the-badge)](https://github.com/custom-components/hacs)
 
-## WARNING
+Brings the smart locks of a Kwikset or Weiser account into Home Assistant, through the Kwikset cloud. Lock status shows within seconds of a change at the door, on the keypad or in the app.
 
-* **THIS LIBRARY ONLY WORKS IF YOU HAVE CREATED A HOME OR HAVE BEEN INVITED TO A HOME FROM THE KWIKSET APP**
-* [IOS/Android](https://www.kwikset.com/smart-locks/app)
+> **Upgrading from 0.8?** 0.9.0 is a rewrite. Entity IDs, automations and, for nearly everyone, your sign-in carry over, but some things changed. Read the [migration guide](https://github.com/explosivo22/kwikset-ha/blob/main/MIGRATION.md) before you upgrade.
 
-## IMPORTANT NOTES
+## Features
 
-* **KWIKSET DOESN'T PROVIDE ANY OFFICIALLY SUPPORTED API, THUS THEIR CHANGES MAY BREAK HASS INTEGRATIONS AT ANY TIME.**
+- **Lock and unlock**, with jam detection and a lock event entity that says who did it and how
+- **Battery, connectivity and door** sensors, and the last lock event, user, method and category
+- **Settings:** LED, audio, auto-lock and its delay, secure mode, secure screen, double-tap and keypad brightness
+- **Refresh lock status** button, to ask a lock to report now
+- **Access codes:** create, edit, enable, disable, delete and list them, with schedules
+- **Shared users:** invite, update, remove and list the people a home is shared with
+- **Several homes**, each added as its own entry; new and removed locks are picked up by themselves
 
-### Features
+## Requirements
 
-- lock:
-    * lock/unlock device
-- multiple Kwikset Homes
+- Home Assistant **2026.12.3** or newer
+- A Kwikset or Weiser account with a home in the app, created by you or shared with you. Locks that are not in a home don't appear.
 
-## Installation
+Kwikset publishes no official API, so a change on its side can break the integration until it is updated.
 
-#### Versions
+## Setup
 
-The 'main' branch of this custom component is considered unstable, alpha quality and not guaranteed to work.
-Please make sure to use one of the official release branches when installing using HACS, see [what has changed in each version](https://github.com/explosivo22/kwikset-ha/releases).
+After installing, restart Home Assistant, then go to **Settings** → **Devices & services** → **Add integration** → **Kwikset Smart Locks**. Sign in, enter the verification code if asked, and choose a home.
 
-### Step 1: Install Custom Components
-
-Make sure that [Home Assistant Community Store (HACS)](https://github.com/custom-components/hacs) is setup, then add the "Integration" custom repository: `explosivo22/kwikset-ha`.
-
-### Step 2: Configuration
-
-#### Configure via UI
-
-Go to Configuration -> Integrations and click the + symbol to configure. Search for Kwikset Smart Locks and follow the prompts.
+Every entity, action, option and known limitation is described in the [README](https://github.com/explosivo22/kwikset-ha#readme).

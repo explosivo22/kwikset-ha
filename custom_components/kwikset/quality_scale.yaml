@@ -1,366 +1,175 @@
-# =============================================================================
-# Quality Scale tracking for Kwikset Smart Locks integration
-# =============================================================================
-# https://developers.home-assistant.io/docs/core/integration-quality-scale
+# Quality scale rules for Kwikset Smart Locks, in Home Assistant core's format.
+# https://contributors.home-assistant.io/core/quality-scale/rules/
 #
-# This integration targets PLATINUM tier compliance.
-# Current Status: PLATINUM (4/4 complete)
-#
-# Last updated: 2026-02-12
-# Maintainer: @explosivo22
-# =============================================================================
-
+# Target: Platinum. Every rule is done or exempt with a reason; a todo rule blocks a
+# release (CODING_STANDARDS.md §14).
 rules:
-  # =============================================================================
-  # BRONZE TIER REQUIREMENTS (11/11 complete) ✅
-  # =============================================================================
-
-  config_flow:
+  # Bronze
+  action-setup:
     status: done
-    comment: |
-      Full UI-based setup via config_flow.py with:
-      - Credential collection (email/password) in async_step_user
-      - MFA challenge handling (SMS and authenticator app) in async_step_mfa
-      - Home selection for multi-home accounts in async_step_select_home
-      - Reauthentication flow in async_step_reauth_confirm
-      - Reconfigure flow in async_step_reconfigure for device discovery
-      - Options flow for polling interval (30-900 seconds)
-      Location: custom_components/kwikset/config_flow.py
-
-  config_flow_test_coverage:
+    comment: async_setup registers every action once, for all Homes; those that change a Lock are admin-only.
+  appropriate-polling:
     status: done
-    comment: |
-      Comprehensive config flow test coverage in tests/test_config_flow.py:
-      - User flow (success, connection error, unknown error)
-      - Home selection (success, no available homes)
-      - MFA challenge (required, success, invalid code)
-      - Reauthentication (form shown, MFA step, success completion)
-      - Reconfigure (form shown, success, auth error, connection error)
-      - Options flow (init, save interval)
-      - Edge cases (duplicate prevention, flow handler version)
-      Location: tests/test_config_flow.py
-
-  test_before_setup:
-    status: done
-    comment: |
-      async_setup_entry in __init__.py validates before platform setup:
-      1. Calls async_authenticate_with_tokens() to validate/refresh tokens
-      2. Fetches user info via client.user.get_info() to verify auth
-      3. Raises ConfigEntryAuthFailed on auth errors
-      4. Raises ConfigEntryNotReady on transient network errors
-      Only proceeds to platform setup if all validation passes.
-      Location: custom_components/kwikset/__init__.py:async_setup_entry
-
-  test_before_configure:
-    status: done
-    comment: |
-      Config flow validates API connection before creating entries:
-      - _async_authenticate() calls API.async_login() to test credentials
-      - Connection errors caught and shown to user
-      - Auth errors caught and shown to user
-      - Only proceeds to home selection if auth succeeds
-      Location: custom_components/kwikset/config_flow.py:_async_authenticate
-
-  unique_config_entry:
-    status: done
-    comment: |
-      Uses async_set_unique_id(home_id) in config_flow.py to prevent
-      duplicate entries per Kwikset home. Each home is a separate config
-      entry with unique_id = home_id from the Kwikset API.
-      Location: custom_components/kwikset/config_flow.py:async_step_select_home
-
-  has_entity_name:
-    status: done
-    comment: |
-      KwiksetEntity base class sets _attr_has_entity_name = True.
-      All entities use translation_key for names (Lock, Battery, LED, Audio, Secure Screen).
-      HA auto-prefixes device name to create full entity name.
-      Location: custom_components/kwikset/entity.py:KwiksetEntity
-
-  entity_unique_id:
-    status: done
-    comment: |
-      Format: {device_id}_{entity_type}
-      Examples: "device_123_lock", "device_123_battery", "device_123_led_switch"
-      Set in KwiksetEntity.__init__() via self._attr_unique_id
-      Location: custom_components/kwikset/entity.py:KwiksetEntity.__init__
-
-  docs_high_level_description:
-    status: done
-    comment: |
-      README.md provides comprehensive overview:
-      - Integration purpose and features
-      - Supported devices and product lines
-      - Connection mode (cloud polling)
-      - Key capabilities (lock/unlock, battery, settings)
-      Location: README.md
-
-  docs_installation_instructions:
-    status: done
-    comment: |
-      README.md includes detailed installation steps:
-      - HACS installation (recommended) with My Home Assistant button
-      - Manual installation with directory structure
-      - Configuration steps with My Home Assistant button
-      Location: README.md
-
-  appropriate_polling:
-    status: done
-    comment: |
-      Polling interval is user-configurable via options flow:
-      - Default: 30 seconds (DEFAULT_REFRESH_INTERVAL in const.py)
-      - Range: 30-900 seconds via NumberSelector slider
-      - Each coordinator uses update_interval from entry.options
-      - Can be changed without reloading integration
-      Location: custom_components/kwikset/const.py, config_flow.py:KwiksetOptionsFlow
-
+    comment: Live updates come first; the coordinator polls every 15 minutes while they are connected and at refresh_interval (30 to 900 s) while they reconnect.
   brands:
+    status: done
+    comment: The brand/ folder in the integration holds the icon and logo.
+  common-modules:
+    status: done
+    comment: The Home coordinator is in coordinator.py and the base entity in entity.py.
+  config-flow:
+    status: done
+    comment: Every field has a selector and a data_description; options use OptionsFlowWithReload.
+  config-flow-test-coverage:
+    status: done
+    comment: tests/test_config_flow.py covers every step and error, with recovery after each.
+  dependency-transparency:
+    status: done
+    comment: aiokwikset is pinned in manifest.json and published on PyPI.
+  docs-actions:
+    status: done
+    comment: README's Actions section describes every action, its fields, who may run it, and the deprecated set_autolock.
+  docs-conditions:
     status: exempt
-    comment: |
-      Custom component not included in Home Assistant core.
-      Brand registration is only required for core integrations.
-
-  # =============================================================================
-  # SILVER TIER REQUIREMENTS (8/8 complete) ✅
-  # =============================================================================
-
-  config_entry_unloading:
+    comment: The integration provides no conditions.
+  docs-high-level-description:
     status: done
-    comment: |
-      async_unload_entry in __init__.py properly unloads:
-      - All platforms via async_unload_platforms(entry, PLATFORMS)
-      - Update listeners registered via entry.async_on_unload()
-      - Periodic device discovery timer
-      - API client via async_close()
-      Returns True on successful unload.
-      Location: custom_components/kwikset/__init__.py:async_unload_entry
-
-  reauthentication_flow:
+    comment: README's opening describes Kwikset locks and what the integration does with them.
+  docs-installation-instructions:
     status: done
-    comment: |
-      Complete reauth flow in config_flow.py:
-      - async_step_reauth: Entry point triggered by ConfigEntryAuthFailed
-      - async_step_reauth_confirm: Credential re-entry with MFA support
-      - async_step_mfa_reauth: MFA verification during reauth
-      - Uses async_update_reload_and_abort for seamless token update
-      - Clears auth_expired repair issues on success
-      Location: custom_components/kwikset/config_flow.py
-
-  log_when_unavailable:
+    comment: README's Installation section covers HACS and a manual install.
+  docs-removal-instructions:
     status: done
-    comment: |
-      Error logging via DataUpdateCoordinator pattern:
-      - Coordinator raises HomeAssistantError on API failures after retries
-      - Auth errors raise ConfigEntryAuthFailed (triggers reauth flow)
-      - LOGGER.debug/info/warning/error used at appropriate levels
-      - Entity availability reflects coordinator.last_update_success
-      - Lock going offline logs one warning, coming back logs one info
-        (device.py:_track_connectivity)
-      Location: custom_components/kwikset/device.py:_api_call_with_retry
-
-  parallel_updates:
-    status: done
-    comment: |
-      PARALLEL_UPDATES = 1 defined in const.py and imported in all platforms.
-      This limits concurrent API calls per platform to prevent rate limiting.
-      Location: custom_components/kwikset/const.py, lock.py, sensor.py, switch.py
-
-  stale_devices:
-    status: done
-    comment: |
-      Complete stale device tracking in __init__.py:
-      - KwiksetRuntimeData.known_devices tracks discovered device IDs
-      - _async_update_devices() runs every 5 minutes via async_track_time_interval
-      - Compares current API devices vs known_devices
-      - Removed devices cleaned up via device_registry.async_update_device(remove_config_entry_id=...)
-      - Coordinators also removed from runtime_data.devices
-      Location: custom_components/kwikset/__init__.py:_async_update_devices
-
-  entity_unavailable:
-    status: done
-    comment: |
-      KwiksetEntity inherits from CoordinatorEntity which provides
-      automatic availability based on coordinator.last_update_success.
-      Entities show as unavailable when API calls fail, and when the lock
-      itself reports connectivitystatus offline (powered off / out of range).
-      The connectivity binary sensor stays available to show why.
-      Location: custom_components/kwikset/entity.py:available
-
-  action_exceptions:
-    status: done
-    comment: |
-      All actions raise HomeAssistantError with translation_key:
-      - Lock: "lock_failed", "unlock_failed" (lock.py)
-      - Lock: "lock_offline" when the lock reports itself offline (lock.py)
-      - Switch: "switch_on_failed", "switch_off_failed" (switch.py)
-      - Coordinator: "api_error" for retry exhaustion (device.py)
-      - Auth errors: ConfigEntryAuthFailed triggers reauth
-      Location: custom_components/kwikset/lock.py, switch.py, device.py
-
-  common_modules:
+    comment: README's Removal section deletes the entry, uninstalls, and says where the access code records stay.
+  docs-triggers:
     status: exempt
-    comment: |
-      No shared modules with other integrations.
-
-  # =============================================================================
-  # GOLD TIER REQUIREMENTS (9/9 complete) ✅
-  # =============================================================================
-
-  discovery:
-    status: exempt
-    comment: |
-      Cloud-based integration - devices cannot be discovered locally.
-      Kwikset locks require cloud authentication and don't expose
-      local network APIs.
-
-  reconfiguration_flow:
+    comment: The integration provides no triggers.
+  entity-event-setup:
     status: done
-    comment: |
-      async_step_reconfigure in config_flow.py allows users to:
-      - Trigger device discovery without re-entering credentials
-      - Refresh tokens and reload the integration
-      - Pick up newly added devices
-      Location: custom_components/kwikset/config_flow.py:async_step_reconfigure
-
-  dynamic_devices:
+    comment: Entities listen through CoordinatorEntity; the coordinator owns the live-update subscription and registers its removal with the entry.
+  entity-unique-id:
     status: done
-    comment: |
-      Full dynamic device discovery implementation:
-      - 5-minute periodic polling via async_track_time_interval
-      - _async_update_devices() checks for new/removed devices
-      - New devices get coordinators created and first_refresh called
-      - Bus event "{DOMAIN}_new_device" notifies platforms
-      - Platforms listen for event and call _async_add_new_devices()
-      - No integration reload required for new devices
-      Location: custom_components/kwikset/__init__.py:_async_update_devices
-
-  integration_owner:
+    comment: Lock entities use 0.8's {device_id}_{key}; the Shared user count keeps 0.8's {home_id}_home_user_count.
+  has-entity-name:
     status: done
-    comment: |
-      Maintainer: @explosivo22
-      Location: custom_components/kwikset/manifest.json codeowners
-
-  docs_use_cases:
+    comment: KwiksetEntity sets _attr_has_entity_name; the lock entity takes the device's name.
+  runtime-data:
     status: done
-    comment: |
-      README.md includes automation examples with YAML.
-      Location: README.md
-
-  docs_supported_devices:
+    comment: KwiksetRuntimeData in entry.runtime_data holds the auth, client, user and Home coordinator.
+  test-before-configure:
     status: done
-    comment: |
-      README.md lists Kwikset product lines (Halo, Aura, Obsidian, Premis, SmartCode).
-      Location: README.md
-
-  docs_troubleshooting:
+    comment: The flow signs in and lists the account's Homes before it creates an entry.
+  test-before-setup:
     status: done
-    comment: |
-      README.md includes troubleshooting section with common issues and solutions.
-      Location: README.md
+    comment: Setup reads the signed-in user first and raises ConfigEntryAuthFailed or ConfigEntryNotReady.
+  unique-config-entry:
+    status: done
+    comment: The unique ID is the Home ID; configured Homes are not offered again.
 
+  # Silver
+  action-exceptions:
+    status: done
+    comment: Bad input raises ServiceValidationError and a failure on the cloud's side HomeAssistantError, each with a translation key.
+  config-entry-unloading:
+    status: done
+    comment: Unload stops the subscription, removes the state listener and closes the client and the auth, all registered with async_on_unload.
+  docs-configuration-parameters:
+    status: done
+    comment: README's Options table describes refresh_interval, its default, range and when it applies.
+  docs-installation-parameters:
+    status: done
+    comment: README's Adding a home table describes each setup field: email, password, verification code and home.
+  entity-unavailable:
+    status: done
+    comment: Entities are unavailable when the coordinator's update fails, the Home no longer has the Lock, or the cloud reports the Lock offline (the connectivity sensor excepted).
+  integration-owner:
+    status: done
+    comment: "@explosivo22 is the code owner in manifest.json."
+  log-when-unavailable:
+    status: done
+    comment: The coordinator logs once on failure (an unreachable cloud at info) and once on recovery; the integration adds no log of its own.
+  parallel-updates:
+    status: done
+    comment: lock.py and switch.py set PARALLEL_UPDATES = 1; read-only platforms set 0.
+  reauthentication-flow:
+    status: done
+    comment: reauth_confirm signs in again, with MFA, and aborts if the account lacks the Home.
+  test-coverage:
+    status: done
+    comment: CI fails below 95% branch coverage (pyproject.toml [tool.coverage]).
+
+  # Gold
+  devices:
+    status: done
+    comment: Each Lock is a device with manufacturer, model, model ID, serial number and firmware.
   diagnostics:
     status: done
-    comment: |
-      diagnostics.py implements async_get_config_entry_diagnostics:
-      - Collects entry data, options, and device information
-      - Uses async_redact_data for sensitive info (tokens, IDs, PII)
-      - Includes device state, model, firmware, battery, settings
-      Location: custom_components/kwikset/diagnostics.py
-
-  test_coverage:
+    comment: diagnostics.py dumps the entry, the user, each model's raw payload and each Lock's Access code records, with tokens, email addresses, names, phone numbers, serial numbers, IDs, PINs and code names redacted.
+  discovery:
+    status: exempt
+    comment: Locks are reached only through the Kwikset cloud; they expose nothing to discover locally.
+  discovery-update-info:
+    status: exempt
+    comment: There is no discovery.
+  docs-data-update:
     status: done
-    comment: |
-      Comprehensive pytest suite in tests/ directory:
-      - tests/test_config_flow.py: Config flow steps and error paths
-      - tests/test_device_coordinator.py: Coordinator, retry logic, auth errors
-      - tests/test_e2e_config_entry.py: End-to-end entry lifecycle
-      - tests/test_entity_platforms.py: Entity values, descriptions, actions
-      - tests/test_platforms_imports.py: Module import verification
-      - tests/test_setup_entry.py: Setup, unload, migrations, runtime data
-      - tests/test_diagnostics.py: Diagnostic data and redaction
-      - tests/conftest.py: Shared fixtures and mock data
-      Location: tests/
-
-  # =============================================================================
-  # PLATINUM TIER REQUIREMENTS (4/4 complete) ✅
-  # =============================================================================
-
-  async_dependency:
+    comment: README's How data updates section: live updates first, polling every 15 minutes or at refresh_interval while reconnecting, history and command confirmation.
+  docs-examples:
     status: done
-    comment: |
-      aiokwikset library (requirement in manifest.json) is fully async:
-      - All API methods use async/await
-      - Uses aiohttp for HTTP requests
-      - No blocking I/O operations
-      Location: manifest.json requirements
-
-  inject_websession:
+    comment: README's Examples section has automations and action calls.
+  docs-known-limitations:
     status: done
-    comment: |
-      Home Assistant's shared aiohttp session is injected via async_get_clientsession(hass):
-      - __init__.py: async_setup_entry passes websession to API(websession=websession)
-      - config_flow.py: _async_authenticate passes websession to API(websession=...)
-      - config_flow.py: async_step_reconfigure passes websession to API(websession=...)
-      Benefits: shared connection pool, proper SSL handling, automatic cleanup.
-      Location: custom_components/kwikset/__init__.py, config_flow.py
-
-  strict_typing:
+    comment: README's Known limitations section.
+  docs-supported-devices:
     status: done
-    comment: |
-      Full strict typing implementation:
-      - py.typed marker in package directory
-      - Type annotations on all public APIs
-      - TypedDict for coordinator data (KwiksetDeviceData)
-      - Final types in const.py for immutable constants
-      - ConfigFlowResult return types on all flow methods
-      - TYPE_CHECKING blocks for import-only types
-      - __slots__ on all entity classes for memory efficiency
-      Location: All Python files, custom_components/kwikset/py.typed
-
-  runtime_data:
+    comment: README's Supported locks section.
+  docs-supported-functions:
     status: done
-    comment: |
-      Modern runtime_data pattern fully implemented:
-      - KwiksetRuntimeData dataclass holds all runtime state
-      - Fields: client (API), devices (dict), known_devices (set), cancel_device_discovery
-      - Type alias: type KwiksetConfigEntry = ConfigEntry[KwiksetRuntimeData]
-      - Access via entry.runtime_data instead of hass.data[DOMAIN]
-      Location: custom_components/kwikset/__init__.py
-
-  # =============================================================================
-  # ADDITIONAL QUALITY IMPROVEMENTS (beyond standard tiers) ⭐
-  # =============================================================================
-
-  retry_logic:
+    comment: README's Entities and Actions sections describe each entity and action.
+  docs-troubleshooting:
     status: done
-    comment: |
-      All API operations have retry logic for transient failures:
-      - MAX_RETRY_ATTEMPTS = 3 (const.py)
-      - RETRY_DELAY_SECONDS = 2 between retries (const.py)
-      - _api_call_with_retry() wrapper handles retries
-      - Auth errors raise immediately (no retry)
-      - Transient errors retry with backoff
-      Location: custom_components/kwikset/device.py:_api_call_with_retry
-
-  token_persistence:
+    comment: README's Troubleshooting section covers each config flow error and abort, reauthentication, unavailable locks, refused actions, debug logs and diagnostics.
+  docs-use-cases:
     status: done
-    comment: |
-      Tokens survive Home Assistant restarts:
-      - Stored in config_entry.data (CONF_ID_TOKEN, CONF_ACCESS_TOKEN, CONF_REFRESH_TOKEN)
-      - Backup-region tokens (optional CONF_*_SECONDARY keys, aiokwikset 0.8.0+) are
-        stored alongside and restored via refresh_token_secondary on setup
-      - Updated via hass.config_entries.async_update_entry()
-      - Token refresh handled by aiokwikset library via token_update_callback
-      - Callback persists new tokens to config entry automatically
-      Location: custom_components/kwikset/__init__.py:_async_update_tokens
-
-  comprehensive_documentation:
+    comment: README's Examples section: locking at night, who came in, jams and batteries, timed access codes and a visitor's weekend.
+  dynamic-devices:
     status: done
-    comment: |
-      Extensive documentation throughout the codebase:
-      - Module docstrings explaining purpose and patterns
-      - Class docstrings with usage examples
-      - Method docstrings with Args/Returns/Raises
-      - README.md with complete user documentation
-      - CHANGELOG.md with version history
-      Location: All files, README.md, CHANGELOG.md
+    comment: Each platform adds entities for device IDs that appear in the coordinator's data.
+  entity-category:
+    status: done
+    comment: Settings switches, the selects and the refresh button are config; sensors, the connectivity sensor and the lock event are diagnostic, as in 0.8; the lock and the door sensor are primary.
+  entity-device-class:
+    status: done
+    comment: Battery, connectivity and door have their device classes; no class fits the history sensors, the counts, the switches, the selects, the refresh button or the lock event.
+  entity-disabled-by-default:
+    status: done
+    comment: The secure screen switch and the last lock user, method and category sensors start disabled, as in 0.8; so do the new double-tap switch, keypad brightness select and refresh button.
+  entity-translations:
+    status: done
+    comment: Every entity has a translation_key, named in strings.json and all 15 translations.
+  exception-translations:
+    status: done
+    comment: Every error raised to the user (setup, coordinator, entities and actions) carries a translation_key in strings.json and all 15 translations.
+  icon-translations:
+    status: done
+    comment: icons.json gives the sensors, switches, selects, refresh button, lock event, Access code actions and set_autolock their icons; the lock, battery, connectivity and door use their domain's.
+  reconfiguration-flow:
+    status: done
+    comment: reconfigure signs in with this or another account that shares the Home.
+  repair-issues:
+    status: done
+    comment: The deprecated set_autolock action raises a warning issue, not fixable, tied to the Home's entry. Reauth uses HA's own config_entry_reauth issue.
+  stale-devices:
+    status: done
+    comment: Locks gone from the Home are removed from the device registry; async_remove_config_entry_device allows removing one by hand once it's gone.
+
+  # Platinum
+  async-dependency:
+    status: done
+    comment: aiokwikset is asyncio and aiohttp throughout.
+  inject-websession:
+    status: done
+    comment: The flow and setup pass HA's shared session to KwiksetAuth and KwiksetClient.
+  strict-typing:
+    status: done
+    comment: The package ships py.typed, and CI blocks on mypy --strict.

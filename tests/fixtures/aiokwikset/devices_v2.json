@@ -1,0 +1,57 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "devices_v2/device-0001"
+  },
+  "ok": true,
+  "body": {
+    "data": [
+      {
+        "audiostatus": "true",
+        "ledstatus": "true",
+        "securescreenstatus": "false",
+        "autolockstate": "false",
+        "autolockdelay": 0,
+        "lastupdatestatus": 1797430041,
+        "batterystatus": "Normal Operating State",
+        "batterypercentage": 45,
+        "doorstatus": "Locked",
+        "locktamperstate": "",
+        "securemodeenabled": "Disabled",
+        "securemodeactive": "InActive",
+        "alexasetup": false,
+        "alexahomelockstatus": "",
+        "googlehomesetup": false,
+        "googleunlockpinsetup": true,
+        "googlehomelockstatus": "",
+        "clearedeventhistorytimestamp": 0,
+        "bleadvertisement": "5",
+        "modelnumber": "HALO-01",
+        "productfamily": "Wi-Fi Lock",
+        "sku": "939-00X",
+        "serialnumber": "SERIAL000001",
+        "firmwarebundleversion": "02.09.00.10",
+        "firmwareupdateavailable": false,
+        "forcefirmwareupdate": false,
+        "devicetimezone": "GMT-6:00",
+        "timezoneID": "America/Chicago",
+        "devicepic": null,
+        "manufacturedate": 0,
+        "activationdate": 1650327335059,
+        "hardwarevariant": "1",
+        "originalhardwarevariant": "",
+        "releasevariant": "",
+        "vulcanfirmwareversion": "47.3E",
+        "vulcanhardwareversion": "09.00",
+        "blefirmwarerevision": "02.08.00.01",
+        "wificontrollerfirmwarerevision": "",
+        "wifiradiofirmwarerevision": "",
+        "bundlevalidation": "Invalid",
+        "provisioninginfo": "redacted-2",
+        "exteriorclientrevision": "null",
+        "lastLockStatusTime": 1797430037
+      }
+    ],
+    "total": 1
+  }
+}
