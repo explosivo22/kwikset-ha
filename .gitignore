@@ -131,8 +131,9 @@ dmypy.json
 .pyre/
 
 # Project-specific exclusions
-# Visual Studio workspace files
+# Editor workspace settings, personal to each checkout
 .vs/
+.vscode/
 # Local copies of the vendor apps, never committed
 .github/apks/
 # Worktrees made by script/worktree.sh
