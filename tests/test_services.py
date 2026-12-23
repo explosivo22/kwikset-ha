@@ -40,8 +40,10 @@ from .common import (
     MOCK_HOME_ID,
     LiveUpdates,
     device_event,
+    home_event,
     load_models,
     reauth_flows,
+    shared_users,
 )
 
 ACCESS_CODES = "sensor.lock_1_access_codes"
@@ -879,9 +881,6 @@ async def test_unloaded_home_is_refused(
     assert err.value.translation_key == "config_entry_not_loaded"
 
 
-SHARED_USERS = "sensor.home_1_shared_users"
-
-
 async def _call_home(
     hass: HomeAssistant, service: str, data: dict[str, Any]
 ) -> ServiceResponse:
@@ -934,9 +933,7 @@ async def test_invite_member_updates_the_count(
         [MOCK_DEVICE_ID],
         access_time=None,
     )
-    state = hass.states.get(SHARED_USERS)
-    assert state is not None
-    assert state.state == "6"
+    assert shared_users(hass) == "6"
 
 
 async def test_invite_admin_by_0_8s_level_name(
@@ -1036,7 +1033,7 @@ async def test_invite_with_an_access_time(
                 "start_date": "2027-01-31",
                 "end_date": "2027-01-01",
             },
-            "schedule_ends_before_start",
+            "access_time_ends_before_start",
         ),
         (
             {"access_time_type": "weekly", "start_time": "09:00", "end_time": "17:00"},
@@ -1122,9 +1119,7 @@ async def test_delete_user_updates_the_count(
     mock_client.homes.remove_user.assert_awaited_once_with(
         MOCK_HOME_ID, "user3@example.com"
     )
-    state = hass.states.get(SHARED_USERS)
-    assert state is not None
-    assert state.state == "4"
+    assert shared_users(hass) == "4"
 
 
 async def test_list_users_reads_the_cloud(
@@ -1152,9 +1147,7 @@ async def test_list_users_reads_the_cloud(
         "email": "guest@example.com",
         "access_level": "Member",
     }
-    state = hass.states.get(SHARED_USERS)
-    assert state is not None
-    assert state.state == "6"
+    assert shared_users(hass) == "6"
 
 
 async def test_list_users_without_a_level_or_name(
@@ -1241,9 +1234,7 @@ async def test_user_action_refused_by_the_cloud(
         assert err.value.translation_key == translation_key, service
     await hass.async_block_till_done()
 
-    state = hass.states.get(SHARED_USERS)
-    assert state is not None
-    assert state.state == "5"
+    assert shared_users(hass) == "5"
     assert reauth_flows(hass, init_integration) == reauth
 
 
@@ -1369,3 +1360,34 @@ async def test_user_schema_refuses_bad_fields(
             },
         )
     mock_client.homes.invite_user.assert_not_awaited()
+
+
+async def test_failed_read_after_a_live_change_keeps_a_newer_count(
+    hass: HomeAssistant, mock_client: AsyncMock, live_updates: LiveUpdates
+) -> None:
+    """A live change's read that fails after an invite's read leaves the invite's count.
+
+    The live change's read starts first and fails last; it has nothing newer to show.
+    """
+    release = asyncio.Event()
+    started = asyncio.Event()
+
+    async def _slow_failure(home_id: str) -> list[SharedUser]:
+        started.set()
+        await release.wait()
+        raise KwiksetConnectionError("down")
+
+    mock_client.homes.list_shared_users.side_effect = _slow_failure
+    live_updates.push_home(home_event(operationtype="ShareHome", homeid=MOCK_HOME_ID))
+    await started.wait()
+
+    mock_client.homes.list_shared_users.side_effect = None
+    _invited(mock_client)
+    name, data = _user_calls(hass)[0]
+    await _call_home(hass, name, data)
+    assert shared_users(hass) == "6"
+
+    release.set()
+    await hass.async_block_till_done()
+
+    assert shared_users(hass) == "6"

@@ -181,6 +181,9 @@
     "missing_access_time_weekly": {
       "message": "En veckovis åtkomsttid behöver en starttid, en sluttid och minst en dag."
     },
+    "access_time_ends_before_start": {
+      "message": "Ett datumintervall kan inte sluta innan det börjar."
+    },
     "schedule_ends_before_start": {
       "message": "Ett schemas start måste ligga före dess slut."
     },
@@ -443,7 +446,7 @@
         },
         "end_date": {
           "name": "Slutdatum",
-          "description": "For a date range: the last day of access."
+          "description": "For a date range: the day access ends."
         },
         "start_time": {
           "name": "Starttid",
@@ -489,7 +492,7 @@
         },
         "end_date": {
           "name": "Slutdatum",
-          "description": "For a date range: the last day of access."
+          "description": "For a date range: the day access ends."
         },
         "start_time": {
           "name": "Starttid",

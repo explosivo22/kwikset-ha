@@ -181,6 +181,9 @@
     "missing_access_time_weekly": {
       "message": "Een wekelijkse toegangstijd heeft een begintijd, een eindtijd en minstens één dag nodig."
     },
+    "access_time_ends_before_start": {
+      "message": "Een datumbereik kan niet eindigen voordat het begint."
+    },
     "schedule_ends_before_start": {
       "message": "Het begin van een schema moet vóór het einde liggen."
     },
@@ -443,7 +446,7 @@
         },
         "end_date": {
           "name": "Einddatum",
-          "description": "For a date range: the last day of access."
+          "description": "For a date range: the day access ends."
         },
         "start_time": {
           "name": "Begintijd",
@@ -489,7 +492,7 @@
         },
         "end_date": {
           "name": "Einddatum",
-          "description": "For a date range: the last day of access."
+          "description": "For a date range: the day access ends."
         },
         "start_time": {
           "name": "Begintijd",

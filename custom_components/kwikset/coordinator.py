@@ -309,14 +309,17 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
     async def async_refresh_shared_users(self) -> None:
         """Read the Home's Shared users again, and tell the entities if they changed.
 
-        After an action changed them, or a live update said they changed. A refused
-        sign-in starts reauth, which reloads the entry and reads them again.
+        After an action changed them, or a live update said they changed. A read that
+        fails changes nothing: another read may have shown a newer list meanwhile. A
+        refused sign-in starts reauth, which reloads the entry and reads them again.
         """
-        data = self.data
         try:
-            shared_users = await self._async_read_shared_users(data.shared_users)
+            shared_users = await self.client.homes.list_shared_users(self.home_id)
         except ReauthRequiredError:
             self.config_entry.async_start_reauth(self.hass)
+            return
+        except (KwiksetConnectionError, ApiError) as err:
+            _LOGGER.debug("Could not read the Shared users: %s", err)
             return
         self.async_set_shared_users(shared_users)
 

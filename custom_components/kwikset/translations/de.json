@@ -181,6 +181,9 @@
     "missing_access_time_weekly": {
       "message": "Eine wöchentliche Zugriffszeit braucht eine Startzeit, eine Endzeit und mindestens einen Tag."
     },
+    "access_time_ends_before_start": {
+      "message": "Ein Zeitraum kann nicht vor seinem Beginn enden."
+    },
     "schedule_ends_before_start": {
       "message": "Der Beginn eines Zeitplans muss vor seinem Ende liegen."
     },
@@ -443,7 +446,7 @@
         },
         "end_date": {
           "name": "Enddatum",
-          "description": "For a date range: the last day of access."
+          "description": "For a date range: the day access ends."
         },
         "start_time": {
           "name": "Startzeit",
@@ -489,7 +492,7 @@
         },
         "end_date": {
           "name": "Enddatum",
-          "description": "For a date range: the last day of access."
+          "description": "For a date range: the day access ends."
         },
         "start_time": {
           "name": "Startzeit",

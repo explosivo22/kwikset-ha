@@ -181,6 +181,9 @@
     "missing_access_time_weekly": {
       "message": "每周访问时间需要开始时间、结束时间和至少一个星期几。"
     },
+    "access_time_ends_before_start": {
+      "message": "日期范围的结束不能早于开始。"
+    },
     "schedule_ends_before_start": {
       "message": "计划的开始时间必须早于结束时间。"
     },
@@ -443,7 +446,7 @@
         },
         "end_date": {
           "name": "结束日期",
-          "description": "For a date range: the last day of access."
+          "description": "For a date range: the day access ends."
         },
         "start_time": {
           "name": "开始时间",
@@ -489,7 +492,7 @@
         },
         "end_date": {
           "name": "结束日期",
-          "description": "For a date range: the last day of access."
+          "description": "For a date range: the day access ends."
         },
         "start_time": {
           "name": "开始时间",

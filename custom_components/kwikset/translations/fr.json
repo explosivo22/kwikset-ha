@@ -181,6 +181,9 @@
     "missing_access_time_weekly": {
       "message": "Une plage d'accès hebdomadaire nécessite une heure de début, une heure de fin et au moins un jour."
     },
+    "access_time_ends_before_start": {
+      "message": "Une plage de dates ne peut pas se terminer avant de commencer."
+    },
     "schedule_ends_before_start": {
       "message": "Le début d'un planning doit précéder sa fin."
     },
@@ -443,7 +446,7 @@
         },
         "end_date": {
           "name": "Date de fin",
-          "description": "For a date range: the last day of access."
+          "description": "For a date range: the day access ends."
         },
         "start_time": {
           "name": "Heure de début",
@@ -489,7 +492,7 @@
         },
         "end_date": {
           "name": "Date de fin",
-          "description": "For a date range: the last day of access."
+          "description": "For a date range: the day access ends."
         },
         "start_time": {
           "name": "Heure de début",

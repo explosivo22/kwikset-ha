@@ -300,7 +300,7 @@ invite_user:
           integration: kwikset
     email:
       required: true
-      example: "guest@example.com"
+      example: "person@example.com"
       selector:
         text:
           type: email
@@ -314,7 +314,7 @@ invite_user:
             - "admin"
     nickname:
       required: true
-      example: "Guest User"
+      example: "Alex"
       selector:
         text:
     allowed_devices:
@@ -371,7 +371,7 @@ update_user:
           integration: kwikset
     email:
       required: true
-      example: "guest@example.com"
+      example: "person@example.com"
       selector:
         text:
           type: email
@@ -437,7 +437,7 @@ delete_user:
           integration: kwikset
     email:
       required: true
-      example: "guest@example.com"
+      example: "person@example.com"
       selector:
         text:
           type: email

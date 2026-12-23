@@ -181,6 +181,9 @@
     "missing_access_time_weekly": {
       "message": "Cotygodniowy czas dostępu wymaga godziny rozpoczęcia, godziny zakończenia i co najmniej jednego dnia."
     },
+    "access_time_ends_before_start": {
+      "message": "Zakres dat nie może kończyć się przed rozpoczęciem."
+    },
     "schedule_ends_before_start": {
       "message": "Początek harmonogramu musi być przed jego końcem."
     },
@@ -443,7 +446,7 @@
         },
         "end_date": {
           "name": "Data zakończenia",
-          "description": "For a date range: the last day of access."
+          "description": "For a date range: the day access ends."
         },
         "start_time": {
           "name": "Godzina rozpoczęcia",
@@ -489,7 +492,7 @@
         },
         "end_date": {
           "name": "Data zakończenia",
-          "description": "For a date range: the last day of access."
+          "description": "For a date range: the day access ends."
         },
         "start_time": {
           "name": "Godzina rozpoczęcia",

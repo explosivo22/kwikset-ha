@@ -31,6 +31,8 @@ MOCK_HOME_NAME = "Home 1"
 MOCK_EMAIL = "user1@example.com"
 # The Lock that homes_v2_devices.json lists, and devices_v2.json describes
 MOCK_DEVICE_ID = "device-0001"
+# The Home's Shared user count (key home_user_count)
+SHARED_USERS = "sensor.home_1_shared_users"
 
 MOCK_TOKENS = TokenSet(
     email=MOCK_EMAIL,
@@ -180,3 +182,10 @@ def reauth_flows(hass: HomeAssistant, entry: MockConfigEntry) -> int:
         if flow["context"]["source"] == SOURCE_REAUTH
         and flow["context"].get("entry_id") == entry.entry_id
     )
+
+
+def shared_users(hass: HomeAssistant) -> str:
+    """Return the Shared user count's state."""
+    state = hass.states.get(SHARED_USERS)
+    assert state is not None
+    return state.state

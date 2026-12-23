@@ -181,6 +181,9 @@
     "missing_access_time_weekly": {
       "message": "Um horário de acesso semanal precisa de uma hora de início, uma hora de término e pelo menos um dia."
     },
+    "access_time_ends_before_start": {
+      "message": "Um intervalo de datas não pode terminar antes de começar."
+    },
     "schedule_ends_before_start": {
       "message": "O início de uma agenda deve ser antes do seu término."
     },
@@ -443,7 +446,7 @@
         },
         "end_date": {
           "name": "Data de término",
-          "description": "For a date range: the last day of access."
+          "description": "For a date range: the day access ends."
         },
         "start_time": {
           "name": "Hora de início",
@@ -489,7 +492,7 @@
         },
         "end_date": {
           "name": "Data de término",
-          "description": "For a date range: the last day of access."
+          "description": "For a date range: the day access ends."
         },
         "start_time": {
           "name": "Hora de início",

@@ -181,6 +181,9 @@
     "missing_access_time_weekly": {
       "message": "每週存取時間需要開始時間、結束時間和至少一個星期幾。"
     },
+    "access_time_ends_before_start": {
+      "message": "日期範圍的結束不能早於開始。"
+    },
     "schedule_ends_before_start": {
       "message": "排程的開始時間必須早於結束時間。"
     },
@@ -443,7 +446,7 @@
         },
         "end_date": {
           "name": "結束日期",
-          "description": "For a date range: the last day of access."
+          "description": "For a date range: the day access ends."
         },
         "start_time": {
           "name": "開始時間",
@@ -489,7 +492,7 @@
         },
         "end_date": {
           "name": "結束日期",
-          "description": "For a date range: the last day of access."
+          "description": "For a date range: the day access ends."
         },
         "start_time": {
           "name": "開始時間",

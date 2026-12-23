@@ -181,6 +181,9 @@
     "missing_access_time_weekly": {
       "message": "毎週のアクセス時間には開始時刻、終了時刻、少なくとも1つの曜日が必要です。"
     },
+    "access_time_ends_before_start": {
+      "message": "期間指定は開始前に終了できません。"
+    },
     "schedule_ends_before_start": {
       "message": "スケジュールの開始は終了より前にしてください。"
     },
@@ -443,7 +446,7 @@
         },
         "end_date": {
           "name": "終了日",
-          "description": "For a date range: the last day of access."
+          "description": "For a date range: the day access ends."
         },
         "start_time": {
           "name": "開始時刻",
@@ -489,7 +492,7 @@
         },
         "end_date": {
           "name": "終了日",
-          "description": "For a date range: the last day of access."
+          "description": "For a date range: the day access ends."
         },
         "start_time": {
           "name": "開始時刻",

@@ -181,6 +181,9 @@
     "missing_access_time_weekly": {
       "message": "Для еженедельного времени доступа нужны время начала, время окончания и хотя бы один день."
     },
+    "access_time_ends_before_start": {
+      "message": "Диапазон дат не может закончиться раньше, чем начнётся."
+    },
     "schedule_ends_before_start": {
       "message": "Начало расписания должно быть раньше его окончания."
     },
@@ -443,7 +446,7 @@
         },
         "end_date": {
           "name": "Дата окончания",
-          "description": "For a date range: the last day of access."
+          "description": "For a date range: the day access ends."
         },
         "start_time": {
           "name": "Время начала",
@@ -489,7 +492,7 @@
         },
         "end_date": {
           "name": "Дата окончания",
-          "description": "For a date range: the last day of access."
+          "description": "For a date range: the day access ends."
         },
         "start_time": {
           "name": "Время начала",

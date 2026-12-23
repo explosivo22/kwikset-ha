@@ -7,7 +7,7 @@ action takes a Home's config entry, and reads the Home's Shared users again afte
 change, so the count shows it without waiting for a poll.
 """
 
-from collections.abc import Mapping
+from collections.abc import Awaitable, Mapping
 from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
 from functools import reduce
@@ -261,38 +261,49 @@ class _Target:
         self.coordinator.async_update_access_codes(self.device_id)
 
 
-def _resolve_lock(hass: HomeAssistant, device_id: str) -> _Target:
-    """Return the Lock a device registry ID names, if a loaded Home holds it."""
-    device = dr.async_get(hass).async_get(device_id)
-    lock_id = (
-        next((value for domain, value in device.identifiers if domain == DOMAIN), None)
-        if device is not None
-        else None
+def _device_not_found(device_id: str) -> ServiceValidationError:
+    """Return the error for a device that isn't a Lock of a loaded Home."""
+    return ServiceValidationError(
+        translation_domain=DOMAIN,
+        translation_key="device_not_found",
+        translation_placeholders={"device_id": device_id},
     )
-    entry: KwiksetConfigEntry | None = (
-        hass.config_entries.async_get_entry(device.config_entry_id)
-        if device is not None and device.config_entry_id is not None
-        else None
+
+
+def _kwikset_id(device: dr.BaseDeviceEntry | None) -> str | None:
+    """Return a registry device's Kwikset identifier (a Lock's or a Home's), or None."""
+    if device is None:
+        return None
+    return next(
+        (value for domain, value in device.identifiers if domain == DOMAIN), None
     )
-    if lock_id is None or entry is None or entry.domain != DOMAIN:
-        raise ServiceValidationError(
-            translation_domain=DOMAIN,
-            translation_key="device_not_found",
-            translation_placeholders={"device_id": device_id},
-        )
+
+
+def _check_loaded(entry: KwiksetConfigEntry) -> None:
+    """Refuse an action on a Home whose entry isn't loaded."""
     if entry.state is not ConfigEntryState.LOADED:
         raise ServiceValidationError(
             translation_domain=DOMAIN,
             translation_key="config_entry_not_loaded",
             translation_placeholders={"title": entry.title},
         )
+
+
+def _resolve_lock(hass: HomeAssistant, device_id: str) -> _Target:
+    """Return the Lock a device registry ID names, if a loaded Home holds it."""
+    device = dr.async_get(hass).async_get(device_id)
+    lock_id = _kwikset_id(device)
+    entry: KwiksetConfigEntry | None = (
+        hass.config_entries.async_get_entry(device.config_entry_id)
+        if device is not None and device.config_entry_id is not None
+        else None
+    )
+    if lock_id is None or entry is None or entry.domain != DOMAIN:
+        raise _device_not_found(device_id)
+    _check_loaded(entry)
     if lock_id not in entry.runtime_data.coordinator.data.locks:
         # The Home's own device, or a Lock that left the Home
-        raise ServiceValidationError(
-            translation_domain=DOMAIN,
-            translation_key="device_not_found",
-            translation_placeholders={"device_id": device_id},
-        )
+        raise _device_not_found(device_id)
     return _Target(entry=entry, device_id=lock_id)
 
 
@@ -602,12 +613,7 @@ def _resolve_home(hass: HomeAssistant, entry_id: str) -> KwiksetConfigEntry:
             translation_key="config_entry_not_found",
             translation_placeholders={"config_entry_id": entry_id},
         )
-    if entry.state is not ConfigEntryState.LOADED:
-        raise ServiceValidationError(
-            translation_domain=DOMAIN,
-            translation_key="config_entry_not_loaded",
-            translation_placeholders={"title": entry.title},
-        )
+    _check_loaded(entry)
     return entry
 
 
@@ -621,24 +627,17 @@ def _home_lock_ids(
     for device_id in device_ids:
         device = registry.async_get(device_id)
         lock_id = (
-            next(
-                (value for domain, value in device.identifiers if domain == DOMAIN),
-                None,
-            )
+            _kwikset_id(device)
             if device is not None and device.config_entry_id == entry.entry_id
             else None
         )
         if lock_id is None or lock_id not in locks:
-            raise ServiceValidationError(
-                translation_domain=DOMAIN,
-                translation_key="device_not_found",
-                translation_placeholders={"device_id": device_id},
-            )
+            raise _device_not_found(device_id)
         lock_ids.append(lock_id)
     return lock_ids
 
 
-def _epoch(day: date, at: time = time()) -> str:
+def _epoch_seconds(day: date, at: time = time()) -> str:
     """Return a day and time in UTC as the epoch seconds a Shared user's schedule sends.
 
     As 0.8 sent them: dates at midnight UTC, and times on a day in UTC.
@@ -663,12 +662,13 @@ def _build_access_time(data: Mapping[str, Any]) -> AccessTime | None:
             )
         if end_date < start_date:
             raise ServiceValidationError(
-                translation_domain=DOMAIN, translation_key="schedule_ends_before_start"
+                translation_domain=DOMAIN,
+                translation_key="access_time_ends_before_start",
             )
         return AccessTime(
             type=access_time_type,
-            start_date=_epoch(start_date),
-            end_date=_epoch(end_date),
+            start_date=_epoch_seconds(start_date),
+            end_date=_epoch_seconds(end_date),
         )
     start_time: time | None = data.get(ATTR_START_TIME)
     end_time: time | None = data.get(ATTR_END_TIME)
@@ -680,10 +680,18 @@ def _build_access_time(data: Mapping[str, Any]) -> AccessTime | None:
     today = dt_util.utcnow().date()
     return AccessTime(
         type=access_time_type,
-        start_time=_epoch(today, start_time),
-        end_time=_epoch(today, end_time),
+        start_time=_epoch_seconds(today, start_time),
+        end_time=_epoch_seconds(today, end_time),
         days=list(dict.fromkeys(SHORT_DAYS[day] for day in days)),
     )
+
+
+async def _async_change_sharing(
+    hass: HomeAssistant, entry: KwiksetConfigEntry, change: Awaitable[None]
+) -> None:
+    """Send a change to the Home's sharing, then read its Shared users again."""
+    await async_run_command(hass, entry, change)
+    await entry.runtime_data.coordinator.async_refresh_shared_users()
 
 
 async def _async_invite_user(call: ServiceCall) -> ServiceResponse:
@@ -693,12 +701,12 @@ async def _async_invite_user(call: ServiceCall) -> ServiceResponse:
     access_level = ACCESS_LEVELS[data[ATTR_ACCESS_LEVEL]]
     lock_ids = _home_lock_ids(hass, entry, data[ATTR_ALLOWED_DEVICES])
     access_time = _build_access_time(data)
-    coordinator = entry.runtime_data.coordinator
-    await async_run_command(
+    home_id = entry.runtime_data.coordinator.home_id
+    await _async_change_sharing(
         hass,
         entry,
         entry.runtime_data.client.homes.invite_user(
-            coordinator.home_id,
+            home_id,
             data[ATTR_EMAIL],
             access_level,
             data[ATTR_NICKNAME],
@@ -706,7 +714,6 @@ async def _async_invite_user(call: ServiceCall) -> ServiceResponse:
             access_time=access_time,
         ),
     )
-    await coordinator.async_refresh_shared_users()
     return {"email": data[ATTR_EMAIL], "access_level": str(access_level)}
 
 
@@ -717,19 +724,18 @@ async def _async_update_user(call: ServiceCall) -> ServiceResponse:
     access_level = ACCESS_LEVELS[data[ATTR_ACCESS_LEVEL]]
     lock_ids = _home_lock_ids(hass, entry, data[ATTR_ALLOWED_DEVICES])
     access_time = _build_access_time(data)
-    coordinator = entry.runtime_data.coordinator
-    await async_run_command(
+    home_id = entry.runtime_data.coordinator.home_id
+    await _async_change_sharing(
         hass,
         entry,
         entry.runtime_data.client.homes.update_user(
-            coordinator.home_id,
+            home_id,
             data[ATTR_EMAIL],
             access_level=access_level,
             allowed_devices=lock_ids,
             access_time=access_time,
         ),
     )
-    await coordinator.async_refresh_shared_users()
     return {"email": data[ATTR_EMAIL], "access_level": str(access_level)}
 
 
@@ -737,15 +743,12 @@ async def _async_delete_user(call: ServiceCall) -> ServiceResponse:
     """Stop sharing the Home with someone."""
     hass, data = call.hass, call.data
     entry = _resolve_home(hass, data[ATTR_CONFIG_ENTRY_ID])
-    coordinator = entry.runtime_data.coordinator
-    await async_run_command(
+    home_id = entry.runtime_data.coordinator.home_id
+    await _async_change_sharing(
         hass,
         entry,
-        entry.runtime_data.client.homes.remove_user(
-            coordinator.home_id, data[ATTR_EMAIL]
-        ),
+        entry.runtime_data.client.homes.remove_user(home_id, data[ATTR_EMAIL]),
     )
-    await coordinator.async_refresh_shared_users()
     return {"email": data[ATTR_EMAIL]}
 
 
@@ -766,7 +769,9 @@ async def _async_list_users(call: ServiceCall) -> ServiceResponse:
                 "name": shared_user.shared_with_name or "",
                 "email": shared_user.email,
                 "access_level": (
-                    str(shared_user.access_level) if shared_user.access_level else ""
+                    str(shared_user.access_level)
+                    if shared_user.access_level is not None
+                    else ""
                 ),
             }
             for shared_user in shared_users

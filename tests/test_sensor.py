@@ -21,11 +21,16 @@ from homeassistant.const import STATE_UNKNOWN, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
-from .common import MOCK_DEVICE_ID, MOCK_HOME_ID, LiveUpdates, device_event
+from .common import (
+    MOCK_DEVICE_ID,
+    MOCK_HOME_ID,
+    SHARED_USERS,
+    LiveUpdates,
+    device_event,
+)
 
 BATTERY = "sensor.lock_1_battery"
 LAST_LOCK_EVENT = "sensor.lock_1_last_lock_event"
-SHARED_USERS = "sensor.home_1_shared_users"
 ACCESS_CODES = "sensor.lock_1_access_codes"
 
 pytestmark = pytest.mark.usefixtures("mock_setup_library")
