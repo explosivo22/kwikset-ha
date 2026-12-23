@@ -87,3 +87,17 @@ def test_every_string_the_code_uses_exists(key: str) -> None:
 def test_central_abort_reasons_are_not_repeated(reason: str) -> None:
     """HA translates these itself; repeating them is a hassfest error (§8)."""
     assert f"config.abort.{reason}" not in STRINGS
+
+
+@pytest.mark.parametrize(
+    "key",
+    [key for key in STRINGS if key.startswith("exceptions.")],
+    ids=lambda key: key.split(".")[1],
+)
+def test_exception_messages_are_sentences(key: str) -> None:
+    """Each English exception message ends with a period.
+
+    Or with a placeholder: one holding the cloud's own text (``{reason}``) may end
+    with its own period.
+    """
+    assert STRINGS[key].endswith((".", "}")), key

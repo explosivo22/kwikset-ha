@@ -2,6 +2,8 @@
 
 from collections.abc import Generator
 import dataclasses
+import json
+from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 from aiokwikset import (
@@ -16,7 +18,7 @@ import pytest
 from pytest_homeassistant.common import MockConfigEntry, snapshot_platform
 from syrupy.assertion import SnapshotAssertion
 
-from custom_components.kwikset.const import DOMAIN
+from custom_components.kwikset.const import DOMAIN, PICKER_DELAYS
 from homeassistant.components.select import (
     ATTR_OPTION,
     ATTR_OPTIONS,
@@ -25,8 +27,9 @@ from homeassistant.components.select import (
 )
 from homeassistant.const import ATTR_ENTITY_ID, STATE_UNKNOWN, Platform
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
+from homeassistant.util.yaml import load_yaml_dict
 
 from .common import MOCK_DEVICE_ID, LiveUpdates, device_event, reauth_flows
 
@@ -272,9 +275,24 @@ async def test_delay_refused_while_autolock_state_unknown(
     await hass.config_entries.async_setup(mock_config_entry.entry_id)
     await hass.async_block_till_done()
 
-    with pytest.raises(HomeAssistantError) as raised:
+    with pytest.raises(ServiceValidationError) as raised:
         await _select(hass, DELAY, "60")
 
     assert raised.value.translation_key == "autolock_state_unknown"
     mock_client.commands.set_autolock.assert_not_awaited()
     assert _state(hass, DELAY) == "30"
+
+
+def test_delay_options_agree_everywhere() -> None:
+    """The picker's delays are written out for HA four times; each copy matches."""
+    package = Path(__file__).parent.parent / "custom_components" / "kwikset"
+    picker = [str(delay) for delay in PICKER_DELAYS]
+    services = load_yaml_dict(package / "services.yaml")
+    strings = json.loads((package / "strings.json").read_text(encoding="utf-8"))
+
+    assert (
+        services["set_autolock"]["fields"]["delay"]["selector"]["select"]["options"]
+        == picker
+    )
+    assert list(strings["selector"]["autolock_delay"]["options"]) == picker
+    assert list(strings["entity"]["select"]["autolock_delay"]["state"]) == picker

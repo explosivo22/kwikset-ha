@@ -9,7 +9,7 @@ from aiokwikset import Brightness, CommandsApi, Device
 from homeassistant.components.select import SelectEntity, SelectEntityDescription
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .const import DOMAIN, PICKER_DELAYS
@@ -53,7 +53,7 @@ def _set_delay(commands: CommandsApi, device: Device, option: str) -> Awaitable[
     off an auto-lock that is on.
     """
     if device.autolock_enabled is None:
-        raise HomeAssistantError(
+        raise ServiceValidationError(
             translation_domain=DOMAIN, translation_key="autolock_state_unknown"
         )
     return commands.set_autolock(

@@ -412,14 +412,17 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
             for name in _EVENT_FIELDS
             if (value := getattr(event, name)) is not None
         }
-        self.async_set_device(replace(lock.device, **changes))
+        self._async_set_device(replace(lock.device, **changes))
 
     @callback
-    def async_set_device(self, device: Device) -> None:
+    def _async_set_device(self, device: Device) -> None:
         """Replace a Lock's device, and tell the entities if it changed.
 
-        Live updates come through here, and so does a command's change, which then
-        shows until a live update or the next poll reports what the cloud has.
+        Live updates come through here, and so does a command's change, by way of
+        ``async_apply_command``, which then shows until a live update or the next
+        poll reports what the cloud has. Private, so nothing outside the coordinator
+        replaces a whole device: a copy taken before an await would undo the live
+        updates that arrived during it.
         """
         if (data := self.data_or_none) is None or (
             lock := data.locks.get(device.device_id)
@@ -455,7 +458,7 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
             for field in fields(Device)
             if (value := getattr(after, field.name)) != getattr(before, field.name)
         }
-        self.async_set_device(replace(lock.device, **changes))
+        self._async_set_device(replace(lock.device, **changes))
 
     @callback
     def _async_slot_reported(self, device_id: str, response: LockMqResponse) -> bool:

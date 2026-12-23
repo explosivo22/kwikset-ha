@@ -1,7 +1,7 @@
 """Helpers that turn the vendored aiokwikset wire fixtures into real models."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 import json
 import logging
 from pathlib import Path
@@ -122,12 +122,35 @@ class ErrorLogs(logging.Handler):
         self.messages.append(record.getMessage())
 
 
+def wire_keys(model: type[DeviceEvent | HomeEvent]) -> frozenset[str]:
+    """Return the wire keys a live-update model parses, from its fields' aliases."""
+    return frozenset(
+        alias for field in fields(model) if (alias := field.metadata.get("alias"))
+    )
+
+
+def _checked_wire[W: Mapping[str, Any]](
+    model: type[DeviceEvent | HomeEvent], wire: W
+) -> W:
+    """Return ``wire`` if the model parses every key, else fail the test.
+
+    ``from_api`` keeps an unknown key in ``raw`` only, so a misspelt key (``lockstatus``
+    for ``devicestatus``) would build an update that changes nothing.
+    """
+    if unknown := sorted(wire.keys() - wire_keys(model)):
+        msg = f"{model.__name__} parses no wire key {unknown}"
+        raise ValueError(msg)
+    return wire
+
+
 def device_event(device_id: str = MOCK_DEVICE_ID, **wire: Any) -> DeviceEvent:
     """Return a live update for a Lock, built from ``onManageDevice`` wire keys.
 
     ``Any``: the keys carry whatever JSON the cloud sends.
     """
-    return DeviceEvent.from_api({"email": MOCK_EMAIL, "deviceid": device_id, **wire})
+    return DeviceEvent.from_api(
+        {"email": MOCK_EMAIL, "deviceid": device_id, **_checked_wire(DeviceEvent, wire)}
+    )
 
 
 def recorded_home_event(operation: str, **wire: Any) -> HomeEvent:
@@ -145,7 +168,7 @@ def recorded_home_event(operation: str, **wire: Any) -> HomeEvent:
         for item in updates
         if item["update"]["operationtype"] == operation
     )
-    return HomeEvent.from_api({**update, **wire})
+    return HomeEvent.from_api({**update, **_checked_wire(HomeEvent, wire)})
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

@@ -3,7 +3,14 @@
 import logging
 from unittest.mock import AsyncMock
 
-from aiokwikset import DeviceDetails, HistoryPage, HomeDevices, LockStatus, TokenSet
+from aiokwikset import (
+    DeviceDetails,
+    DeviceEvent,
+    HistoryPage,
+    HomeDevices,
+    LockStatus,
+    TokenSet,
+)
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -17,9 +24,12 @@ from .common import (
     USAGE_REPORT,
     ErrorLogs,
     UsageReports,
+    device_event,
     load_body,
     load_model,
     load_models,
+    recorded_home_event,
+    wire_keys,
 )
 
 
@@ -116,3 +126,12 @@ def test_error_logs_collects_only_errors() -> None:
         logger.removeHandler(handler)
 
     assert handler.messages == ["Setup failed for an entry"]
+
+
+def test_live_updates_refuse_an_unknown_wire_key() -> None:
+    """A misspelt wire key fails the test that builds it, instead of changing nothing."""
+    assert "devicestatus" in wire_keys(DeviceEvent)
+    with pytest.raises(ValueError, match="lockstatus"):
+        device_event(lockstatus="Unlocked")
+    with pytest.raises(ValueError, match="nosuchkey"):
+        recorded_home_event("ShareHome", nosuchkey="x")

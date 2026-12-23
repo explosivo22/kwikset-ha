@@ -92,7 +92,7 @@ The rules come from Home Assistant core itself: its `pyproject.toml` and `mypy.i
 - **Every entity** sets a `translation_key` (and nothing else names it), a `device_class` where one fits, and an `entity_category` (`CONFIG` or `DIAGNOSTIC`) unless it is primary. Entities few people need set `entity_registry_enabled_default=False`.
 - **Icons** live in `icons.json`, never in `_attr_icon`.
 - **State:** use `_attr_*` attributes, set in `_handle_coordinator_update`. Write a property only when the value has to be computed when it's read.
-- **One write per change:** an action writes each state change once, in order (`unlocking`, then `unlocked`). No write in between may show the old state again, even for a moment: automations trigger on every write.
+- **One write per change:** an action writes each state change once, in order (`unlocking`, then `unlocked`). No write in between may show the old state again, even for a moment: automations trigger on every write. A command's change to a Lock's settings is shown with `coordinator.async_apply_command(before, after)`, which applies only the fields the command changed to the Lock as it is after the await; the coordinator's `_async_set_device` is private (ruff `SLF001`) so a device copied before the await can't replace one a live update changed meanwhile.
 - **Availability:** `available` is `super().available`, the Lock is in the coordinator's data, and the cloud doesn't report the Lock offline (HA's `entity-unavailable` rule: a last value shown after the device went offline is lying). The connectivity sensor alone stays available while the Lock is offline, so it can show why the rest are unavailable.
 - **Switches** return `bool` (a `None` from the library becomes `False`). Unknown state never reads as on.
 - **Units** come from the `UnitOf*` enums (`UnitOfRatio.PERCENTAGE` for battery), not the bare constants.
@@ -118,10 +118,10 @@ The rules come from Home Assistant core itself: its `pyproject.toml` and `mypy.i
 
 - **Registration:** `async_setup` registers the actions once, not per entry (Bronze `action-setup`), and declares `CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)`. Actions that change locks, codes or users go through `async_register_admin_service`.
 - **Schemas** are `probatio.Schema`. Don't check input again once the schema has validated it.
-- **Failures:** bad input raises `ServiceValidationError`, and a failure on the cloud's side raises `HomeAssistantError`. Both carry `translation_domain` and `translation_key` and are not also logged (Silver `action-exceptions`, Gold `exception-translations`).
+- **Failures:** bad input raises `ServiceValidationError`, and so does a refusal the integration or library makes before sending anything (a request inside the library's interval, a setting whose state the cloud didn't report). A failure on the cloud's side raises `HomeAssistantError`. Both carry `translation_domain` and `translation_key` and are not also logged (Silver `action-exceptions`, Gold `exception-translations`).
 - **Response data:** actions that return data declare `SupportsResponse.OPTIONAL` or `ONLY`.
 - **Every action and field** is in `services.yaml` with a selector, and in `strings.json` under `services`. Fields that depend on another field use the conditional-visibility keys from 2027.1, once the HA pin reaches it.
-- **Deprecating an action:** it keeps working, logs one warning, and raises a repair issue (`is_fixable=False`, `severity=WARNING`, `breaks_in_ha_version` omitted because we are not core, `config_entry_id` set). Its removal is planned for the next breaking release.
+- **Deprecating an action:** it keeps working, logs a warning on each call, and raises a repair issue (`is_fixable=False`, `severity=WARNING`, `breaks_in_ha_version` omitted because we are not core, `config_entry_id` set). Its removal is planned for the next breaking release.
 
 ## 10. Errors, logging and repairs
 
