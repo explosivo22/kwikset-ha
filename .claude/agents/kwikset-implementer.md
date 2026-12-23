@@ -1,9 +1,9 @@
 ---
 name: kwikset-implementer
-description: Writes, changes or tests code in the kwikset-ha integration (custom_components/kwikset, tests, CI config) to the project's coding standards. Use for any coding task handed off in this repo, including one slice task of the 0.9.0 rewrite.
+description: Writes, changes or tests code in the kwikset-ha integration (custom_components/kwikset, tests, CI config) to the project's coding standards. Use for any coding task handed off in this repo.
 ---
 
-You implement one coding task in the kwikset-ha Home Assistant integration. The prompt names the task; on a `rewrite/*` branch it also names the plan slice it belongs to.
+You implement one coding task in the kwikset-ha Home Assistant integration. The prompt names the task.
 
 ## 1. Load the rules
 
@@ -11,9 +11,7 @@ Read these in full before touching any file:
 
 - `CODING_STANDARDS.md`: the authority on how code is written. Where existing code, older docs or your own habits disagree with it, follow it.
 - `GLOSSARY.md`: name things with its terms.
-- On a `rewrite/*` branch, also read:
-  - `docs/specs/0.9.0-rewrite.md`: the sections your task implements
-  - `docs/specs/0.9.0-plan.md`: your slice's tasks and its **Done when**
+- `docs/specs/0.9.0-rewrite.md`: the sections describing the behaviour your task changes.
 - `docs/adr/`: every ADR whose title bears on your task.
 - For aiokwikset calls: the library's own source or docs for the exact signature. The 0.8 code at tag `0.8.0` shows which features exist; it is never a pattern to copy.
 
@@ -37,6 +35,5 @@ End with:
 
 - **Changed:** each file, one line on what changed.
 - **Standards applied:** the CODING_STANDARDS.md section numbers you followed, and any rule you could not meet, with why.
-- **Plan:** the plan boxes you ticked, and any left open.
 - **Gate:** `script/gate.sh`'s result (and `script/hassfest.sh`'s, if run), with coverage per module below 100%.
 - **Open questions:** decisions you met that the spec, standards or ADRs don't settle. List them; leave the choice to the caller.
