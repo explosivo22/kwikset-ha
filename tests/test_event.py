@@ -18,8 +18,9 @@ from syrupy.assertion import SnapshotAssertion
 from custom_components.kwikset.coordinator import HISTORY_COOLDOWN
 from homeassistant.components.event import ATTR_EVENT_TYPE
 from homeassistant.const import STATE_UNKNOWN, Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.core import Event, EventStateChangedData, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.util import dt as dt_util
 
 from .common import MOCK_DEVICE_ID, LiveUpdates, device_event
@@ -197,3 +198,52 @@ async def test_event_after_empty_history(
     assert state is not None
     assert state.attributes[ATTR_EVENT_TYPE] == "locked"
     assert state.attributes["timestamp"] is None
+
+
+async def test_stale_history_does_not_fire_again(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    init_integration: MockConfigEntry,
+    mock_client: AsyncMock,
+) -> None:
+    """A stale history between two current ones fires nothing, then or after."""
+    page: HistoryPage = mock_client.history.get.return_value
+    fired: list[str] = []
+
+    @callback
+    def _record(event: Event[EventStateChangedData]) -> None:
+        if (new := event.data["new_state"]) is not None:
+            fired.append(new.attributes[ATTR_EVENT_TYPE])
+
+    async_track_state_change_event(hass, LOCK_EVENT, _record)
+    mock_client.history.get.return_value = dataclasses.replace(
+        page, events=page.events[1:]
+    )
+    await _poll(hass, freezer)
+    mock_client.history.get.return_value = page
+    await _poll(hass, freezer)
+
+    assert fired == []
+
+
+async def test_each_new_event_fires_in_order(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    init_integration: MockConfigEntry,
+    mock_client: AsyncMock,
+) -> None:
+    """Two events in one history read both fire, the older one first."""
+    fired: list[str] = []
+
+    @callback
+    def _record(event: Event[EventStateChangedData]) -> None:
+        if (new := event.data["new_state"]) is not None:
+            fired.append(new.attributes[ATTR_EVENT_TYPE])
+
+    async_track_state_change_event(hass, LOCK_EVENT, _record)
+    page = _new_event(mock_client.history.get.return_value, "Unlocked")
+    mock_client.history.get.return_value = _new_event(page, "Locked")
+
+    await _poll(hass, freezer)
+
+    assert fired == ["unlocked", "locked"]

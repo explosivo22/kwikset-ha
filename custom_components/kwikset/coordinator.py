@@ -19,6 +19,7 @@ from aiokwikset import (
     DeviceDetails,
     DeviceEvent,
     DeviceOperation,
+    HistoryEvent,
     HistoryPage,
     KwiksetAuth,
     KwiksetClient,
@@ -83,13 +84,20 @@ class KwiksetLockData:
     history: HistoryPage | None
     """The Lock's latest history events, or None if they couldn't be read yet."""
 
+    @property
+    def latest_event(self) -> HistoryEvent | None:
+        """Return the Lock's latest history event, or None if there is none yet."""
+        if self.history is None or not self.history.events:
+            return None
+        return self.history.events[0]
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class KwiksetHomeData:
     """Every Lock in the Home, by device ID, and the Home's Shared users."""
 
     locks: Mapping[str, KwiksetLockData]
-    shared_users: Sequence[SharedUser] | None = None
+    shared_users: Sequence[SharedUser] | None
     """The Home's Shared users, or None if they couldn't be read yet."""
 
 
@@ -280,42 +288,35 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
         if event.operation is DeviceOperation.REMOVE_DEVICE:
             self._async_refresh_in_background()
             return
-        self._async_fold(
-            event.device_id,
-            {
-                name: value
-                for name in _EVENT_FIELDS
-                if (value := getattr(event, name)) is not None
-            },
-        )
+        # Any: each value has its Device field's type, named at runtime
+        changes: dict[str, Any] = {
+            name: value
+            for name in _EVENT_FIELDS
+            if (value := getattr(event, name)) is not None
+        }
+        self.async_set_device(replace(lock.device, **changes))
 
     @callback
-    def async_show_setting(self, device_id: str, name: str, value: Any) -> None:
-        """Show a setting a command just changed, until the Lock reports it.
+    def async_set_device(self, device: Device) -> None:
+        """Replace a Lock's device, and tell the entities if it changed.
 
-        ``name`` is the ``Device`` field the command sets. A live update or the next
-        poll replaces it with what the cloud reports. ``Any``: the field's own type.
-        """
-        self._async_fold(device_id, {name: value})
-
-    @callback
-    def _async_fold(self, device_id: str, changes: Mapping[str, Any]) -> None:
-        """Fold ``changes`` into a Lock's device, and tell the entities if it changed.
-
-        ``Any``: each value has its ``Device`` field's type.
+        Live updates come through here, and so does a command's change, which then
+        shows until a live update or the next poll reports what the cloud has.
         """
         if (data := self.data_or_none) is None or (
-            lock := data.locks.get(device_id)
+            lock := data.locks.get(device.device_id)
         ) is None:
             return
-        device = replace(lock.device, **changes)
         if device == lock.device:
             return
         if device.lock_status is not lock.device.lock_status:
-            self._history_pending.add(device_id)
+            self._history_pending.add(device.device_id)
             self._history_debouncer.async_schedule_call()
         self.async_set_updated_data(
-            replace(data, locks={**data.locks, device_id: replace(lock, device=device)})
+            replace(
+                data,
+                locks={**data.locks, device.device_id: replace(lock, device=device)},
+            )
         )
 
     @callback

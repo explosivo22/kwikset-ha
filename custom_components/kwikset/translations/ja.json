@@ -123,12 +123,10 @@
         "name": "最後のロックカテゴリ"
       },
       "access_code_count": {
-        "name": "アクセスコード",
-        "unit_of_measurement": "件"
+        "name": "アクセスコード"
       },
       "home_user_count": {
-        "name": "共有ユーザー",
-        "unit_of_measurement": "人"
+        "name": "共有ユーザー"
       }
     },
     "switch": {

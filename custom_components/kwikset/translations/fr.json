@@ -123,12 +123,10 @@
         "name": "Dernière catégorie de serrure"
       },
       "access_code_count": {
-        "name": "Codes d'accès",
-        "unit_of_measurement": "codes"
+        "name": "Codes d'accès"
       },
       "home_user_count": {
-        "name": "Utilisateurs partagés",
-        "unit_of_measurement": "utilisateurs"
+        "name": "Utilisateurs partagés"
       }
     },
     "switch": {

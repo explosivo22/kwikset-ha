@@ -123,12 +123,10 @@
         "name": "最近門鎖類別"
       },
       "access_code_count": {
-        "name": "存取碼",
-        "unit_of_measurement": "個"
+        "name": "存取碼"
       },
       "home_user_count": {
-        "name": "共用使用者",
-        "unit_of_measurement": "人"
+        "name": "共用使用者"
       }
     },
     "switch": {

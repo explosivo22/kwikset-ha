@@ -123,12 +123,10 @@
         "name": "Последняя категория"
       },
       "access_code_count": {
-        "name": "Коды доступа",
-        "unit_of_measurement": "кодов"
+        "name": "Коды доступа"
       },
       "home_user_count": {
-        "name": "Общие пользователи",
-        "unit_of_measurement": "пользователей"
+        "name": "Общие пользователи"
       }
     },
     "switch": {

@@ -123,12 +123,10 @@
         "name": "Last lock category"
       },
       "access_code_count": {
-        "name": "Access codes",
-        "unit_of_measurement": "codes"
+        "name": "Access codes"
       },
       "home_user_count": {
-        "name": "Shared users",
-        "unit_of_measurement": "users"
+        "name": "Shared users"
       }
     },
     "switch": {

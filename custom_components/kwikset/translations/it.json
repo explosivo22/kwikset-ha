@@ -123,12 +123,10 @@
         "name": "Ultima categoria serratura"
       },
       "access_code_count": {
-        "name": "Codici di accesso",
-        "unit_of_measurement": "codici"
+        "name": "Codici di accesso"
       },
       "home_user_count": {
-        "name": "Utenti condivisi",
-        "unit_of_measurement": "utenti"
+        "name": "Utenti condivisi"
       }
     },
     "switch": {

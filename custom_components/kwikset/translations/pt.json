@@ -123,12 +123,10 @@
         "name": "Última categoria da fechadura"
       },
       "access_code_count": {
-        "name": "Códigos de acesso",
-        "unit_of_measurement": "códigos"
+        "name": "Códigos de acesso"
       },
       "home_user_count": {
-        "name": "Utilizadores partilhados",
-        "unit_of_measurement": "utilizadores"
+        "name": "Utilizadores partilhados"
       }
     },
     "switch": {

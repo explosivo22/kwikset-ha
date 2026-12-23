@@ -123,12 +123,10 @@
         "name": "Senaste låskategori"
       },
       "access_code_count": {
-        "name": "Åtkomstkoder",
-        "unit_of_measurement": "koder"
+        "name": "Åtkomstkoder"
       },
       "home_user_count": {
-        "name": "Delade användare",
-        "unit_of_measurement": "användare"
+        "name": "Delade användare"
       }
     },
     "switch": {

@@ -123,12 +123,10 @@
         "name": "Laatste slotcategorie"
       },
       "access_code_count": {
-        "name": "Toegangscodes",
-        "unit_of_measurement": "codes"
+        "name": "Toegangscodes"
       },
       "home_user_count": {
-        "name": "Gedeelde gebruikers",
-        "unit_of_measurement": "gebruikers"
+        "name": "Gedeelde gebruikers"
       }
     },
     "switch": {

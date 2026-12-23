@@ -150,10 +150,10 @@ async def test_autolock_off_keeps_the_delay(
     ("delay", "sent"),
     [
         # The fixture's Lock reports 0 while auto-lock is off: the default applies
-        (0, None),
+        (0, 30),
         (300, 300),
         # Set over BLE; the cloud refuses it with auto-lock on
-        (45, None),
+        (45, 30),
     ],
 )
 async def test_autolock_on(
@@ -161,12 +161,12 @@ async def test_autolock_on(
     mock_config_entry: MockConfigEntry,
     mock_client: AsyncMock,
     delay: int,
-    sent: int | None,
+    sent: int,
 ) -> None:
     """Turning auto-lock on keeps a delay the app offers, else takes the default.
 
-    The delay comes from the device list: a live update leaves it out while auto-lock
-    is off.
+    Turning it off again sends the delay it was turned on with. The delay comes from
+    the device list: a live update leaves it out while auto-lock is off.
     """
     home: HomeDevices = mock_client.homes.get_devices.return_value
     mock_client.homes.get_devices.return_value = dataclasses.replace(
@@ -182,6 +182,9 @@ async def test_autolock_on(
         MOCK_DEVICE_ID, True, sent
     )
     assert _state(hass, AUTOLOCK) == STATE_ON
+
+    await _call(hass, SERVICE_TURN_OFF, AUTOLOCK)
+    mock_client.commands.set_autolock.assert_awaited_with(MOCK_DEVICE_ID, False, sent)
 
 
 async def test_missing_setting_reads_off(

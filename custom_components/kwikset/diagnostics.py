@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 from typing import Any, Final
 
-from homeassistant.components.diagnostics import async_redact_data
+from homeassistant.components.diagnostics import REDACTED, async_redact_data
 from homeassistant.const import CONF_EMAIL
 from homeassistant.core import HomeAssistant
 
@@ -48,30 +48,31 @@ async def async_get_config_entry_diagnostics(
     coordinator = runtime.coordinator
     data = coordinator.data
 
-    def raw(payload: Mapping[str, Any]) -> dict[str, Any]:
+    def redacted(payload: Mapping[str, Any]) -> dict[str, Any]:
         return async_redact_data(payload, TO_REDACT)
 
     return {
         "entry": {
-            "title": entry.title,
+            # The Home's name, which is often the family's
+            "title": REDACTED,
             "version": entry.version,
             "minor_version": entry.minor_version,
             "data": async_redact_data(entry.data, TO_REDACT),
             "options": dict(entry.options),
         },
-        "user": raw(runtime.user.raw),
+        "user": redacted(runtime.user.raw),
         "last_update_success": coordinator.last_update_success,
         # A list, not a mapping by device ID, so the IDs stay redacted
         "locks": [
             {
-                "device": raw(lock.device.raw),
-                "details": raw(lock.details.raw),
-                "history": raw(lock.history.raw) if lock.history else None,
+                "device": redacted(lock.device.raw),
+                "details": redacted(lock.details.raw),
+                "history": redacted(lock.history.raw) if lock.history else None,
             }
             for lock in data.locks.values()
         ],
         "shared_users": (
-            [raw(user.raw) for user in data.shared_users]
+            [redacted(user.raw) for user in data.shared_users]
             if data.shared_users is not None
             else None
         ),

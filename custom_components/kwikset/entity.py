@@ -7,13 +7,14 @@ from aiokwikset import (
     ApiError,
     CommandFailedError,
     Device,
+    HistoryEvent,
     KwiksetConnectionError,
     ReauthRequiredError,
 )
 
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -38,6 +39,13 @@ def is_connected(device: Device) -> bool | None:
     if text in _OFFLINE:
         return False
     return None
+
+
+def event_epoch(event: HistoryEvent | None) -> int | None:
+    """Return when a history event happened in epoch seconds, as 0.8's attributes did."""
+    if event is None or event.timestamp is None:
+        return None
+    return int(event.timestamp.timestamp())
 
 
 class KwiksetEntity(CoordinatorEntity[KwiksetCoordinator]):
@@ -129,6 +137,40 @@ class KwiksetEntity(CoordinatorEntity[KwiksetCoordinator]):
                 translation_key="api_error",
                 translation_placeholders={"error": str(err)},
             ) from err
+
+
+class KwiksetHomeEntity(CoordinatorEntity[KwiksetCoordinator]):
+    """An entity of the Home, on a device of its own, named ``{home_id}_{key}`` as in 0.8.
+
+    0.8 put the Home's entities on one of its Locks; the Home's own device keeps them
+    when that Lock leaves. The coordinator never removes it as a stale Lock.
+    """
+
+    _attr_has_entity_name = True
+
+    def __init__(self, coordinator: KwiksetCoordinator, key: str) -> None:
+        """Create the entity ``key`` of the coordinator's Home."""
+        super().__init__(coordinator)
+        home_id = coordinator.home_id
+        self._attr_unique_id = f"{home_id}_{key}"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, home_id)},
+            manufacturer=MANUFACTURER,
+            name=coordinator.config_entry.title,
+            entry_type=DeviceEntryType.SERVICE,
+        )
+        self._async_update_attrs()
+
+    @callback
+    def _async_update_attrs(self) -> None:
+        """Set the entity's state from the Home's data."""
+
+    @callback
+    @override
+    def _handle_coordinator_update(self) -> None:
+        """Take the Home's new data, then write the state."""
+        self._async_update_attrs()
+        super()._handle_coordinator_update()
 
 
 @callback

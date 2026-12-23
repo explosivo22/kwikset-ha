@@ -123,12 +123,10 @@
         "name": "Letzte Schlosskategorie"
       },
       "access_code_count": {
-        "name": "Zugangscodes",
-        "unit_of_measurement": "Codes"
+        "name": "Zugangscodes"
       },
       "home_user_count": {
-        "name": "Geteilte Benutzer",
-        "unit_of_measurement": "Benutzer"
+        "name": "Geteilte Benutzer"
       }
     },
     "switch": {

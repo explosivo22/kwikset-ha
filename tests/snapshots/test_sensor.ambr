@@ -89,7 +89,7 @@
     'supported_features': 0,
     'translation_key': 'access_code_count',
     'unique_id': 'device-0001_access_code_count',
-    'unit_of_measurement': 'codes',
+    'unit_of_measurement': None,
   })
 # ---
 # name: test_entities[sensor.lock_1_access_codes-state]
@@ -97,7 +97,6 @@
     'attributes': ReadOnlyDict({
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Lock 1 Access codes',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: 'codes',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.lock_1_access_codes',

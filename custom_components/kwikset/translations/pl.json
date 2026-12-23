@@ -123,12 +123,10 @@
         "name": "Ostatnia kategoria zamka"
       },
       "access_code_count": {
-        "name": "Kody dostępu",
-        "unit_of_measurement": "kody"
+        "name": "Kody dostępu"
       },
       "home_user_count": {
-        "name": "Udostępnieni użytkownicy",
-        "unit_of_measurement": "użytkownicy"
+        "name": "Udostępnieni użytkownicy"
       }
     },
     "switch": {

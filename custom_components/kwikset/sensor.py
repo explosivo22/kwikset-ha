@@ -4,8 +4,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Final, override
 
-from aiokwikset import HistoryEvent
-
 from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
@@ -14,18 +12,20 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.const import EntityCategory, UnitOfRatio
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN
 from .coordinator import (
     KwiksetConfigEntry,
     KwiksetCoordinator,
     KwiksetHomeData,
     KwiksetLockData,
 )
-from .entity import MANUFACTURER, KwiksetEntity, async_add_lock_entities
+from .entity import (
+    KwiksetEntity,
+    KwiksetHomeEntity,
+    async_add_lock_entities,
+    event_epoch,
+)
 
 # Read-only: the coordinator does every read
 PARALLEL_UPDATES = 0
@@ -40,23 +40,13 @@ class KwiksetSensorEntityDescription(SensorEntityDescription):
     attrs_fn: Callable[[KwiksetLockData], dict[str, Any]] | None = None
 
 
-def _latest(lock: KwiksetLockData) -> HistoryEvent | None:
-    """Return the Lock's latest history event, or None if there is none yet."""
-    if lock.history is None or not lock.history.events:
-        return None
-    return lock.history.events[0]
-
-
-def _epoch(event: HistoryEvent | None) -> int | None:
-    """Return when an event happened in epoch seconds, as 0.8's attributes did."""
-    if event is None or event.timestamp is None:
-        return None
-    return int(event.timestamp.timestamp())
-
-
 def _describe_latest(lock: KwiksetLockData) -> str | None:
-    """Return the latest event as 0.8 showed it: ``Locked by Name via Keypad``."""
-    if (event := _latest(lock)) is None or event.event is None:
+    """Return the latest event as 0.8 showed it: ``Locked by Name via Keypad``.
+
+    The English "by" and "via" are 0.8's, kept so automations that read the state
+    still match; the event, user and method are the cloud's own text anyway.
+    """
+    if (event := lock.latest_event) is None or event.event is None:
         return None
     if event.user and event.event_type:
         return f"{event.event} by {event.user} via {event.event_type}"
@@ -67,11 +57,11 @@ def _describe_latest(lock: KwiksetLockData) -> str | None:
 
 def _latest_attrs(lock: KwiksetLockData) -> dict[str, Any]:
     """Return the latest event's details, under 0.8's attribute names."""
-    event = _latest(lock)
+    event = lock.latest_event
     return {
         "user": event.user if event else None,
         "event_type": event.event_type if event else None,
-        "timestamp": _epoch(event),
+        "timestamp": event_epoch(event),
         "event_category": event.event_category if event else None,
         "device_name": lock.device.name,
         "total_events": len(lock.history.events) if lock.history else 0,
@@ -80,11 +70,11 @@ def _latest_attrs(lock: KwiksetLockData) -> dict[str, Any]:
 
 def _detail_attrs(lock: KwiksetLockData) -> dict[str, Any]:
     """Return the context 0.8 gave each single-detail history sensor."""
-    event = _latest(lock)
+    event = lock.latest_event
     return {
         "event": event.event if event else None,
         "user": event.user if event else None,
-        "timestamp": _epoch(event),
+        "timestamp": event_epoch(event),
     }
 
 
@@ -110,7 +100,7 @@ SENSORS: Final = (
         translation_key="last_lock_user",
         entity_category=EntityCategory.DIAGNOSTIC,
         entity_registry_enabled_default=False,
-        value_fn=lambda lock: event.user if (event := _latest(lock)) else None,
+        value_fn=lambda lock: event.user if (event := lock.latest_event) else None,
         attrs_fn=_detail_attrs,
     ),
     KwiksetSensorEntityDescription(
@@ -118,7 +108,9 @@ SENSORS: Final = (
         translation_key="last_lock_method",
         entity_category=EntityCategory.DIAGNOSTIC,
         entity_registry_enabled_default=False,
-        value_fn=lambda lock: event.event_type if (event := _latest(lock)) else None,
+        value_fn=lambda lock: (
+            event.event_type if (event := lock.latest_event) else None
+        ),
         attrs_fn=_detail_attrs,
     ),
     KwiksetSensorEntityDescription(
@@ -127,7 +119,7 @@ SENSORS: Final = (
         entity_category=EntityCategory.DIAGNOSTIC,
         entity_registry_enabled_default=False,
         value_fn=lambda lock: (
-            event.event_category if (event := _latest(lock)) else None
+            event.event_category if (event := lock.latest_event) else None
         ),
         attrs_fn=_detail_attrs,
     ),
@@ -154,6 +146,8 @@ HOME_SENSORS: Final = (
         # The key 0.8 used; it counts Shared users
         key="home_user_count",
         translation_key="home_user_count",
+        # 0.8's unit, in every language, so the count's statistics carry on
+        native_unit_of_measurement="users",
         state_class=SensorStateClass.MEASUREMENT,
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda data: (
@@ -207,14 +201,9 @@ class KwiksetSensor(KwiksetEntity, SensorEntity):
             self._attr_extra_state_attributes = description.attrs_fn(lock)
 
 
-class KwiksetHomeSensor(CoordinatorEntity[KwiksetCoordinator], SensorEntity):
-    """A sensor of the Home, on a device of its own, named ``{home_id}_{key}`` as in 0.8.
+class KwiksetHomeSensor(KwiksetHomeEntity, SensorEntity):
+    """A sensor of the Home, read from the coordinator's data."""
 
-    0.8 put it on one of the Home's Locks; its own device keeps it when that Lock
-    leaves.
-    """
-
-    _attr_has_entity_name = True
     entity_description: KwiksetHomeSensorEntityDescription
 
     def __init__(
@@ -223,23 +212,12 @@ class KwiksetHomeSensor(CoordinatorEntity[KwiksetCoordinator], SensorEntity):
         description: KwiksetHomeSensorEntityDescription,
     ) -> None:
         """Create the sensor ``description`` names for the coordinator's Home."""
-        super().__init__(coordinator)
         self.entity_description = description
-        home_id = coordinator.home_id
-        self._attr_unique_id = f"{home_id}_{description.key}"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, home_id)},
-            manufacturer=MANUFACTURER,
-            name=coordinator.config_entry.title,
-            entry_type=DeviceEntryType.SERVICE,
-        )
-        self._attr_native_value = description.value_fn(coordinator.data)
+        super().__init__(coordinator, description.key)
 
     @callback
     @override
-    def _handle_coordinator_update(self) -> None:
-        """Take the Home's new data, then write the state."""
+    def _async_update_attrs(self) -> None:
         self._attr_native_value = self.entity_description.value_fn(
             self.coordinator.data
         )
-        super()._handle_coordinator_update()

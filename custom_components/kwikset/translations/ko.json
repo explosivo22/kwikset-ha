@@ -123,12 +123,10 @@
         "name": "마지막 잠금 범주"
       },
       "access_code_count": {
-        "name": "액세스 코드",
-        "unit_of_measurement": "개"
+        "name": "액세스 코드"
       },
       "home_user_count": {
-        "name": "공유 사용자",
-        "unit_of_measurement": "명"
+        "name": "공유 사용자"
       }
     },
     "switch": {
