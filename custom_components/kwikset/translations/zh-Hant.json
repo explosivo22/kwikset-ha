@@ -160,6 +160,9 @@
     "device_not_found": {
       "message": "{device_id} 不是 Kwikset 家庭中的門鎖。"
     },
+    "config_entry_not_found": {
+      "message": "{config_entry_id} 不是 Kwikset 家庭。"
+    },
     "config_entry_not_loaded": {
       "message": "家庭 {title} 尚未載入。請檢查整合後再試一次。"
     },
@@ -174,6 +177,9 @@
     },
     "missing_schedule_days": {
       "message": "每週存取碼至少需要一個星期幾。"
+    },
+    "missing_access_time_weekly": {
+      "message": "每週存取時間需要開始時間、結束時間和至少一個星期幾。"
     },
     "schedule_ends_before_start": {
       "message": "排程的開始時間必須早於結束時間。"
@@ -402,6 +408,126 @@
           "description": "The Lock that holds the Access code."
         }
       }
+    },
+    "invite_user": {
+      "name": "邀請使用者",
+      "description": "Shares the home with someone, as an admin or as a member of the chosen locks.",
+      "fields": {
+        "config_entry_id": {
+          "name": "家庭",
+          "description": "The Kwikset home, by its config entry."
+        },
+        "email": {
+          "name": "電子郵件",
+          "description": "The email address of the Kwikset account to share the home with."
+        },
+        "access_level": {
+          "name": "存取等級",
+          "description": "An admin may use every lock at any time; a member only the allowed locks, within the access time."
+        },
+        "nickname": {
+          "name": "暱稱",
+          "description": "The name the home's users see for them."
+        },
+        "allowed_devices": {
+          "name": "允許的門鎖",
+          "description": "The locks a member may use. An admin may use every lock, so this is ignored for one."
+        },
+        "access_time_type": {
+          "name": "存取時間",
+          "description": "When a member may use the locks: a fixed date range, or the same hours on chosen days each week. Leave it empty for any time."
+        },
+        "start_date": {
+          "name": "開始日期",
+          "description": "For a date range: the first day of access."
+        },
+        "end_date": {
+          "name": "結束日期",
+          "description": "For a date range: the last day of access."
+        },
+        "start_time": {
+          "name": "開始時間",
+          "description": "For a weekly schedule: when access starts each day."
+        },
+        "end_time": {
+          "name": "結束時間",
+          "description": "For a weekly schedule: when access ends each day."
+        },
+        "days": {
+          "name": "星期",
+          "description": "For a weekly schedule: the days of the week with access."
+        }
+      }
+    },
+    "update_user": {
+      "name": "更新使用者",
+      "description": "Changes the access level, locks and, if given, access time of someone the home is shared with.",
+      "fields": {
+        "config_entry_id": {
+          "name": "家庭",
+          "description": "The Kwikset home, by its config entry."
+        },
+        "email": {
+          "name": "電子郵件",
+          "description": "The email address of the shared user to change."
+        },
+        "access_level": {
+          "name": "存取等級",
+          "description": "An admin may use every lock at any time; a member only the allowed locks, within the access time."
+        },
+        "allowed_devices": {
+          "name": "允許的門鎖",
+          "description": "The locks a member may use. An admin may use every lock, so this is ignored for one."
+        },
+        "access_time_type": {
+          "name": "存取時間",
+          "description": "When a member may use the locks from now on: a fixed date range, or the same hours on chosen days each week. Leave it empty to keep the current one."
+        },
+        "start_date": {
+          "name": "開始日期",
+          "description": "For a date range: the first day of access."
+        },
+        "end_date": {
+          "name": "結束日期",
+          "description": "For a date range: the last day of access."
+        },
+        "start_time": {
+          "name": "開始時間",
+          "description": "For a weekly schedule: when access starts each day."
+        },
+        "end_time": {
+          "name": "結束時間",
+          "description": "For a weekly schedule: when access ends each day."
+        },
+        "days": {
+          "name": "星期",
+          "description": "For a weekly schedule: the days of the week with access."
+        }
+      }
+    },
+    "delete_user": {
+      "name": "刪除使用者",
+      "description": "Stops sharing the home with someone.",
+      "fields": {
+        "config_entry_id": {
+          "name": "家庭",
+          "description": "The Kwikset home, by its config entry."
+        },
+        "email": {
+          "name": "電子郵件",
+          "description": "The email address of the shared user to remove."
+        }
+      }
+    },
+    "list_users": {
+      "name": "列出使用者",
+      "description": "Lists everyone the home is shared with, with their access level.",
+      "fields": {
+        "config_entry_id": {
+          "name": "家庭",
+          "description": "The Kwikset home, by its config entry."
+        }
+      }
     }
   },
   "selector": {
@@ -423,6 +549,18 @@
         "thursday": "星期四",
         "friday": "星期五",
         "saturday": "星期六"
+      }
+    },
+    "access_level": {
+      "options": {
+        "member": "成員",
+        "admin": "管理員"
+      }
+    },
+    "access_time_type": {
+      "options": {
+        "date_range": "日期範圍",
+        "weekly": "每週"
       }
     }
   }

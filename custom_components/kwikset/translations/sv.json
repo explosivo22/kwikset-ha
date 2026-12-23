@@ -160,6 +160,9 @@
     "device_not_found": {
       "message": "{device_id} är inte ett lås i ett Kwikset-hem."
     },
+    "config_entry_not_found": {
+      "message": "{config_entry_id} är inte ett Kwikset-hem."
+    },
     "config_entry_not_loaded": {
       "message": "Hemmet {title} är inte inläst. Kontrollera integrationen och försök igen."
     },
@@ -174,6 +177,9 @@
     },
     "missing_schedule_days": {
       "message": "En veckokod behöver minst en veckodag."
+    },
+    "missing_access_time_weekly": {
+      "message": "En veckovis åtkomsttid behöver en starttid, en sluttid och minst en dag."
     },
     "schedule_ends_before_start": {
       "message": "Ett schemas start måste ligga före dess slut."
@@ -402,6 +408,126 @@
           "description": "The Lock that holds the Access code."
         }
       }
+    },
+    "invite_user": {
+      "name": "Bjud in användare",
+      "description": "Shares the home with someone, as an admin or as a member of the chosen locks.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Hem",
+          "description": "The Kwikset home, by its config entry."
+        },
+        "email": {
+          "name": "E-post",
+          "description": "The email address of the Kwikset account to share the home with."
+        },
+        "access_level": {
+          "name": "Åtkomstnivå",
+          "description": "An admin may use every lock at any time; a member only the allowed locks, within the access time."
+        },
+        "nickname": {
+          "name": "Smeknamn",
+          "description": "The name the home's users see for them."
+        },
+        "allowed_devices": {
+          "name": "Tillåtna lås",
+          "description": "The locks a member may use. An admin may use every lock, so this is ignored for one."
+        },
+        "access_time_type": {
+          "name": "Åtkomsttid",
+          "description": "When a member may use the locks: a fixed date range, or the same hours on chosen days each week. Leave it empty for any time."
+        },
+        "start_date": {
+          "name": "Startdatum",
+          "description": "For a date range: the first day of access."
+        },
+        "end_date": {
+          "name": "Slutdatum",
+          "description": "For a date range: the last day of access."
+        },
+        "start_time": {
+          "name": "Starttid",
+          "description": "For a weekly schedule: when access starts each day."
+        },
+        "end_time": {
+          "name": "Sluttid",
+          "description": "For a weekly schedule: when access ends each day."
+        },
+        "days": {
+          "name": "Dagar",
+          "description": "For a weekly schedule: the days of the week with access."
+        }
+      }
+    },
+    "update_user": {
+      "name": "Uppdatera användare",
+      "description": "Changes the access level, locks and, if given, access time of someone the home is shared with.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Hem",
+          "description": "The Kwikset home, by its config entry."
+        },
+        "email": {
+          "name": "E-post",
+          "description": "The email address of the shared user to change."
+        },
+        "access_level": {
+          "name": "Åtkomstnivå",
+          "description": "An admin may use every lock at any time; a member only the allowed locks, within the access time."
+        },
+        "allowed_devices": {
+          "name": "Tillåtna lås",
+          "description": "The locks a member may use. An admin may use every lock, so this is ignored for one."
+        },
+        "access_time_type": {
+          "name": "Åtkomsttid",
+          "description": "When a member may use the locks from now on: a fixed date range, or the same hours on chosen days each week. Leave it empty to keep the current one."
+        },
+        "start_date": {
+          "name": "Startdatum",
+          "description": "For a date range: the first day of access."
+        },
+        "end_date": {
+          "name": "Slutdatum",
+          "description": "For a date range: the last day of access."
+        },
+        "start_time": {
+          "name": "Starttid",
+          "description": "For a weekly schedule: when access starts each day."
+        },
+        "end_time": {
+          "name": "Sluttid",
+          "description": "For a weekly schedule: when access ends each day."
+        },
+        "days": {
+          "name": "Dagar",
+          "description": "For a weekly schedule: the days of the week with access."
+        }
+      }
+    },
+    "delete_user": {
+      "name": "Ta bort användare",
+      "description": "Stops sharing the home with someone.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Hem",
+          "description": "The Kwikset home, by its config entry."
+        },
+        "email": {
+          "name": "E-post",
+          "description": "The email address of the shared user to remove."
+        }
+      }
+    },
+    "list_users": {
+      "name": "Lista användare",
+      "description": "Lists everyone the home is shared with, with their access level.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Hem",
+          "description": "The Kwikset home, by its config entry."
+        }
+      }
     }
   },
   "selector": {
@@ -423,6 +549,18 @@
         "thursday": "Torsdag",
         "friday": "Fredag",
         "saturday": "Lördag"
+      }
+    },
+    "access_level": {
+      "options": {
+        "member": "Medlem",
+        "admin": "Administratör"
+      }
+    },
+    "access_time_type": {
+      "options": {
+        "date_range": "Datumintervall",
+        "weekly": "Varje vecka"
       }
     }
   }

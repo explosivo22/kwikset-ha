@@ -86,9 +86,7 @@ ACTIONS: dict[str, dict[str, dict[str, Any]]] = json.loads(
 )["actions"]
 
 # Actions a later slice of the plan rebuilds; each leaves this set when it lands
-PENDING_ACTIONS = frozenset(
-    {"invite_user", "update_user", "delete_user", "list_users", "set_autolock"}
-)
+PENDING_ACTIONS = frozenset({"set_autolock"})
 
 # What 0.8.0 took that 0.9.0 refuses, as (action, field or None, value) → the start of
 # the spec's Breaking changes row that records it

@@ -1,5 +1,6 @@
 """Tests for the Home coordinator: first refresh, live updates, polling and devices."""
 
+from collections.abc import Callable
 import dataclasses
 from datetime import timedelta
 from unittest.mock import AsyncMock
@@ -11,6 +12,7 @@ from aiokwikset import (
     HomeDevices,
     KwiksetConnectionError,
     ReauthRequiredError,
+    SharedUser,
     SubscriptionError,
 )
 from freezegun.api import FrozenDateTimeFactory
@@ -23,6 +25,7 @@ from custom_components.kwikset.coordinator import (
     CONNECTED_INTERVAL,
     HISTORY_COOLDOWN,
     HISTORY_SIZE,
+    SHARED_USERS_COOLDOWN,
 )
 from homeassistant.components.lock import LockState
 from homeassistant.config_entries import ConfigEntryState
@@ -35,11 +38,15 @@ from .common import (
     MOCK_HOME_ID,
     LiveUpdates,
     device_event,
+    home_event,
     load_model,
+    load_models,
     reauth_flows,
+    user_event,
 )
 
 LOCK_ENTITY = "lock.lock_1"
+SHARED_USERS = "sensor.home_1_shared_users"
 NEW_DEVICE_ID = "device-0002"
 
 pytestmark = pytest.mark.usefixtures("mock_setup_library")
@@ -77,6 +84,12 @@ async def _advance(
         ("subscribe", KwiksetConnectionError("down"), ConfigEntryState.SETUP_RETRY),
         ("subscribe", SubscriptionError("refused"), ConfigEntryState.SETUP_RETRY),
         ("subscribe", ApiError(500, None, "error"), ConfigEntryState.SETUP_RETRY),
+        ("subscribe_user", SubscriptionError("refused"), ConfigEntryState.SETUP_RETRY),
+        (
+            "subscribe_home",
+            ReauthRequiredError("refused"),
+            ConfigEntryState.SETUP_ERROR,
+        ),
     ],
 )
 async def test_first_refresh_fails(
@@ -93,6 +106,8 @@ async def test_first_refresh_fails(
         "details": mock_client.devices.get,
         "history": mock_client.history.get,
         "subscribe": mock_client.subscriptions.subscribe_device,
+        "subscribe_user": mock_client.subscriptions.subscribe_user,
+        "subscribe_home": mock_client.subscriptions.subscribe_home,
     }[call]
     target.side_effect = error
     mock_config_entry.add_to_hass(hass)
@@ -507,12 +522,164 @@ async def test_remove_device_only_once_gone(
 async def test_unload_stops_live_updates(
     hass: HomeAssistant, init_integration: MockConfigEntry, mock_client: AsyncMock
 ) -> None:
-    """Unloading stops the subscription and the state listener."""
-    unsubscribe = mock_client.subscriptions.subscribe_device.return_value
-    remove_listener = mock_client.subscriptions.add_state_listener.return_value
+    """Unloading stops each subscription and the state listener."""
+    subscriptions = mock_client.subscriptions
+    stops = [
+        subscriptions.subscribe_device.return_value,
+        subscriptions.subscribe_user.return_value,
+        subscriptions.subscribe_home.return_value,
+    ]
+    remove_listener = subscriptions.add_state_listener.return_value
 
     await hass.config_entries.async_unload(init_integration.entry_id)
     await hass.async_block_till_done()
 
-    unsubscribe.assert_awaited_once_with()
+    for unsubscribe in stops:
+        unsubscribe.assert_awaited_once_with()
     remove_listener.assert_called_once_with()
+
+
+async def test_a_failed_subscription_stops_those_already_started(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, mock_client: AsyncMock
+) -> None:
+    """When the Home subscription is refused, the two started before it stop."""
+    subscriptions = mock_client.subscriptions
+    subscriptions.subscribe_home.side_effect = SubscriptionError("refused")
+    mock_config_entry.add_to_hass(hass)
+
+    await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert mock_config_entry.state is ConfigEntryState.SETUP_RETRY
+    subscriptions.subscribe_device.return_value.assert_awaited_once_with()
+    subscriptions.subscribe_user.return_value.assert_awaited_once_with()
+
+
+def _shared_users(hass: HomeAssistant) -> str:
+    """Return the Shared user count's state."""
+    state = hass.states.get(SHARED_USERS)
+    assert state is not None
+    return state.state
+
+
+async def test_sharing_change_updates_the_count_without_a_poll(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    mock_client: AsyncMock,
+    live_updates: LiveUpdates,
+) -> None:
+    """Sharing the Home with someone shows in the Shared user count at once.
+
+    homes_sharedusers.json lists five; the cloud lists a sixth after the invite.
+    """
+    users = load_models(SharedUser, "homes_sharedusers.json")
+    mock_client.homes.list_shared_users.return_value = [
+        *users,
+        dataclasses.replace(users[0], email="user8@example.com"),
+    ]
+    mock_client.homes.get_devices.reset_mock()
+    assert _shared_users(hass) == "5"
+
+    live_updates.push_home(home_event(operationtype="ShareHome", homeid=MOCK_HOME_ID))
+    await hass.async_block_till_done()
+
+    assert _shared_users(hass) == "6"
+    mock_client.homes.get_devices.assert_not_called()
+
+
+async def test_another_homes_sharing_change_is_ignored(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    mock_client: AsyncMock,
+    live_updates: LiveUpdates,
+) -> None:
+    """The Home subscription covers every Home; another Home's change reads nothing."""
+    mock_client.homes.list_shared_users.reset_mock()
+
+    live_updates.push_home(home_event(operationtype="ShareHome", homeid="home-0002"))
+    await hass.async_block_till_done()
+
+    mock_client.homes.list_shared_users.assert_not_called()
+    assert _shared_users(hass) == "5"
+
+
+@pytest.mark.parametrize(
+    "push",
+    [
+        lambda live: live.push_user(user_event(operationtype="UpdateUser")),
+        # A change that names no Home may be this one's
+        lambda live: live.push_home(home_event(operationtype="DeleteShare")),
+    ],
+    ids=["account", "no_home"],
+)
+async def test_account_or_unnamed_change_reads_the_shared_users(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    mock_client: AsyncMock,
+    live_updates: LiveUpdates,
+    push: Callable[[LiveUpdates], None],
+) -> None:
+    """A change on the account, or on a Home it doesn't name, reads the list again.
+
+    The cloud now lists one fewer than homes_sharedusers.json's five.
+    """
+    users = load_models(SharedUser, "homes_sharedusers.json")
+    mock_client.homes.list_shared_users.return_value = users[1:]
+
+    push(live_updates)
+    await hass.async_block_till_done()
+
+    assert _shared_users(hass) == "4"
+
+
+async def test_a_burst_of_sharing_changes_reads_twice(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    init_integration: MockConfigEntry,
+    mock_client: AsyncMock,
+    live_updates: LiveUpdates,
+) -> None:
+    """The first change reads at once; the rest of a burst read once, after a pause."""
+    users = load_models(SharedUser, "homes_sharedusers.json")
+    mock_client.homes.list_shared_users.reset_mock()
+    mock_client.homes.list_shared_users.return_value = users[1:]
+
+    for _ in range(3):
+        live_updates.push_home(
+            home_event(operationtype="UpdateShare", homeid=MOCK_HOME_ID)
+        )
+    await hass.async_block_till_done()
+    assert mock_client.homes.list_shared_users.await_count == 1
+    assert _shared_users(hass) == "4"
+
+    mock_client.homes.list_shared_users.return_value = users[2:]
+    await _advance(hass, freezer, timedelta(seconds=SHARED_USERS_COOLDOWN))
+
+    assert mock_client.homes.list_shared_users.await_count == 2
+    assert _shared_users(hass) == "3"
+
+
+@pytest.mark.parametrize(
+    ("error", "reauth"),
+    [
+        (ApiError(500, None, "error"), 0),
+        (KwiksetConnectionError("down"), 0),
+        (ReauthRequiredError("refused"), 1),
+    ],
+)
+async def test_failed_shared_users_read_keeps_the_count(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    mock_client: AsyncMock,
+    live_updates: LiveUpdates,
+    error: Exception,
+    reauth: int,
+) -> None:
+    """A read after a live change that fails keeps the last count; refused starts reauth."""
+    mock_client.homes.list_shared_users.side_effect = error
+
+    live_updates.push_home(home_event(operationtype="ShareHome", homeid=MOCK_HOME_ID))
+    await hass.async_block_till_done()
+
+    assert _shared_users(hass) == "5"
+    assert reauth_flows(hass, init_integration) == reauth

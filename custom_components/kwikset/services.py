@@ -1,13 +1,15 @@
-"""The integration's actions: Access codes, by Lock.
+"""The integration's actions: Access codes, by Lock, and Shared users, by Home.
 
-They are registered once, in ``async_setup``, for every Home. Each takes a Lock's
-device (its device registry ID) and keeps the Lock's Access code records in step with
-what it sends, since the cloud can't read a code back.
+They are registered once, in ``async_setup``, for every Home. Each Access code action
+takes a Lock's device (its device registry ID) and keeps the Lock's Access code records
+in step with what it sends, since the cloud can't read a code back. Each Shared user
+action takes a Home's config entry, and reads the Home's Shared users again after a
+change, so the count shows it without waiting for a poll.
 """
 
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
-from datetime import date, time, timedelta
+from datetime import date, datetime, time, timedelta
 from functools import reduce
 from operator import or_
 from typing import Any, Final
@@ -16,6 +18,9 @@ from aiokwikset import (
     AccessCodeMinimumError,
     AccessCodeResult,
     AccessCodeSchedule,
+    AccessLevel,
+    AccessTime,
+    AccessTimeType,
     DayOfWeek,
     ScheduleType,
 )
@@ -52,6 +57,10 @@ SERVICE_ENABLE_ACCESS_CODE: Final = "enable_access_code"
 SERVICE_DISABLE_ACCESS_CODE: Final = "disable_access_code"
 SERVICE_DELETE_ACCESS_CODE: Final = "delete_access_code"
 SERVICE_LIST_ACCESS_CODES: Final = "list_access_codes"
+SERVICE_INVITE_USER: Final = "invite_user"
+SERVICE_UPDATE_USER: Final = "update_user"
+SERVICE_DELETE_USER: Final = "delete_user"
+SERVICE_LIST_USERS: Final = "list_users"
 
 ATTR_DEVICE_ID: Final = "device_id"
 ATTR_CODE: Final = "code"
@@ -63,6 +72,13 @@ ATTR_END_TIME: Final = "end_time"
 ATTR_START_DATE: Final = "start_date"
 ATTR_END_DATE: Final = "end_date"
 ATTR_DAYS_OF_WEEK: Final = "days_of_week"
+ATTR_CONFIG_ENTRY_ID: Final = "config_entry_id"
+ATTR_EMAIL: Final = "email"
+ATTR_ACCESS_LEVEL: Final = "access_level"
+ATTR_NICKNAME: Final = "nickname"
+ATTR_ALLOWED_DEVICES: Final = "allowed_devices"
+ATTR_ACCESS_TIME_TYPE: Final = "access_time_type"
+ATTR_DAYS: Final = "days"
 
 # The schedule types a Lock takes, by the names 0.8's actions used
 SCHEDULE_TYPES: Final = {
@@ -76,6 +92,21 @@ SCHEDULE_TYPES: Final = {
     )
 }
 DAYS: Final = {day.name.lower(): day for day in DayOfWeek if day.name is not None}
+# A Shared user's access levels, by the names the selector offers and by 0.8's ("Admin")
+ACCESS_LEVELS: Final = {
+    **{level.name.lower(): level for level in (AccessLevel.ADMIN, AccessLevel.MEMBER)},
+    **{str(level): level for level in (AccessLevel.ADMIN, AccessLevel.MEMBER)},
+}
+ACCESS_TIME_TYPES: Final = {
+    "date_range": AccessTimeType.DATE_RANGE,
+    "weekly": AccessTimeType.WEEKLY,
+}
+# The short day names a Shared user's weekly schedule sends ("Sun"), by the names the
+# selector offers and by 0.8's, which were the short names themselves
+SHORT_DAYS: Final = {
+    **{name: name[:3].title() for name in DAYS},
+    **{name[:3].title(): name[:3].title() for name in DAYS},
+}
 _SCHEDULE_ATTRS: Final = (
     ATTR_START_TIME,
     ATTR_END_TIME,
@@ -150,6 +181,51 @@ DELETE_ACCESS_CODE_SCHEMA: Final = probatio.Schema(
 )
 LIST_ACCESS_CODES_SCHEMA: Final = probatio.Schema(
     {probatio.Required(ATTR_DEVICE_ID): cv.string}
+)
+
+# One @, with something on each side; the library refuses an empty email, "." or ".."
+_EMAIL: Final = probatio.All(cv.string, probatio.Match(r"^[^@\s]+@[^@\s]+$"))
+_ACCESS_TIME_SCHEMA: Final = {
+    probatio.Optional(ATTR_ACCESS_TIME_TYPE): probatio.In(list(ACCESS_TIME_TYPES)),
+    probatio.Optional(ATTR_START_DATE): cv.date,
+    probatio.Optional(ATTR_END_DATE): cv.date,
+    probatio.Optional(ATTR_START_TIME): cv.time,
+    probatio.Optional(ATTR_END_TIME): cv.time,
+    probatio.Optional(ATTR_DAYS): probatio.All(
+        probatio.EnsureList(), [probatio.In(list(SHORT_DAYS))]
+    ),
+}
+INVITE_USER_SCHEMA: Final = probatio.Schema(
+    {
+        probatio.Required(ATTR_CONFIG_ENTRY_ID): cv.string,
+        probatio.Required(ATTR_EMAIL): _EMAIL,
+        probatio.Required(ATTR_ACCESS_LEVEL): probatio.In(list(ACCESS_LEVELS)),
+        probatio.Required(ATTR_NICKNAME): cv.string,
+        probatio.Required(ATTR_ALLOWED_DEVICES): probatio.All(
+            probatio.EnsureList(), [cv.string]
+        ),
+        **_ACCESS_TIME_SCHEMA,
+    }
+)
+UPDATE_USER_SCHEMA: Final = probatio.Schema(
+    {
+        probatio.Required(ATTR_CONFIG_ENTRY_ID): cv.string,
+        probatio.Required(ATTR_EMAIL): _EMAIL,
+        probatio.Required(ATTR_ACCESS_LEVEL): probatio.In(list(ACCESS_LEVELS)),
+        probatio.Required(ATTR_ALLOWED_DEVICES): probatio.All(
+            probatio.EnsureList(), [cv.string]
+        ),
+        **_ACCESS_TIME_SCHEMA,
+    }
+)
+DELETE_USER_SCHEMA: Final = probatio.Schema(
+    {
+        probatio.Required(ATTR_CONFIG_ENTRY_ID): cv.string,
+        probatio.Required(ATTR_EMAIL): _EMAIL,
+    }
+)
+LIST_USERS_SCHEMA: Final = probatio.Schema(
+    {probatio.Required(ATTR_CONFIG_ENTRY_ID): cv.string}
 )
 
 
@@ -517,9 +593,191 @@ async def _async_list_access_codes(call: ServiceCall) -> ServiceResponse:
     }
 
 
+def _resolve_home(hass: HomeAssistant, entry_id: str) -> KwiksetConfigEntry:
+    """Return the loaded entry of the Home a config entry ID names."""
+    entry: KwiksetConfigEntry | None = hass.config_entries.async_get_entry(entry_id)
+    if entry is None or entry.domain != DOMAIN:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="config_entry_not_found",
+            translation_placeholders={"config_entry_id": entry_id},
+        )
+    if entry.state is not ConfigEntryState.LOADED:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="config_entry_not_loaded",
+            translation_placeholders={"title": entry.title},
+        )
+    return entry
+
+
+def _home_lock_ids(
+    hass: HomeAssistant, entry: KwiksetConfigEntry, device_ids: list[str]
+) -> list[str]:
+    """Return the Lock device IDs of devices in the registry, each a Lock of the Home."""
+    registry = dr.async_get(hass)
+    locks = entry.runtime_data.coordinator.data.locks
+    lock_ids: list[str] = []
+    for device_id in device_ids:
+        device = registry.async_get(device_id)
+        lock_id = (
+            next(
+                (value for domain, value in device.identifiers if domain == DOMAIN),
+                None,
+            )
+            if device is not None and device.config_entry_id == entry.entry_id
+            else None
+        )
+        if lock_id is None or lock_id not in locks:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="device_not_found",
+                translation_placeholders={"device_id": device_id},
+            )
+        lock_ids.append(lock_id)
+    return lock_ids
+
+
+def _epoch(day: date, at: time = time()) -> str:
+    """Return a day and time in UTC as the epoch seconds a Shared user's schedule sends.
+
+    As 0.8 sent them: dates at midnight UTC, and times on a day in UTC.
+    """
+    return str(int(datetime.combine(day, at, tzinfo=dt_util.UTC).timestamp()))
+
+
+def _build_access_time(data: Mapping[str, Any]) -> AccessTime | None:
+    """Return when a Shared user may use the Locks, or None for always (``Any``: data).
+
+    A date range needs both dates; a weekly schedule its times and days.
+    """
+    if (kind := data.get(ATTR_ACCESS_TIME_TYPE)) is None:
+        return None
+    access_time_type = ACCESS_TIME_TYPES[kind]
+    if access_time_type is AccessTimeType.DATE_RANGE:
+        start_date: date | None = data.get(ATTR_START_DATE)
+        end_date: date | None = data.get(ATTR_END_DATE)
+        if start_date is None or end_date is None:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="missing_schedule_dates"
+            )
+        if end_date < start_date:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="schedule_ends_before_start"
+            )
+        return AccessTime(
+            type=access_time_type,
+            start_date=_epoch(start_date),
+            end_date=_epoch(end_date),
+        )
+    start_time: time | None = data.get(ATTR_START_TIME)
+    end_time: time | None = data.get(ATTR_END_TIME)
+    days: list[str] = data.get(ATTR_DAYS) or []
+    if start_time is None or end_time is None or not days:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="missing_access_time_weekly"
+        )
+    today = dt_util.utcnow().date()
+    return AccessTime(
+        type=access_time_type,
+        start_time=_epoch(today, start_time),
+        end_time=_epoch(today, end_time),
+        days=list(dict.fromkeys(SHORT_DAYS[day] for day in days)),
+    )
+
+
+async def _async_invite_user(call: ServiceCall) -> ServiceResponse:
+    """Share the Home with someone, on the given Locks and schedule."""
+    hass, data = call.hass, call.data
+    entry = _resolve_home(hass, data[ATTR_CONFIG_ENTRY_ID])
+    access_level = ACCESS_LEVELS[data[ATTR_ACCESS_LEVEL]]
+    lock_ids = _home_lock_ids(hass, entry, data[ATTR_ALLOWED_DEVICES])
+    access_time = _build_access_time(data)
+    coordinator = entry.runtime_data.coordinator
+    await async_run_command(
+        hass,
+        entry,
+        entry.runtime_data.client.homes.invite_user(
+            coordinator.home_id,
+            data[ATTR_EMAIL],
+            access_level,
+            data[ATTR_NICKNAME],
+            lock_ids,
+            access_time=access_time,
+        ),
+    )
+    await coordinator.async_refresh_shared_users()
+    return {"email": data[ATTR_EMAIL], "access_level": str(access_level)}
+
+
+async def _async_update_user(call: ServiceCall) -> ServiceResponse:
+    """Change a Shared user's access level, Locks and, if given, schedule."""
+    hass, data = call.hass, call.data
+    entry = _resolve_home(hass, data[ATTR_CONFIG_ENTRY_ID])
+    access_level = ACCESS_LEVELS[data[ATTR_ACCESS_LEVEL]]
+    lock_ids = _home_lock_ids(hass, entry, data[ATTR_ALLOWED_DEVICES])
+    access_time = _build_access_time(data)
+    coordinator = entry.runtime_data.coordinator
+    await async_run_command(
+        hass,
+        entry,
+        entry.runtime_data.client.homes.update_user(
+            coordinator.home_id,
+            data[ATTR_EMAIL],
+            access_level=access_level,
+            allowed_devices=lock_ids,
+            access_time=access_time,
+        ),
+    )
+    await coordinator.async_refresh_shared_users()
+    return {"email": data[ATTR_EMAIL], "access_level": str(access_level)}
+
+
+async def _async_delete_user(call: ServiceCall) -> ServiceResponse:
+    """Stop sharing the Home with someone."""
+    hass, data = call.hass, call.data
+    entry = _resolve_home(hass, data[ATTR_CONFIG_ENTRY_ID])
+    coordinator = entry.runtime_data.coordinator
+    await async_run_command(
+        hass,
+        entry,
+        entry.runtime_data.client.homes.remove_user(
+            coordinator.home_id, data[ATTR_EMAIL]
+        ),
+    )
+    await coordinator.async_refresh_shared_users()
+    return {"email": data[ATTR_EMAIL]}
+
+
+async def _async_list_users(call: ServiceCall) -> ServiceResponse:
+    """Return the Home's Shared users as the cloud lists them now, as 0.8 did."""
+    hass = call.hass
+    entry = _resolve_home(hass, call.data[ATTR_CONFIG_ENTRY_ID])
+    coordinator = entry.runtime_data.coordinator
+    shared_users = await async_run_command(
+        hass,
+        entry,
+        entry.runtime_data.client.homes.list_shared_users(coordinator.home_id),
+    )
+    coordinator.async_set_shared_users(shared_users)
+    return {
+        "users": [
+            {
+                "name": shared_user.shared_with_name or "",
+                "email": shared_user.email,
+                "access_level": (
+                    str(shared_user.access_level) if shared_user.access_level else ""
+                ),
+            }
+            for shared_user in shared_users
+        ],
+        "total": len(shared_users),
+    }
+
+
 @callback
 def async_setup_services(hass: HomeAssistant) -> None:
-    """Register the actions; those that change a Lock need an admin."""
+    """Register the actions; those that change a Lock or its users need an admin."""
     for service, handler, schema in (
         (
             SERVICE_CREATE_ACCESS_CODE,
@@ -542,6 +800,9 @@ def async_setup_services(hass: HomeAssistant) -> None:
             _async_delete_access_code,
             DELETE_ACCESS_CODE_SCHEMA,
         ),
+        (SERVICE_INVITE_USER, _async_invite_user, INVITE_USER_SCHEMA),
+        (SERVICE_UPDATE_USER, _async_update_user, UPDATE_USER_SCHEMA),
+        (SERVICE_DELETE_USER, _async_delete_user, DELETE_USER_SCHEMA),
     ):
         async_register_admin_service(
             hass, DOMAIN, service, handler, schema, SupportsResponse.OPTIONAL
@@ -552,4 +813,12 @@ def async_setup_services(hass: HomeAssistant) -> None:
         _async_list_access_codes,
         LIST_ACCESS_CODES_SCHEMA,
         SupportsResponse.OPTIONAL,
+    )
+    # Response only, as in 0.8: listing is all it does
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_LIST_USERS,
+        _async_list_users,
+        LIST_USERS_SCHEMA,
+        SupportsResponse.ONLY,
     )
