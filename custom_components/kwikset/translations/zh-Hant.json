@@ -86,6 +86,13 @@
       }
     }
   },
+  "entity": {
+    "binary_sensor": {
+      "connectivity": {
+        "name": "連線狀態"
+      }
+    }
+  },
   "exceptions": {
     "reauth_required": {
       "message": "Kwikset 不再接受已儲存的登入。請重新登入。"
@@ -95,6 +102,9 @@
     },
     "api_error": {
       "message": "Kwikset 雲端傳回錯誤：{error}"
+    },
+    "command_failed": {
+      "message": "門鎖拒絕了該命令：{reason}"
     }
   }
 }

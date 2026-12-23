@@ -86,6 +86,13 @@
       }
     }
   },
+  "entity": {
+    "binary_sensor": {
+      "connectivity": {
+        "name": "Connectivité"
+      }
+    }
+  },
   "exceptions": {
     "reauth_required": {
       "message": "Kwikset n'accepte plus la connexion enregistrée. Reconnectez-vous."
@@ -95,6 +102,9 @@
     },
     "api_error": {
       "message": "Le cloud Kwikset a renvoyé une erreur : {error}"
+    },
+    "command_failed": {
+      "message": "La serrure a refusé la commande : {reason}"
     }
   }
 }

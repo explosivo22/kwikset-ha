@@ -26,12 +26,15 @@ from aiokwikset import (
     SubscriptionManager,
     User,
 )
+from freezegun.api import FrozenDateTimeFactory
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.kwikset.config_flow import KwiksetConfigFlow
 from custom_components.kwikset.const import CONF_HOME_ID, CONF_TOKENS, DOMAIN
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_EMAIL
+from homeassistant.core import HomeAssistant
 
 from .common import (
     CONFIG_ENTRIES_LOGGER,
@@ -40,6 +43,7 @@ from .common import (
     MOCK_HOME_NAME,
     MOCK_TOKENS,
     ErrorLogs,
+    LiveUpdates,
     UsageReports,
     load_model,
     load_models,
@@ -152,6 +156,8 @@ def mock_client() -> AsyncMock:
     client.commands = AsyncMock(spec=CommandsApi)
     client.access_codes = AsyncMock(spec=AccessCodesApi)
     client.subscriptions = AsyncMock(spec=SubscriptionManager)
+    # The handle that stops the subscription
+    client.subscriptions.subscribe_device.return_value = AsyncMock()
     return client
 
 
@@ -201,3 +207,28 @@ def mock_setup_library(
         ) as client_class,
     ):
         yield PatchedLibrary(auth_class=auth_class, client_class=client_class)
+
+
+@pytest.fixture
+async def init_integration(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_setup_library: PatchedLibrary,
+    freezer: FrozenDateTimeFactory,
+) -> MockConfigEntry:
+    """Set up ``mock_config_entry`` on the mocked library, and return it loaded.
+
+    It takes ``freezer`` so the clock is frozen before setup: a timer scheduled on
+    the real clock reads as overdue once a test freezes it, and fires at once.
+    """
+    mock_config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert mock_config_entry.state is ConfigEntryState.LOADED
+    return mock_config_entry
+
+
+@pytest.fixture
+def live_updates(mock_client: AsyncMock) -> LiveUpdates:
+    """Return the driver for the live-update callbacks the integration registered."""
+    return LiveUpdates(client=mock_client)

@@ -8,13 +8,13 @@ from aiokwikset import ApiError, KwiksetConnectionError, ReauthRequiredError, To
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.kwikset import KwiksetRuntimeData
 from custom_components.kwikset.const import (
     CONF_HOME_ID,
     CONF_REFRESH_INTERVAL,
     CONF_TOKENS,
     DOMAIN,
 )
+from custom_components.kwikset.coordinator import KwiksetRuntimeData
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.const import CONF_EMAIL
 from homeassistant.core import HomeAssistant

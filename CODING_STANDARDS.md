@@ -65,7 +65,8 @@ The rules come from Home Assistant core itself: its `pyproject.toml` and `mypy.i
   Every raise carries a `translation_domain` and `translation_key`. Unload is `await hass.config_entries.async_unload_platforms_or_raise(entry, PLATFORMS)`.
 - **Runtime state lives in `entry.runtime_data`**, a typed dataclass: client, auth, user and coordinator. There is no `hass.data[DOMAIN]`. Anything that must outlive one setup attempt uses a typed `HassKey`.
 - **Test before setup:** the first refresh (`async_config_entry_first_refresh`) runs before platforms are forwarded.
-- **Cleanup:** every listener, subscription and timer is registered through `entry.async_on_unload`. HA also runs these callbacks when `async_setup_entry` raises, so cleanup registered before the first library call covers a failed setup too. Background work runs through `entry.async_create_background_task`, never a bare `asyncio.create_task`.
+- **Cleanup:** every listener, subscription and timer is registered through `entry.async_on_unload`. HA also runs these callbacks when `async_setup_entry` raises, so cleanup registered before the first library call covers a failed setup too. Background work runs through `entry.async_create_background_task`, never a bare `asyncio.create_task`; `tests/test_conventions.py` fails on the others. Two HA helpers start work outside the entry: a `Debouncer`'s function (with `background=True` it uses HA's own background task) and an `async_call_later` callback, so each hands lasting work to the entry's background task.
+- **Unload order is not guaranteed.** HA starts each `async_on_unload` callback as its own task, last registered first, so coroutine callbacks run concurrently. Don't rely on (or document) one finishing before the next starts.
 - **HTTP:** HA's shared session (`async_get_clientsession(hass)`) goes to both `KwiksetAuth` and `KwiksetClient` (Platinum `inject-websession`).
 
 ## 6. Coordinator
@@ -74,6 +75,9 @@ The rules come from Home Assistant core itself: its `pyproject.toml` and `mypy.i
 - **Data** is a frozen dataclass keyed by device ID. It holds aiokwikset models, not dicts. Entities read the models' attributes.
 - **One-time loading** goes in `_async_setup`, which runs during the first refresh.
 - **Live updates** go through `async_set_updated_data`, with a new data object (no mutating in place). `always_update=False`, because the models compare by value.
+  - `async_set_updated_data` notifies listeners even when nothing changed, so skip it when the folded data equals the old.
+  - It also cancels a refresh that `async_request_refresh` only scheduled because it was inside its cooldown. A refresh that must happen (catching up after a reconnect, confirming a command) uses `async_refresh`.
+- **Live updates cover the whole account.** `subscribe_device` delivers every Home's Locks, so an event for a device ID this Home doesn't hold is another Home's and is ignored, except `AddDevice`, which only a fresh device list can place.
 - **Errors** raise `UpdateFailed` with a translation key. An unreachable cloud raises **`UpdateFailedUnreachable`** (2026.12), so it logs at info level. `ConfigEntryAuthFailed` covers refused tokens. The coordinator already logs once on failure and once on recovery, so we add no log of our own (Silver `log-when-unavailable`).
 - **No retry loops and no `asyncio.timeout` around library calls.** The library times out every request, refreshes on 401/403, and never resends a command.
 
@@ -88,7 +92,8 @@ The rules come from Home Assistant core itself: its `pyproject.toml` and `mypy.i
 - **Every entity** sets a `translation_key` (and nothing else names it), a `device_class` where one fits, and an `entity_category` (`CONFIG` or `DIAGNOSTIC`) unless it is primary. Entities few people need set `entity_registry_enabled_default=False`.
 - **Icons** live in `icons.json`, never in `_attr_icon`.
 - **State:** use `_attr_*` attributes, set in `_handle_coordinator_update`. Write a property only when the value has to be computed when it's read.
-- **Availability:** `available` is `super().available` and the Lock is in the coordinator's data.
+- **One write per change:** an action writes each state change once, in order (`unlocking`, then `unlocked`). No write in between may show the old state again, even for a moment: automations trigger on every write.
+- **Availability:** `available` is `super().available`, the Lock is in the coordinator's data, and the cloud doesn't report the Lock offline (HA's `entity-unavailable` rule: a last value shown after the device went offline is lying). The connectivity sensor alone stays available while the Lock is offline, so it can show why the rest are unavailable.
 - **Switches** return `bool` (a `None` from the library becomes `False`). Unknown state never reads as on.
 - **Units** come from the `UnitOf*` enums (`UnitOfRatio.PERCENTAGE` for battery), not the bare constants.
 - **Platforms** set `PARALLEL_UPDATES = 1` (writes go to one cloud; Silver `parallel-updates`). Read-only platforms set `0`.
@@ -149,7 +154,8 @@ The rules come from Home Assistant core itself: its `pyproject.toml` and `mypy.i
 - **Shape:** tests set up the integration through `MockConfigEntry.add_to_hass` and `hass.config_entries.async_setup`, and assert on states, the registries and action results. They don't reach into coordinator internals. Each test has a docstring.
 - **Coverage:** `pytest --cov=custom_components.kwikset --cov-branch` with `fail_under = 95` for every module (Silver `test-coverage`). coverage.py's `fail_under` checks only the total, so `script/check_coverage.py` holds each module to it from the JSON report. The config flow is covered 100%, including recovery from each error (Bronze `config-flow-test-coverage`).
 - **No deprecation sneaks in:** an autouse fixture fails any test that logs HA's "Detected that custom integration 'kwikset' …" usage report. `pytest.ini` no longer ignores `DeprecationWarning`.
-- **No setup fails unnoticed:** another autouse fixture fails any test in which a config entry fails to set up or migrate, since HA only logs it. A test that checks such a failure carries `@pytest.mark.expect_setup_error`. Conventions that are fixed patterns (log message style, `probatio.Secret` on password and code fields) are checked by `tests/test_conventions.py`.
+- **No setup fails unnoticed:** another autouse fixture fails any test in which a config entry fails to set up or migrate, since HA only logs it. A test that checks such a failure carries `@pytest.mark.expect_setup_error`. Conventions that are fixed patterns (log message style, `probatio.Secret` on password and code fields, background work tied to the entry, and identifiers free of GLOSSARY.md's Avoid words) are checked by `tests/test_conventions.py`.
+- **Time:** `init_integration` takes `freezer`, so the clock is frozen before setup. A test that moves time takes `freezer` too; a timer scheduled before the clock froze reads as overdue and fires at once.
 - **Migrations:** each config entry version (v1–v6) and the Store version have a test.
 
 ## 14. Versioning, docs and review

@@ -11,14 +11,14 @@ rules:
     status: todo
     comment: Slice 5 registers the actions in async_setup.
   appropriate-polling:
-    status: todo
-    comment: Slice 3 polls every 15 minutes while live updates are connected.
+    status: done
+    comment: Live updates come first; the coordinator polls every 15 minutes while they are connected and at refresh_interval (30 to 900 s) while they reconnect.
   brands:
     status: done
     comment: The brand/ folder in the integration holds the icon and logo.
   common-modules:
-    status: todo
-    comment: Slice 3 adds coordinator.py and entity.py.
+    status: done
+    comment: The Home coordinator is in coordinator.py and the base entity in entity.py.
   config-flow:
     status: done
     comment: Every field has a selector and a data_description; options use OptionsFlowWithReload.
@@ -47,17 +47,17 @@ rules:
     status: exempt
     comment: The integration provides no triggers.
   entity-event-setup:
-    status: todo
-    comment: Slice 3.
+    status: done
+    comment: Entities listen through CoordinatorEntity; the coordinator owns the live-update subscription and registers its removal with the entry.
   entity-unique-id:
-    status: todo
-    comment: Slice 3.
+    status: done
+    comment: Lock entities use 0.8's {device_id}_{key}.
   has-entity-name:
-    status: todo
-    comment: Slice 3.
+    status: done
+    comment: KwiksetEntity sets _attr_has_entity_name; the lock entity takes the device's name.
   runtime-data:
     status: done
-    comment: KwiksetRuntimeData in entry.runtime_data; slice 3 adds the coordinator to it.
+    comment: KwiksetRuntimeData in entry.runtime_data holds the auth, client, user and Home coordinator.
   test-before-configure:
     status: done
     comment: The flow signs in and lists the account's Homes before it creates an entry.
@@ -73,8 +73,8 @@ rules:
     status: todo
     comment: Slice 5.
   config-entry-unloading:
-    status: todo
-    comment: Slice 3 unsubscribes and closes the client on unload.
+    status: done
+    comment: Unload stops the subscription, removes the state listener and closes the client and the auth, all registered with async_on_unload.
   docs-configuration-parameters:
     status: todo
     comment: Slice 8.
@@ -82,17 +82,17 @@ rules:
     status: todo
     comment: Slice 8.
   entity-unavailable:
-    status: todo
-    comment: Slice 3.
+    status: done
+    comment: Entities are unavailable when the coordinator's update fails, the Home no longer has the Lock, or the cloud reports the Lock offline (the connectivity sensor excepted).
   integration-owner:
     status: done
     comment: "@explosivo22 is the code owner in manifest.json."
   log-when-unavailable:
-    status: todo
-    comment: Slice 3.
+    status: done
+    comment: The coordinator logs once on failure (an unreachable cloud at info) and once on recovery; the integration adds no log of its own.
   parallel-updates:
-    status: todo
-    comment: Slice 3.
+    status: done
+    comment: lock.py sets PARALLEL_UPDATES = 1; read-only platforms set 0.
   reauthentication-flow:
     status: done
     comment: reauth_confirm signs in again, with MFA, and aborts if the account lacks the Home.
@@ -102,8 +102,8 @@ rules:
 
   # Gold
   devices:
-    status: todo
-    comment: Slice 3.
+    status: done
+    comment: Each Lock is a device with manufacturer, model, model ID, serial number and firmware.
   diagnostics:
     status: todo
     comment: Slice 4.
@@ -135,26 +135,26 @@ rules:
     status: todo
     comment: Slice 8.
   dynamic-devices:
-    status: todo
-    comment: Slice 3.
+    status: done
+    comment: Each platform adds entities for device IDs that appear in the coordinator's data.
   entity-category:
     status: todo
-    comment: Slices 3 and 4.
+    comment: Slice 4; slice 3's connectivity sensor is diagnostic and the lock is primary.
   entity-device-class:
     status: todo
-    comment: Slices 3 and 4.
+    comment: Slice 4; slice 3's connectivity sensor has the connectivity class.
   entity-disabled-by-default:
     status: todo
     comment: Slices 4 and 7.
   entity-translations:
     status: todo
-    comment: Slices 3 and 4.
+    comment: Slice 4; slice 3's entities have translation keys.
   exception-translations:
     status: todo
     comment: Slices 2 to 7, with each exception they add.
   icon-translations:
     status: todo
-    comment: Slices 3 and 4.
+    comment: Slice 4; slice 3's entities use their domain's icons.
   reconfiguration-flow:
     status: done
     comment: reconfigure signs in with this or another account that shares the Home.
@@ -162,8 +162,8 @@ rules:
     status: todo
     comment: Slice 7 raises the set_autolock deprecation issue.
   stale-devices:
-    status: todo
-    comment: Slice 3 removes Locks gone from the Home.
+    status: done
+    comment: Locks gone from the Home are removed from the device registry; async_remove_config_entry_device allows removing one by hand once it's gone.
 
   # Platinum
   async-dependency:

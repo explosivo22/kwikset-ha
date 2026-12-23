@@ -1,7 +1,6 @@
 """The Kwikset Smart Locks integration."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass
 import logging
 from typing import Any, Final
 
@@ -12,7 +11,6 @@ from aiokwikset import (
     KwiksetConnectionError,
     ReauthRequiredError,
     TokenSet,
-    User,
 )
 
 from homeassistant.config_entries import ConfigEntry
@@ -20,13 +18,15 @@ from homeassistant.const import CONF_EMAIL, Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.device_registry import DeviceEntry
 
 from .config_flow import KwiksetConfigFlow
 from .const import CONF_HOME_ID, CONF_TOKENS, DOMAIN
+from .coordinator import KwiksetConfigEntry, KwiksetCoordinator, KwiksetRuntimeData
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS: list[Platform] = []
+PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.LOCK]
 
 # Where 0.8 (config entry v5 and v6) kept each token, by TokenSet field
 _V6_TOKEN_KEYS: Final = {
@@ -39,18 +39,6 @@ _V6_TOKEN_KEYS: Final = {
 }
 # The first config entry version that stored an id token, which a TokenSet needs
 _FIRST_VERSION_WITH_ID_TOKEN: Final = 5
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class KwiksetRuntimeData:
-    """What a loaded entry holds: the signed-in client and the account it signed in."""
-
-    auth: KwiksetAuth
-    client: KwiksetClient
-    user: User
-
-
-type KwiksetConfigEntry = ConfigEntry[KwiksetRuntimeData]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: KwiksetConfigEntry) -> None:
@@ -99,13 +87,30 @@ async def async_setup_entry(hass: HomeAssistant, entry: KwiksetConfigEntry) -> N
             translation_placeholders={"error": str(err)},
         ) from err
 
-    entry.runtime_data = KwiksetRuntimeData(auth=auth, client=client, user=user)
+    coordinator = KwiksetCoordinator(hass, entry, client)
+    # Starts live updates, then reads every Lock; raises if either fails
+    await coordinator.async_config_entry_first_refresh()
+
+    entry.runtime_data = KwiksetRuntimeData(
+        auth=auth, client=client, user=user, coordinator=coordinator
+    )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: KwiksetConfigEntry) -> None:
     """Unload a config entry; closing the client is registered with the entry."""
     await hass.config_entries.async_unload_platforms_or_raise(entry, PLATFORMS)
+
+
+async def async_remove_config_entry_device(
+    hass: HomeAssistant, entry: KwiksetConfigEntry, device: DeviceEntry
+) -> bool:
+    """Allow removing a Lock's device only once the Home no longer has the Lock."""
+    locks = entry.runtime_data.coordinator.data.locks
+    return not any(
+        domain == DOMAIN and device_id in locks
+        for domain, device_id in device.identifiers
+    )
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:

@@ -86,6 +86,13 @@
       }
     }
   },
+  "entity": {
+    "binary_sensor": {
+      "connectivity": {
+        "name": "연결 상태"
+      }
+    }
+  },
   "exceptions": {
     "reauth_required": {
       "message": "Kwikset이 저장된 로그인을 더 이상 허용하지 않습니다. 다시 로그인하세요."
@@ -95,6 +102,9 @@
     },
     "api_error": {
       "message": "Kwikset 클라우드에서 오류가 발생했습니다: {error}"
+    },
+    "command_failed": {
+      "message": "잠금장치가 명령을 거부했습니다: {reason}"
     }
   }
 }
