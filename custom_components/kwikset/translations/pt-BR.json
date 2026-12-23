@@ -239,7 +239,10 @@
       "message": "Uma fechadura deve manter pelo menos um código de acesso. Adicione outro antes de excluir este."
     },
     "lock_status_refresh_skipped": {
-      "message": "O estado da fechadura foi solicitado há menos de {minutes} minutos; tente novamente mais tarde"
+      "message": "O estado da fechadura foi solicitado há menos de {minutes} minutos; tente novamente mais tarde."
+    },
+    "autolock_state_unknown": {
+      "message": "A fechadura não informou se o trancamento automático está ativado, então o atraso não foi enviado. Tente novamente quando ela informar."
     }
   },
   "services": {

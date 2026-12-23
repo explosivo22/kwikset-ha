@@ -438,6 +438,26 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
         )
 
     @callback
+    def async_apply_command(self, before: Device, after: Device) -> None:
+        """Show a command's change on the Lock as it is now.
+
+        ``before`` is the device the command was built from and ``after`` the same
+        device as the command leaves it. Only the fields they differ in are applied,
+        so a live update that arrived while the command was out stays.
+        """
+        if (data := self.data_or_none) is None or (
+            lock := data.locks.get(before.device_id)
+        ) is None:
+            return
+        # Any: each value has its Device field's type, named at runtime
+        changes: dict[str, Any] = {
+            field.name: value
+            for field in fields(Device)
+            if (value := getattr(after, field.name)) != getattr(before, field.name)
+        }
+        self.async_set_device(replace(lock.device, **changes))
+
+    @callback
     def _async_slot_reported(self, device_id: str, response: LockMqResponse) -> bool:
         """Move a created code to the Slot the Lock answered with; return if it moved."""
         if (

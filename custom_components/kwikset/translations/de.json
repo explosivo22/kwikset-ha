@@ -239,7 +239,10 @@
       "message": "Ein Schloss muss mindestens einen Zugangscode behalten. Füge zuerst einen weiteren hinzu."
     },
     "lock_status_refresh_skipped": {
-      "message": "Der Schlossstatus wurde vor weniger als {minutes} Minuten angefordert; versuche es später erneut"
+      "message": "Der Schlossstatus wurde vor weniger als {minutes} Minuten angefordert; versuche es später erneut."
+    },
+    "autolock_state_unknown": {
+      "message": "Das Schloss hat nicht gemeldet, ob die automatische Verriegelung aktiv ist, daher wurde die Verzögerung nicht gesendet. Versuche es erneut, sobald es sie meldet."
     }
   },
   "services": {

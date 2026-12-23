@@ -239,7 +239,10 @@
       "message": "Une serrure doit conserver au moins un code d'accès. Ajoutez-en un autre avant de supprimer celui-ci."
     },
     "lock_status_refresh_skipped": {
-      "message": "L'état de la serrure a été demandé il y a moins de {minutes} minutes ; réessayez plus tard"
+      "message": "L'état de la serrure a été demandé il y a moins de {minutes} minutes ; réessayez plus tard."
+    },
+    "autolock_state_unknown": {
+      "message": "La serrure n'a pas indiqué si le verrouillage automatique est activé, le délai n'a donc pas été envoyé. Réessayez quand elle l'indiquera."
     }
   },
   "services": {

@@ -9,9 +9,10 @@ from aiokwikset import Brightness, CommandsApi, Device
 from homeassistant.components.select import SelectEntity, SelectEntityDescription
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import PICKER_DELAYS
+from .const import DOMAIN, PICKER_DELAYS
 from .coordinator import KwiksetConfigEntry, KwiksetCoordinator, KwiksetLockData
 from .entity import KwiksetEntity, async_add_lock_entities
 
@@ -20,9 +21,7 @@ PARALLEL_UPDATES = 1
 
 # The brightness levels a Lock takes, by option
 _BRIGHTNESS: Final = {
-    level.name.lower(): level
-    for level in (Brightness.DIM, Brightness.NORMAL, Brightness.BRIGHT)
-    if level.name is not None
+    level.name.lower(): level for level in Brightness if level is not Brightness.UNKNOWN
 }
 
 
@@ -48,7 +47,15 @@ def _delay_option(device: Device) -> str | None:
 
 
 def _set_delay(commands: CommandsApi, device: Device, option: str) -> Awaitable[None]:
-    """Send a delay with auto-lock as it is: while off, it stores the delay only."""
+    """Send a delay with auto-lock as it is: while off, it stores the delay only.
+
+    Refused while the cloud leaves auto-lock's state out: sending it as off could turn
+    off an auto-lock that is on.
+    """
+    if device.autolock_enabled is None:
+        raise HomeAssistantError(
+            translation_domain=DOMAIN, translation_key="autolock_state_unknown"
+        )
     return commands.set_autolock(
         device.device_id, device.autolock_enabled is True, int(option)
     )
@@ -57,7 +64,7 @@ def _set_delay(commands: CommandsApi, device: Device, option: str) -> Awaitable[
 def _brightness_option(device: Device) -> str | None:
     """Return the keypad brightness as an option, or None if the Lock didn't say."""
     level = device.brightness
-    if level is None or level is Brightness.UNKNOWN or level.name is None:
+    if level is None or level is Brightness.UNKNOWN:
         return None
     return level.name.lower()
 
@@ -138,4 +145,6 @@ class KwiksetSelect(KwiksetEntity, SelectEntity):
         await self.async_send_command(
             lambda _device_id: description.set_fn(commands, device, option)
         )
-        self.coordinator.async_set_device(description.apply_fn(device, option))
+        self.coordinator.async_apply_command(
+            device, description.apply_fn(device, option)
+        )

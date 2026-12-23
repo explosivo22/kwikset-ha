@@ -239,7 +239,10 @@
       "message": "Ett lås måste ha kvar minst en åtkomstkod. Lägg till en annan innan du tar bort den här."
     },
     "lock_status_refresh_skipped": {
-      "message": "Låsstatusen begärdes för mindre än {minutes} minuter sedan; försök igen senare"
+      "message": "Låsstatusen begärdes för mindre än {minutes} minuter sedan; försök igen senare."
+    },
+    "autolock_state_unknown": {
+      "message": "Låset har inte rapporterat om autolås är på, så fördröjningen skickades inte. Försök igen när det rapporterar."
     }
   },
   "services": {

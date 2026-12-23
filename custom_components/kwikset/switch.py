@@ -172,4 +172,4 @@ class KwiksetSwitch(KwiksetEntity, SwitchEntity):
         await self.async_send_command(
             lambda _device_id: description.set_fn(commands, device, on)
         )
-        self.coordinator.async_set_device(description.apply_fn(device, on))
+        self.coordinator.async_apply_command(device, description.apply_fn(device, on))

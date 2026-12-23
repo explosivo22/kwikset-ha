@@ -845,8 +845,8 @@ async def _async_set_autolock(call: ServiceCall) -> ServiceResponse:
         target.entry,
         coordinator.client.commands.set_autolock(target.device_id, enabled, delay),
     )
-    coordinator.async_set_device(
-        replace(device, autolock_enabled=enabled, autolock_delay=delay)
+    coordinator.async_apply_command(
+        device, replace(device, autolock_enabled=enabled, autolock_delay=delay)
     )
     # As 0.8 answered: the delay is 0 while auto-lock is off
     return {ATTR_ENABLED: enabled, ATTR_DELAY: delay if enabled else 0}

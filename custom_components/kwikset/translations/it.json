@@ -239,7 +239,10 @@
       "message": "Una serratura deve mantenere almeno un codice di accesso. Aggiungine un altro prima di eliminare questo."
     },
     "lock_status_refresh_skipped": {
-      "message": "Lo stato della serratura è stato richiesto meno di {minutes} minuti fa; riprova più tardi"
+      "message": "Lo stato della serratura è stato richiesto meno di {minutes} minuti fa; riprova più tardi."
+    },
+    "autolock_state_unknown": {
+      "message": "La serratura non ha indicato se il blocco automatico è attivo, quindi il ritardo non è stato inviato. Riprova quando lo indicherà."
     }
   },
   "services": {

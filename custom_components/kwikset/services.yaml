@@ -464,6 +464,7 @@ set_autolock:
         boolean:
     delay:
       required: false
+      default: "30"
       selector:
         select:
           translation_key: autolock_delay

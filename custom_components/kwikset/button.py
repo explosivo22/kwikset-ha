@@ -7,7 +7,7 @@ from aiokwikset.const import PROOF_OF_STATUS_INTERVAL
 from homeassistant.components.button import ButtonEntity, ButtonEntityDescription
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .const import DOMAIN
@@ -61,7 +61,8 @@ class KwiksetRefreshButton(KwiksetEntity, ButtonEntity):
             self.coordinator.client.commands.request_proof_of_status(self.device_id),
         )
         if not sent:
-            raise HomeAssistantError(
+            # Not a failure: the library sent nothing, and a later press will
+            raise ServiceValidationError(
                 translation_domain=DOMAIN,
                 translation_key="lock_status_refresh_skipped",
                 translation_placeholders={

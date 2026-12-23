@@ -239,7 +239,10 @@
       "message": "Una cerradura debe conservar al menos un código de acceso. Añade otro antes de eliminar este."
     },
     "lock_status_refresh_skipped": {
-      "message": "El estado de la cerradura se solicitó hace menos de {minutes} minutos; inténtalo más tarde"
+      "message": "El estado de la cerradura se solicitó hace menos de {minutes} minutos; inténtalo más tarde."
+    },
+    "autolock_state_unknown": {
+      "message": "La cerradura no informó si el bloqueo automático está activado, así que no se envió el retardo. Inténtalo de nuevo cuando lo informe."
     }
   },
   "services": {

@@ -256,3 +256,25 @@ async def test_refused_command(
     assert reauth_flows(hass, mock_config_entry) == (
         1 if key == "reauth_required" else 0
     )
+
+
+async def test_delay_refused_while_autolock_state_unknown(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, mock_client: AsyncMock
+) -> None:
+    """With auto-lock's state left out, choosing a delay sends nothing.
+
+    Sending it as off could turn off an auto-lock that is on.
+    """
+    home: HomeDevices = mock_client.homes.get_devices.return_value
+    lock = dataclasses.replace(home.locks[0], autolock_enabled=None, autolock_delay=30)
+    mock_client.homes.get_devices.return_value = dataclasses.replace(home, locks=[lock])
+    mock_config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    with pytest.raises(HomeAssistantError) as raised:
+        await _select(hass, DELAY, "60")
+
+    assert raised.value.translation_key == "autolock_state_unknown"
+    mock_client.commands.set_autolock.assert_not_awaited()
+    assert _state(hass, DELAY) == "30"

@@ -239,7 +239,10 @@
       "message": "Zamek musi zachować co najmniej jeden kod dostępu. Dodaj inny, zanim usuniesz ten."
     },
     "lock_status_refresh_skipped": {
-      "message": "Stan zamka był żądany mniej niż {minutes} minut temu; spróbuj ponownie później"
+      "message": "Stan zamka był żądany mniej niż {minutes} minut temu; spróbuj ponownie później."
+    },
+    "autolock_state_unknown": {
+      "message": "Zamek nie zgłosił, czy automatyczne blokowanie jest włączone, więc opóźnienie nie zostało wysłane. Spróbuj ponownie, gdy to zgłosi."
     }
   },
   "services": {

@@ -239,7 +239,10 @@
       "message": "門鎖必須保留至少一個存取碼。請先新增另一個再刪除此存取碼。"
     },
     "lock_status_refresh_skipped": {
-      "message": "門鎖狀態在 {minutes} 分鐘內已要求過，請稍後再試"
+      "message": "門鎖狀態在 {minutes} 分鐘內已要求過，請稍後再試。"
+    },
+    "autolock_state_unknown": {
+      "message": "門鎖未回報自動上鎖是否開啟，因此未傳送延遲。請在其回報後重試。"
     }
   },
   "services": {

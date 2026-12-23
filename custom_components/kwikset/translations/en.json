@@ -239,7 +239,10 @@
       "message": "A lock must keep at least one access code. Add another before deleting this one."
     },
     "lock_status_refresh_skipped": {
-      "message": "The lock status was requested less than {minutes} minutes ago; try again later"
+      "message": "The lock status was requested less than {minutes} minutes ago; try again later."
+    },
+    "autolock_state_unknown": {
+      "message": "The lock did not report whether auto-lock is on, so the delay was not sent. Try again once it reports."
     }
   },
   "services": {

@@ -17,7 +17,7 @@ from custom_components.kwikset.const import DOMAIN
 from homeassistant.components.button import DOMAIN as BUTTON_DOMAIN, SERVICE_PRESS
 from homeassistant.const import ATTR_ENTITY_ID, Platform
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 
 from .common import MOCK_DEVICE_ID, reauth_flows
@@ -81,7 +81,7 @@ async def test_skipped_press(hass: HomeAssistant, mock_client: AsyncMock) -> Non
     """A press inside the library's 15 minutes sends nothing, and says so."""
     mock_client.commands.request_proof_of_status.return_value = False
 
-    with pytest.raises(HomeAssistantError) as raised:
+    with pytest.raises(ServiceValidationError) as raised:
         await _press(hass)
 
     assert raised.value.translation_key == "lock_status_refresh_skipped"

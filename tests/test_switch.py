@@ -261,3 +261,27 @@ async def test_refused_command(
     assert reauth_flows(hass, init_integration) == (
         1 if key == "reauth_required" else 0
     )
+
+
+@pytest.mark.usefixtures("init_integration")
+async def test_live_update_during_a_command_is_kept(
+    hass: HomeAssistant, mock_client: AsyncMock, live_updates: LiveUpdates
+) -> None:
+    """A live update that lands while a command is out isn't undone by its change.
+
+    The switch shows only what it sent; the Lock status from the update stays.
+    """
+
+    async def _unlocked_meanwhile(device_id: str, on: bool) -> None:
+        live_updates.push(device_event(devicestatus="Unlocked"))
+
+    mock_client.commands.set_led.side_effect = _unlocked_meanwhile
+    with patch("custom_components.kwikset.PLATFORMS", [Platform.SWITCH, Platform.LOCK]):
+        await hass.config_entries.async_reload(
+            hass.config_entries.async_entries(DOMAIN)[0].entry_id
+        )
+        await hass.async_block_till_done()
+        await _call(hass, SERVICE_TURN_OFF, LED)
+
+    assert _state(hass, LED) == STATE_OFF
+    assert _state(hass, "lock.lock_1") == "unlocked"

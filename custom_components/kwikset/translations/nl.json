@@ -239,7 +239,10 @@
       "message": "Een slot moet minstens één toegangscode houden. Voeg er eerst een toe voordat je deze verwijdert."
     },
     "lock_status_refresh_skipped": {
-      "message": "De slotstatus is minder dan {minutes} minuten geleden opgevraagd; probeer het later opnieuw"
+      "message": "De slotstatus is minder dan {minutes} minuten geleden opgevraagd; probeer het later opnieuw."
+    },
+    "autolock_state_unknown": {
+      "message": "Het slot heeft niet gemeld of automatisch vergrendelen aan staat, dus de vertraging is niet verzonden. Probeer het opnieuw zodra het dit meldt."
     }
   },
   "services": {
