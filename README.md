@@ -143,6 +143,8 @@ Besides the standard `lock.*`, `switch.*`, `select.*` and `button.press` actions
 
 Kwikset never sends a PIN back, so the integration keeps its own **record** of each access code: slot, name, PIN, schedule and whether it is enabled. Codes created in the Kwikset app are recorded too, as soon as the lock reports them, but without their PIN. Each action takes the lock as `device_id`.
 
+The integration sees only the codes the Kwikset cloud knows about. Some locks also hold codes the cloud doesn't have, such as codes added at the keypad: the app shows these only after a Bluetooth sync (*Sync via Bluetooth to display Access Codes stored locally on the lock*). Home Assistant has no Bluetooth connection to the lock, so it can't show, count or change these codes, and their slots look free to it.
+
 | Action | Admin | Description |
 |---|---|---|
 | `kwikset.create_access_code` | admin | Stores a new code. Fields: `code` (4–8 digits, not starting with `999999`), `name` (2–14 characters; an emoji counts as two), `schedule_type`, optional `slot` (1–250; leave it out or give 0 for the lowest free slot), and the schedule fields below. Refuses a slot that already has a record, and a PIN that starts with the same 4 digits as one Home Assistant sent to the lock. Returns the slot. |
@@ -307,6 +309,7 @@ data:
 
 - **Cloud only.** Every command and update goes through the Kwikset cloud; there is no local or Bluetooth control. Without internet, or when the cloud is down, the locks can't be reached from Home Assistant.
 - **Unofficial API.** Kwikset may change it at any time.
+- **Codes stored only on the lock aren't seen.** The app reads them over Bluetooth; Home Assistant can't. They are missing from the **Access codes** sensor and `kwikset.list_access_codes`, and the lock may refuse a new code whose slot or PIN one of them already uses.
 - **PINs can't be read back.** The integration knows a PIN only if Home Assistant set it. Codes made in the app are listed and counted, but enabling or disabling one needs its PIN once. Codes changed in the app after Home Assistant recorded them keep the old details in the record.
 - **Access code rules are the lock's:** slots 1–250, names of 2–14 characters, PINs of 4–8 digits not starting with `999999` and not sharing their first 4 digits with another code, and at least one code on each lock. Only PINs Home Assistant sent can be checked; the lock may still refuse one that matches a code made in the app.
 - **Refresh lock status** works once per 15 minutes per lock; Kwikset sets that limit.
@@ -361,6 +364,10 @@ The actions that change locks, codes or users run only for Home Assistant admini
 ### An action says the code needs a start date, or a slot has no record
 
 A one-time 24-hour code needs `start_date`, including when enabling or disabling one 0.8 created. A slot with no record (a code made in the app before it was ever reported) needs `code` with enable or disable. Use `kwikset.list_access_codes` to see what is recorded.
+
+### An access code the app shows is missing in Home Assistant
+
+The code is stored only on the lock, and the app found it over a Bluetooth sync. Home Assistant reaches the lock only through the cloud, so it can't see that code (see [Known limitations](#known-limitations)). Manage it in the app, or delete it there and create it again with `kwikset.create_access_code`.
 
 ### Refresh lock status says "try again later"
 
