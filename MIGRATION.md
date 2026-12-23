@@ -14,17 +14,17 @@ Then update through HACS and restart Home Assistant.
 ### What carries over
 
 - **Each home's entry**, with its unique ID, options (`refresh_interval`) and devices.
-- **Every entity ID and unique ID.** Entity keys are unchanged, so nothing is renamed or recreated.
+- **Every entity ID and unique ID.** Entity keys are unchanged, so no entity is recreated and no entity ID changes. Some friendly names do (see [Breaking changes](#breaking-changes)).
 - **Lock event types** `locked`, `unlocked` and `jammed`.
 - **The actions and their fields**, except `delete_all_access_codes`, which is removed.
 - **Access code records** (with their PINs), moved to the new storage format. 0.8's slot-0 "pending" entries are dropped: they never named a real slot.
-- **Your sign-in**, for entries 0.4.0 or later created. The entry is migrated to version 7 and its tokens converted, so you don't sign in again.
+- **Your sign-in**, for any entry 0.4.0 or later has run (entry version 5 or 6) whose stored tokens are complete. The entry is migrated to version 7 and its tokens converted, so you don't sign in again.
 
 ### Who signs in again
 
 Home Assistant shows a repair asking you to sign in once, with MFA if your account uses it, when:
 
-- the entry dates from **0.3.x or older** (entry versions 1–4) and was never migrated since, or
+- the entry is still at **version 1–4**: created by 0.3.x or older and never run on 0.4.0 or later since, or
 - the entry's stored tokens are incomplete (no email, ID token, access token or refresh token), so they can't be converted.
 
 In both cases the old keys are removed, the migration finishes, and setup asks you to sign in. Nothing else about the entry changes.
@@ -46,6 +46,8 @@ In both cases the old keys are removed, the migration finishes, and setup asks y
 | **The lock event's method attribute is `method`**, no longer `event_type`. 0.8's `event_type` hid Home Assistant's own attribute, so `locked`/`unlocked` never showed there. `event_type` now holds `locked`, `unlocked` or `jammed`. | Read `method` for how the lock was used. |
 | **The Shared users sensor** (`home_user_count`) moves from one lock's device to a new device for the home. On a lock's device it went with that lock when the lock left the home. Its entity ID stays. | Update automations or dashboards that find it by device. |
 | **The `kwikset_new_device` event** is no longer fired. New locks are picked up from the home's device list without it. | Remove automations triggered by it. |
+| **Entity names** are in sentence case and follow the glossary: Home user count → **Shared users**, Access Code Count → **Access codes**, Auto Lock → **Auto-lock**, and Secure Screen, Lock Event and the Last Lock … sensors lose their capitals. Entity IDs stay. | Update anything that matches a friendly name, such as a template on `name`. |
+| **The lock event fires only for a lock, unlock or jam.** 0.8 fired `locked` for any history event it didn't recognise. | If an automation relied on that, trigger on the Last lock event sensor instead. |
 
 ### Deprecated: `kwikset.set_autolock`
 
@@ -60,16 +62,16 @@ The delay can be set while auto-lock is off; the lock keeps it. After moving eve
 
 ### Other changes you'll notice
 
-- **Polling is a backup to live updates:** every 15 minutes while live updates are connected, and at **Refresh interval** only while they reconnect. The option keeps its value and range (30–900 s).
+- **Live updates** now also carry the door position and the new settings, and the Shared users sensor follows changes to the home's sharing within seconds. Polling stays as in 0.8.0, and **Refresh interval** keeps its value and range (30–900 s).
 - **New entities**, on each lock: **Secure mode** switch and **Auto-lock delay** select (enabled), **Double-tap** switch, **Keypad brightness** select and **Refresh lock status** button (disabled until you enable them), and a **Door** sensor on locks that report a door position.
-- **The Connectivity sensor works.** 0.8 read a key the cloud never sent over polling, so it relied on live updates alone.
-- **New locks appear** as soon as the home's device list includes them, with no 5-minute wait. Locks removed from the home are removed from Home Assistant.
+- **The Connectivity sensor is read by polling too.** 0.8 read a key the cloud never sent over polling, so only live updates moved it.
+- **New locks appear** on the next refresh of the home's device list, with no 5-minute discovery timer.
 - **Setup and reauthentication** have one verification-code step, with a **Send a new code** option, in place of 0.8's choice of SMS or email.
 - **Errors are clearer:** a refused command fails at once with the lock's reason, and bad input is refused before anything is sent.
 
 ### Going back to 0.8.0
 
-Entries migrated to version 7 can't be read by 0.8.0. To go back, restore a backup taken before the upgrade, or delete the entry, install 0.8.0 and add the home again.
+0.8.0 can't read what 0.9.0 writes: entries at version 7, and the access code records in `config/.storage/kwikset_access_codes` at storage version 2. To go back, restore a backup taken before the upgrade. Otherwise delete each Kwikset entry, delete `config/.storage/kwikset_access_codes` (its records, PINs included, are lost), install 0.8.0, restart, and add each home again.
 
 ## 0.3.x → 0.4.0
 

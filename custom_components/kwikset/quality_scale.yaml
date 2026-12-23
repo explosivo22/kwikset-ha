@@ -128,7 +128,7 @@ rules:
     comment: README's Entities and Actions sections describe each entity and action.
   docs-troubleshooting:
     status: done
-    comment: README's Troubleshooting section covers each setup error, reauthentication, unavailable locks, refused actions, debug logs and diagnostics.
+    comment: README's Troubleshooting section covers each config flow error and abort, reauthentication, unavailable locks, refused actions, debug logs and diagnostics.
   docs-use-cases:
     status: done
     comment: README's Examples section: locking at night, who came in, jams and batteries, timed access codes and a visitor's weekend.

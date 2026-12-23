@@ -8,7 +8,7 @@
 
 <a href="https://www.buymeacoffee.com/Explosivo22" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-blue.png" alt="Buy Me A Coffee" style="height: 60px !important;width: 217px !important;" ></a>
 
-Brings the smart locks of a Kwikset or Weiser account into Home Assistant: lock and unlock them, see each lock's status within seconds of a change at the door, keep track of the battery, change the lock's settings, and manage access codes and the people a home is shared with. It talks to the Kwikset cloud through [aiokwikset](https://github.com/explosivo22/aiokwikset), the same service the official apps use.
+Brings the smart locks of a Kwikset or Weiser account into Home Assistant: lock and unlock them, see each lock's lock status within seconds of a change at the door, keep track of the battery, change the lock's settings, and manage access codes and the people a home is shared with. It talks to the Kwikset cloud through [aiokwikset](https://github.com/explosivo22/aiokwikset), the same service the official apps use.
 
 > **Upgrading from 0.8?** 0.9.0 is a rewrite. Entity IDs, automations and your sign-in carry over, but some things changed. Read [MIGRATION.md](MIGRATION.md) first.
 
@@ -31,7 +31,7 @@ Brings the smart locks of a Kwikset or Weiser account into Home Assistant: lock 
 
 - **Home Assistant 2026.12.3** or newer.
 - **A Kwikset or Weiser account** with at least one home in the app, created by you or shared with you. Locks that are not in a home don't appear. Weiser (Canada) accounts sign in with the same email and password as the Weiser app; there is no region or brand to choose.
-- **An admin account** for the actions that change locks, access codes or shared users (see [Actions](#actions)).
+- **A Home Assistant administrator user** to run the actions that change locks, access codes or shared users (see [Actions](#actions)).
 
 > Kwikset publishes no official API. The cloud can change without notice and break the integration until it is updated.
 
@@ -43,7 +43,7 @@ Any lock the Kwikset or Weiser app controls through the cloud: Wi-Fi locks direc
 - Kwikset Halo (Wi-Fi)
 - Kwikset Aura (Bluetooth, through a Wi-Fi bridge)
 
-Not every lock reports every feature. An entity for a feature a lock lacks is either not created (the door sensor) or shows `unknown`.
+Not every lock reports every feature. For a feature a lock doesn't report, the door sensor is not created, a switch shows off, and other entities show `unknown`.
 
 ## Installation
 
@@ -119,13 +119,13 @@ Entity IDs below assume a lock named "Front Door" and a home named "Home". An in
 | Secure mode | `switch.front_door_secure_mode` | yes | config | The lock's secure mode. |
 | Secure screen | `switch.front_door_secure_screen` | no | config | The lock's secure screen setting. |
 | Double-tap | `switch.front_door_double_tap` | no | config | The lock's double-tap setting. |
-| Auto-lock delay | `select.front_door_auto_lock_delay` | yes | config | 15 s, 30 s, 1, 3, 5, 10 or 25 minutes. Can be changed while auto-lock is off: the lock keeps the delay for when auto-lock is turned on. |
+| Auto-lock delay | `select.front_door_auto_lock_delay` | yes | config | 15 s, 30 s, 1, 3, 5, 10 or 25 minutes. Can be changed while auto-lock is off: the lock keeps the delay for when auto-lock is turned on. Refused if the lock hasn't reported whether auto-lock is on. |
 | Keypad brightness | `select.front_door_keypad_brightness` | no | config | Dim, normal or bright. |
 | Refresh lock status | `button.front_door_refresh_lock_status` | no | config | Asks the lock to report its status now. Kwikset allows this once per 15 minutes per lock; a press within that time is refused with a message saying so. |
 
 A switch whose setting the lock didn't report shows off, never on.
 
-When the cloud reports a lock offline, all its entities except Connectivity become unavailable, and commands to it are refused. They come back by themselves when it reconnects.
+When the cloud reports a lock offline, all its entities except Connectivity become unavailable, and Home Assistant skips commands to them. They come back by themselves when it reconnects.
 
 Entities that start disabled can be turned on under the entity's settings → **Enabled**.
 
@@ -145,7 +145,7 @@ Kwikset never sends a PIN back, so the integration keeps its own **record** of e
 
 | Action | Admin | Description |
 |---|---|---|
-| `kwikset.create_access_code` | admin | Stores a new code. Fields: `code` (4–8 digits, not starting with `999999`), `name` (2–14 characters), `schedule_type`, optional `slot` (1–250; leave it out or give 0 for the lowest free slot), and the schedule fields below. Refuses a slot that already has a record. Returns the slot. |
+| `kwikset.create_access_code` | admin | Stores a new code. Fields: `code` (4–8 digits, not starting with `999999`), `name` (2–14 characters; an emoji counts as two), `schedule_type`, optional `slot` (1–250; leave it out or give 0 for the lowest free slot), and the schedule fields below. Refuses a slot that already has a record. Returns the slot. |
 | `kwikset.edit_access_code` | admin | Replaces the PIN, name and schedule of the code in `slot`, and turns it on. |
 | `kwikset.enable_access_code` | admin | Turns on the code in `slot`, sending its recorded PIN, name and schedule unless the call gives them. A code with no PIN on record (one made in the app) needs `code`. |
 | `kwikset.disable_access_code` | admin | Turns off the code in `slot` without deleting it; same fields as enable. |
@@ -193,7 +193,7 @@ actions:
 
 ### Errors
 
-Bad input (a missing schedule date, a name that is too long, a slot with no record, a refresh pressed too soon) is refused with a message before anything is sent. A command the cloud or the lock refuses fails with the reason it gave. Nothing is retried, since a command that may have reached the lock must not be sent twice.
+Bad input or a request the integration can't send (a missing schedule date, a name that is too long, a slot with no record, a refresh pressed too soon, a delay for a lock that hasn't reported its auto-lock state) is refused with a message before anything is sent. A command the cloud or the lock refuses fails with the reason it gave. Nothing is retried, since a command that may have reached the lock must not be sent twice.
 
 ## How data updates
 
@@ -201,7 +201,7 @@ The integration is **push first, polling as backup**.
 
 - **Live updates.** The integration keeps a live connection to the Kwikset cloud. A lock or unlock at the door, on the keypad or in the app shows in Home Assistant within seconds, and so do changes to the lock's settings, battery level, door position and connectivity. So do changes to who the home is shared with.
 - **Polling as backup.** While live updates are connected, the integration also polls every 15 minutes, to catch anything missed. While they are reconnecting, it polls at your **Refresh interval** (default 30 s), and it refreshes once as soon as they are back.
-- **Lock history** (the lock event entity and the last lock sensors) is read at startup, on each poll, and shortly after a live update changes a lock's status. It holds the latest 10 events.
+- **Lock history** (the lock event entity and the last lock sensors) is read at startup, on each poll, and shortly after a live update changes a lock's lock status. It holds the latest 10 events.
 - **Commands.** After lock or unlock, the lock shows the expected status at once. If no live update confirms it within 30 seconds, the integration asks the cloud once more.
 - **New and removed locks.** A lock added to the home in the app appears with its entities without a restart. A lock removed from the home is removed from Home Assistant; one that lingers can be deleted from its device page.
 - **Sign-in.** Tokens renew by themselves. If Kwikset refuses them, Home Assistant asks you to sign in again.
@@ -308,7 +308,7 @@ data:
 - **PINs can't be read back.** The integration knows a PIN only if Home Assistant set it. Codes made in the app are listed and counted, but enabling or disabling one needs its PIN once. Codes changed in the app after Home Assistant recorded them keep the old details in the record.
 - **Access code rules are the lock's:** slots 1–250, names of 2–14 characters, PINs of 4–8 digits not starting with `999999`, and at least one code on each lock.
 - **Refresh lock status** works once per 15 minutes per lock; Kwikset sets that limit.
-- **Auto-lock delay** may show `unknown` while auto-lock is off on a lock that never had a delay set. Turning auto-lock on sets 30 s.
+- **Auto-lock delay** may show `unknown` while auto-lock is off on a lock that never had a delay set; turning auto-lock on sets 30 s. It can't be changed while the lock hasn't reported whether auto-lock is on.
 - **Door sensor** exists only for locks that report a door position.
 - **One home per entry.** Add the integration once for each home.
 - **Garage doors** in the Kwikset app are not supported.
@@ -327,6 +327,18 @@ Sign in to the Kwikset (or Weiser) app with the same details to confirm them, an
 ### The verification code is refused
 
 Codes expire quickly. Enter the latest one, or tick **Send a new code**.
+
+### "The Kwikset cloud returned an unexpected error"
+
+The cloud answered with something the integration didn't expect. Try again later; if it persists, turn on debug logging (below) and open an issue.
+
+### "This home is already added"
+
+The home you chose already has an entry. Use that entry, or its **Reconfigure** to change the account.
+
+### "This account has no access to the home of this entry"
+
+During reauthentication or reconfigure you signed in with an account the home isn't shared with. Sign in with the owner's account or one the home is shared with.
 
 ### "Every home in this account is already added"
 
