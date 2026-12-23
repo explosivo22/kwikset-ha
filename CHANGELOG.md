@@ -16,7 +16,7 @@ A ground-up rewrite on aiokwikset 0.9. Upgrade in place: entity IDs, automations
 - **`kwikset.delete_all_access_codes` removed.** It always failed: a lock must keep at least one access code.
 - **Admin only:** the actions that change a lock, its access codes or the home's shared users (`create_access_code`, `edit_access_code`, `enable_access_code`, `disable_access_code`, `delete_access_code`, `invite_user`, `update_user`, `delete_user`, `set_autolock`) run only for a Home Assistant administrator.
 - **Slots are 1–250.** Edit, enable, disable and delete refuse slot 0, and every action refuses slots above 250. `create_access_code` still reads 0 as the lowest free slot.
-- **Access code names** must be 2–14 characters, and a new PIN may not start with `999999`.
+- **Access code names** must be 2–14 characters, and a new PIN may not start with `999999` or with the same 4 digits as a PIN Home Assistant already sent to that lock.
 - **One-time 24-hour codes need `start_date`**, also when enabling or disabling one 0.8 created.
 - **`create_access_code` refuses a slot that already has a record.** Use `edit_access_code` for it.
 - **Enabling or disabling a slot with no record**, with its code given, now records it, so the Access codes sensor counts it.

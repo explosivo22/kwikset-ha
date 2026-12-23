@@ -243,6 +243,9 @@
     },
     "autolock_state_unknown": {
       "message": "Het slot heeft niet gemeld of automatisch vergrendelen aan staat, dus de vertraging is niet verzonden. Probeer het opnieuw zodra het dit meldt."
+    },
+    "access_code_too_similar": {
+      "message": "Deze pincode is gelijk aan de toegangscode in positie {slot} of begint met dezelfde 4 cijfers. Kies een andere pincode."
     }
   },
   "services": {

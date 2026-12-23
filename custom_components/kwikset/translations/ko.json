@@ -243,6 +243,9 @@
     },
     "autolock_state_unknown": {
       "message": "잠금장치가 자동 잠금 사용 여부를 보고하지 않아 지연을 보내지 않았습니다. 보고된 후 다시 시도하세요."
+    },
+    "access_code_too_similar": {
+      "message": "이 PIN은 슬롯 {slot}의 출입 코드와 같거나 처음 4자리가 같습니다. 다른 PIN을 선택하세요."
     }
   },
   "services": {

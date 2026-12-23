@@ -243,6 +243,9 @@
     },
     "autolock_state_unknown": {
       "message": "オートロックが有効かどうかをロックが報告していないため、遅延は送信されませんでした。報告後にもう一度お試しください。"
+    },
+    "access_code_too_similar": {
+      "message": "この PIN はスロット {slot} のアクセスコードと同じか、最初の 4 桁が同じです。別の PIN を選んでください。"
     }
   },
   "services": {

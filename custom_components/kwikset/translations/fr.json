@@ -243,6 +243,9 @@
     },
     "autolock_state_unknown": {
       "message": "La serrure n'a pas indiqué si le verrouillage automatique est activé, le délai n'a donc pas été envoyé. Réessayez quand elle l'indiquera."
+    },
+    "access_code_too_similar": {
+      "message": "Ce code PIN est identique au code d'accès de l'emplacement {slot} ou commence par les mêmes 4 chiffres. Choisissez un autre code PIN."
     }
   },
   "services": {

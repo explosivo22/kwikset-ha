@@ -484,6 +484,32 @@ async def test_only_a_create_answer_moves_a_code(
     assert [code["slot"] for code in await _list(hass)] == [5]
 
 
+@pytest.mark.parametrize("code", ["1234", "12345678"], ids=["same", "same_start"])
+async def test_create_refuses_a_pin_like_a_recorded_one(
+    hass: HomeAssistant, access_code_answers: AsyncMock, code: str
+) -> None:
+    """A PIN equal to a recorded one, or sharing its first 4 digits, is refused."""
+    await _create(hass, slot=3)
+    with pytest.raises(ServiceValidationError) as err:
+        await _create(hass, code=code)
+    assert err.value.translation_key == "access_code_too_similar"
+    assert err.value.translation_placeholders == {"slot": "3"}
+    assert access_code_answers.create.await_count == 1
+
+
+async def test_create_allows_a_pin_unlike_the_recorded_ones(
+    hass: HomeAssistant, live_updates: LiveUpdates
+) -> None:
+    """A PIN that differs in its first 4 digits is sent; app codes have no PIN to match."""
+    _found_in_app(live_updates, 7)
+    await hass.async_block_till_done()
+    await _create(hass, slot=3)
+
+    await _create(hass, code="1235")
+
+    assert [code["slot"] for code in await _list(hass)] == [1, 3, 7]
+
+
 async def test_create_refuses_a_recorded_slot(
     hass: HomeAssistant, access_code_answers: AsyncMock
 ) -> None:

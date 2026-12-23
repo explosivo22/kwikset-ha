@@ -243,6 +243,9 @@
     },
     "autolock_state_unknown": {
       "message": "Zamek nie zgłosił, czy automatyczne blokowanie jest włączone, więc opóźnienie nie zostało wysłane. Spróbuj ponownie, gdy to zgłosi."
+    },
+    "access_code_too_similar": {
+      "message": "Ten PIN jest taki sam jak kod dostępu w miejscu {slot} lub zaczyna się od tych samych 4 cyfr. Wybierz inny PIN."
     }
   },
   "services": {

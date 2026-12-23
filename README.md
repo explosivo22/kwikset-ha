@@ -145,7 +145,7 @@ Kwikset never sends a PIN back, so the integration keeps its own **record** of e
 
 | Action | Admin | Description |
 |---|---|---|
-| `kwikset.create_access_code` | admin | Stores a new code. Fields: `code` (4–8 digits, not starting with `999999`), `name` (2–14 characters; an emoji counts as two), `schedule_type`, optional `slot` (1–250; leave it out or give 0 for the lowest free slot), and the schedule fields below. Refuses a slot that already has a record. Returns the slot. |
+| `kwikset.create_access_code` | admin | Stores a new code. Fields: `code` (4–8 digits, not starting with `999999`), `name` (2–14 characters; an emoji counts as two), `schedule_type`, optional `slot` (1–250; leave it out or give 0 for the lowest free slot), and the schedule fields below. Refuses a slot that already has a record, and a PIN that starts with the same 4 digits as one Home Assistant sent to the lock. Returns the slot. |
 | `kwikset.edit_access_code` | admin | Replaces the PIN, name and schedule of the code in `slot`, and turns it on. |
 | `kwikset.enable_access_code` | admin | Turns on the code in `slot`, sending its recorded PIN, name and schedule unless the call gives them. A code with no PIN on record (one made in the app) needs `code`. |
 | `kwikset.disable_access_code` | admin | Turns off the code in `slot` without deleting it; same fields as enable. |
@@ -308,7 +308,7 @@ data:
 - **Cloud only.** Every command and update goes through the Kwikset cloud; there is no local or Bluetooth control. Without internet, or when the cloud is down, the locks can't be reached from Home Assistant.
 - **Unofficial API.** Kwikset may change it at any time.
 - **PINs can't be read back.** The integration knows a PIN only if Home Assistant set it. Codes made in the app are listed and counted, but enabling or disabling one needs its PIN once. Codes changed in the app after Home Assistant recorded them keep the old details in the record.
-- **Access code rules are the lock's:** slots 1–250, names of 2–14 characters, PINs of 4–8 digits not starting with `999999`, and at least one code on each lock.
+- **Access code rules are the lock's:** slots 1–250, names of 2–14 characters, PINs of 4–8 digits not starting with `999999` and not sharing their first 4 digits with another code, and at least one code on each lock. Only PINs Home Assistant sent can be checked; the lock may still refuse one that matches a code made in the app.
 - **Refresh lock status** works once per 15 minutes per lock; Kwikset sets that limit.
 - **Auto-lock delay** may show `unknown` while auto-lock is off on a lock that never had a delay set; turning auto-lock on sets 30 s. It can't be changed while the lock hasn't reported whether auto-lock is on.
 - **Door sensor** exists only for locks that report a door position.

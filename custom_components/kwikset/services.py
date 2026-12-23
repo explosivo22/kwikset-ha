@@ -396,6 +396,22 @@ def _response(result: AccessCodeResult, record: AccessCodeRecord) -> ServiceResp
     return {"token": result.token, "slot": record.slot, "name": record.name}
 
 
+def _check_pin_allowed(code: str, records: Mapping[int, AccessCodeRecord]) -> None:
+    """Refuse a new PIN that starts with the same 4 digits as one on record.
+
+    The app refuses a new code equal to another on the Lock, or sharing its first 4
+    digits (``isAccessCodeAllowed``); every PIN has at least 4, so comparing them
+    covers both. Only the PINs Home Assistant sent are known.
+    """
+    for slot, record in records.items():
+        if record.code is not None and record.code[:4] == code[:4]:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="access_code_too_similar",
+                translation_placeholders={"slot": str(slot)},
+            )
+
+
 async def _async_create_access_code(call: ServiceCall) -> ServiceResponse:
     """Store a new code in the given Slot, or the lowest free one."""
     hass, data = call.hass, call.data
@@ -419,6 +435,7 @@ async def _async_create_access_code(call: ServiceCall) -> ServiceResponse:
                 translation_key="slot_occupied",
                 translation_placeholders={"slot": str(slot)},
             )
+        _check_pin_allowed(data[ATTR_CODE], target.records)
         result = await async_run_command(
             hass,
             target.entry,

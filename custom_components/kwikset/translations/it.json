@@ -243,6 +243,9 @@
     },
     "autolock_state_unknown": {
       "message": "La serratura non ha indicato se il blocco automatico è attivo, quindi il ritardo non è stato inviato. Riprova quando lo indicherà."
+    },
+    "access_code_too_similar": {
+      "message": "Questo PIN è uguale al codice di accesso nella posizione {slot} o inizia con le stesse 4 cifre. Scegli un altro PIN."
     }
   },
   "services": {
