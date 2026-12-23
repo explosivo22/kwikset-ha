@@ -193,7 +193,7 @@ actions:
 
 ### Errors
 
-Bad input or a request the integration can't send (a missing schedule date, a name that is too long, a slot with no record, a refresh pressed too soon, a delay for a lock that hasn't reported its auto-lock state) is refused with a message before anything is sent. A command the cloud or the lock refuses fails with the reason it gave. Nothing is retried, since a command that may have reached the lock must not be sent twice.
+Bad input or a request the integration can't send (a missing schedule date, a name that is too long, a slot with no record, a refresh pressed too soon, a delay for a lock that hasn't reported whether auto-lock is on) is refused with a message before anything is sent. A command the cloud or the lock refuses fails with the reason it gave. Nothing is retried, since a command that may have reached the lock must not be sent twice.
 
 ## How data updates
 
