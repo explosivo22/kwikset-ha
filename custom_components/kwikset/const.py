@@ -6,6 +6,9 @@ from aiokwikset import AutoLockDelay
 
 DOMAIN: Final = "kwikset"
 
+# Names Home Assistant in the source of lock commands; aiokwikset sends 8 characters
+CLIENT_DEVICE_NAME: Final = "HomeAsst"
+
 # Config entry data keys. The Home ID key keeps its 0.8 name, so entries carry over.
 CONF_HOME_ID: Final = "conf_home_id"
 CONF_TOKENS: Final = "tokens"

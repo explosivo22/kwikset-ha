@@ -25,7 +25,7 @@ from homeassistant.util.hass_dict import HassKey
 
 from .access_codes import AccessCodeStore
 from .config_flow import KwiksetConfigFlow
-from .const import CONF_HOME_ID, CONF_TOKENS, DOMAIN
+from .const import CLIENT_DEVICE_NAME, CONF_HOME_ID, CONF_TOKENS, DOMAIN
 from .coordinator import (
     KwiksetConfigEntry,
     KwiksetCoordinator,
@@ -92,7 +92,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: KwiksetConfigEntry) -> N
 
     session = async_get_clientsession(hass)
     auth = KwiksetAuth(session, tokens=tokens, on_tokens=_async_store_tokens)
-    client = KwiksetClient(auth, session)
+    client = KwiksetClient(auth, session, client_device_name=CLIENT_DEVICE_NAME)
 
     async def _async_close() -> None:
         """Close the client, then the auth it sends requests with."""

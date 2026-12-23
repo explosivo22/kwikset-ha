@@ -49,6 +49,7 @@ A ground-up rewrite on aiokwikset 0.9. Upgrade in place: entity IDs, automations
 - **aiokwikset 0.9.0**: one sign-in with tokens it refreshes itself, typed models and one live-update connection.
 - **Lock status after a command** shows the expected status at once, confirmed by a live update or, after 30 seconds, by one refresh.
 - **New and removed locks** follow the home's device list on every refresh, without the 5-minute discovery timer.
+- **Lock commands name Home Assistant**: they tell Kwikset they come from `HomeAsst`, in place of the library's `apikwik`.
 - **Commands are never retried**, since one that may have reached the lock must not be sent twice. A refused command fails at once with the reason the cloud gave.
 - **Setup and reauthentication** have one verification-code step with a "Send a new code" option, in place of the SMS or email choice.
 - **Live updates** now also carry the door position and the new settings. Polling stays the backup it was in 0.8: every 15 minutes while live updates are connected, at the refresh interval while they reconnect.

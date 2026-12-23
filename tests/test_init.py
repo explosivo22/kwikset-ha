@@ -63,7 +63,9 @@ async def test_setup_and_unload_entry(
     session = async_get_clientsession(hass)
     assert auth_class.call_args.args == (session,)
     assert auth_class.call_args.kwargs["tokens"] == MOCK_TOKENS
-    client_class.assert_called_once_with(mock_auth, session)
+    client_class.assert_called_once_with(
+        mock_auth, session, client_device_name="HomeAsst"
+    )
     mock_client.homes.get_user.assert_awaited_once_with()
     runtime_data = mock_config_entry.runtime_data
     assert isinstance(runtime_data, KwiksetRuntimeData)

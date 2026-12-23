@@ -43,6 +43,7 @@ from homeassistant.helpers.selector import (
 )
 
 from .const import (
+    CLIENT_DEVICE_NAME,
     CONF_HOME_ID,
     CONF_REFRESH_INTERVAL,
     CONF_TOKENS,
@@ -250,7 +251,11 @@ class KwiksetConfigFlow(ConfigFlow, domain=DOMAIN):
         If they can't be listed, the sign-in form shows why: the tokens may be fine,
         but signing in again is the only retry a form offers.
         """
-        client = KwiksetClient(self._auth, async_get_clientsession(self.hass))
+        client = KwiksetClient(
+            self._auth,
+            async_get_clientsession(self.hass),
+            client_device_name=CLIENT_DEVICE_NAME,
+        )
         try:
             homes = await client.homes.list()
         except KwiksetError as err:
