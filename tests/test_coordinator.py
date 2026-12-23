@@ -1,7 +1,8 @@
 """Tests for the Home coordinator: first refresh, live updates, polling and devices."""
 
+import asyncio
 import dataclasses
-from datetime import timedelta
+from datetime import datetime, timedelta
 from unittest.mock import AsyncMock
 
 from aiokwikset import (
@@ -68,6 +69,16 @@ async def _advance(
     freezer.tick(delta)
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
+
+
+def _last_reported(hass: HomeAssistant) -> datetime:
+    """Return when the lock entity's state was last written.
+
+    The time itself: HA moves it on the same state object when a write changes nothing.
+    """
+    state = hass.states.get(LOCK_ENTITY)
+    assert state is not None
+    return state.last_reported
 
 
 @pytest.mark.parametrize(
@@ -167,18 +178,16 @@ async def test_live_update_changes_state_without_a_poll(
 
 @pytest.mark.usefixtures("init_integration")
 async def test_live_update_without_a_change_writes_nothing(
-    hass: HomeAssistant, live_updates: LiveUpdates
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, live_updates: LiveUpdates
 ) -> None:
     """An update that repeats what the Lock already reports leaves its state alone."""
-    before = hass.states.get(LOCK_ENTITY)
+    reported = _last_reported(hass)
+    freezer.tick(timedelta(seconds=1))
 
     live_updates.push(device_event(devicestatus="Locked", batterypercentage=None))
     await hass.async_block_till_done()
 
-    after = hass.states.get(LOCK_ENTITY)
-    assert before is not None
-    assert after is not None
-    assert after.last_reported == before.last_reported
+    assert _last_reported(hass) == reported
 
 
 async def test_live_lock_status_change_reads_history_once(
@@ -200,6 +209,38 @@ async def test_live_lock_status_change_reads_history_once(
 
     await _advance(hass, freezer, timedelta(seconds=HISTORY_COOLDOWN + 1))
     assert mock_client.history.get.await_count == 2
+
+
+async def test_live_history_read_after_a_poll_stored_it_writes_nothing(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    init_integration: MockConfigEntry,
+    mock_client: AsyncMock,
+    live_updates: LiveUpdates,
+) -> None:
+    """History a poll already stored while the live read was out changes nothing."""
+    newer = load_model(HistoryPage, "history_v4.json")
+    newer = dataclasses.replace(newer, events=newer.events[1:])
+    release = asyncio.Event()
+
+    async def _read(device_id: str, *, top: int) -> HistoryPage:
+        if mock_client.history.get.await_count == 2:
+            # The live read waits; the poll's read returns at once
+            await release.wait()
+        return newer
+
+    mock_client.history.get.side_effect = _read
+    live_updates.push(device_event(devicestatus="Unlocked"))
+    await _advance(hass, freezer, timedelta(seconds=HISTORY_COOLDOWN + 1))
+    await _advance(hass, freezer, CONNECTED_INTERVAL)
+    assert mock_client.history.get.await_count == 3
+    reported = _last_reported(hass)
+
+    freezer.tick(timedelta(seconds=1))
+    release.set()
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    assert _last_reported(hass) == reported
 
 
 async def test_live_history_read_refused_starts_reauth(

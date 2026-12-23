@@ -253,10 +253,16 @@ class AccessCodeStore:
     def codes_on_lock(self, device_id: str, slot: int) -> int:
         """Return how many codes the Lock holds, counting ``slot`` as one of them.
 
-        Deleting ``slot`` means the Lock holds a code there, recorded or not.
+        Deleting ``slot`` means the Lock holds a code there, recorded or not. A create
+        still waiting for the Lock's answer isn't counted otherwise, as the app counts:
+        the Lock may never store it.
         """
-        taken = self._records.get(device_id, {})
-        return len(taken) + (slot not in taken)
+        stored = {
+            held
+            for held, record in self._records.get(device_id, {}).items()
+            if record.sync_token is None
+        }
+        return len(stored) + (slot not in stored)
 
     async def async_save_record(
         self, device_id: str, record: AccessCodeRecord
@@ -320,6 +326,27 @@ class AccessCodeStore:
         del self._records[device_id][record.slot]
         self._place(device_id, record, slot, vacated=record.slot)
         # Written at once: the Lock never sends its answer again
+        self._store.async_delay_save(self._data, 0)
+        return True
+
+    @callback
+    def async_create_failed(self, device_id: str, sync_token: str) -> bool:
+        """Drop the record of a create the Lock failed to apply; return if one was held.
+
+        Written at once, as an answered create is.
+        """
+        records = self._records.get(device_id, {})
+        slot = next(
+            (
+                held
+                for held, record in records.items()
+                if record.sync_token == sync_token
+            ),
+            None,
+        )
+        if slot is None:
+            return False
+        del records[slot]
         self._store.async_delay_save(self._data, 0)
         return True
 

@@ -41,6 +41,7 @@ A ground-up rewrite on aiokwikset 0.9. Upgrade in place: entity IDs, automations
 - **Refresh lock status** button (disabled by default), which asks the lock to report now; Kwikset allows it once per 15 minutes per lock.
 - **A device for each home**, holding the Shared users sensor, which now updates within seconds of a change to who the home is shared with.
 - **Codes created in the Kwikset app** are recorded as soon as the lock reports them, and a code the lock stores in another slot than the one asked for is followed there.
+- **Access codes the lock fails to store or delete** are noticed: the lock's failure report logs a warning, a code it never stored is no longer counted, and a code it failed to delete is recorded again.
 
 ### Changed
 
@@ -57,6 +58,7 @@ A ground-up rewrite on aiokwikset 0.9. Upgrade in place: entity IDs, automations
 - **Connectivity sensor**: 0.8 read a key the cloud never sent over polling, so only live updates moved it; polling now reads it too.
 - **The lock event's type**: `locked`, `unlocked` and `jammed` now show in the event type attribute, which 0.8's method attribute hid.
 - **The Shared users sensor** no longer leaves with a lock that leaves the home.
+- **Deleting an access code** no longer counts codes the lock hasn't confirmed yet, so the lock's last stored code can't be deleted while a new one is still being sent.
 
 ### Removed
 

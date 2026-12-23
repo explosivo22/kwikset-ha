@@ -758,12 +758,21 @@ async def test_disable_refused_by_the_cloud_keeps_the_record(
     assert (await _list(hass))[0]["enabled"] is True
 
 
+async def _create_stored(
+    hass: HomeAssistant, live_updates: LiveUpdates, slot: int, **data: Any
+) -> None:
+    """Create a code in ``slot`` and report that the Lock stored it there."""
+    await _create(hass, slot=slot, **data)
+    _answer(live_updates, token=TOKEN, slot=slot)
+    await hass.async_block_till_done()
+
+
 async def test_delete_passes_the_count_and_drops_the_record(
-    hass: HomeAssistant, access_code_answers: AsyncMock
+    hass: HomeAssistant, live_updates: LiveUpdates, access_code_answers: AsyncMock
 ) -> None:
     """Delete tells the library how many codes the Lock holds, then drops the record."""
-    await _create(hass, slot=1)
-    await _create(hass, slot=2, code="5678")
+    await _create_stored(hass, live_updates, 1)
+    await _create_stored(hass, live_updates, 2, code="5678")
 
     response = await _call(hass, "delete_access_code", {"slot": 2})
 
@@ -789,14 +798,115 @@ async def test_deleting_the_last_code_is_refused(
 
 
 async def test_delete_of_an_unrecorded_slot_counts_it(
-    hass: HomeAssistant, access_code_answers: AsyncMock
+    hass: HomeAssistant, live_updates: LiveUpdates, access_code_answers: AsyncMock
 ) -> None:
     """A Slot with no record still holds a code on the Lock, so it is counted."""
-    await _create(hass, slot=1)
+    await _create_stored(hass, live_updates, 1)
     await _call(hass, "delete_access_code", {"slot": 8})
     access_code_answers.delete.assert_awaited_once_with(
         MOCK_DEVICE_ID, 8, codes_on_lock=2
     )
+
+
+async def test_delete_does_not_count_a_create_still_waiting(
+    hass: HomeAssistant, live_updates: LiveUpdates, access_code_answers: AsyncMock
+) -> None:
+    """A create the Lock hasn't answered may never be stored, so it isn't counted.
+
+    The Lock's one stored code then can't be deleted, as in the app.
+    """
+    await _create_stored(hass, live_updates, 1)
+    await _create(hass, slot=2, code="5678")
+
+    with pytest.raises(ServiceValidationError) as err:
+        await _call(hass, "delete_access_code", {"slot": 1})
+
+    assert err.value.translation_key == "cannot_delete_last_access_code"
+    access_code_answers.delete.assert_awaited_once_with(
+        MOCK_DEVICE_ID, 1, codes_on_lock=1
+    )
+
+
+def _failed(live_updates: LiveUpdates, answer: str) -> None:
+    """Report that the Lock failed to apply a message, as it did live.
+
+    Its answer repeats the message's sync token and bytes, with no status.
+    """
+    live_updates.push(
+        device_event(
+            operationtype="SyncAccessCode",
+            issyncsuccess="false",
+            failurereason="TIMEOUT",
+            lockmqresponse=answer,
+        )
+    )
+
+
+async def test_failed_create_drops_its_record(
+    hass: HomeAssistant, live_updates: LiveUpdates, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A create the Lock failed to store is no code: its record and count go."""
+    await _create(hass, slot=5)
+
+    _failed(live_updates, f"{TOKEN},0001050102")
+    await hass.async_block_till_done()
+
+    assert await _list(hass) == []
+    state = hass.states.get(ACCESS_CODES)
+    assert state is not None
+    assert state.state == "0"
+    assert "did not store an Access code it was sent (TIMEOUT)" in caplog.text
+    # The Slot is free again
+    assert (await _create(hass)) == {"token": TOKEN, "slot": 1, "name": "Guest"}
+
+
+async def test_failed_delete_records_the_code_again(
+    hass: HomeAssistant,
+    live_updates: LiveUpdates,
+    access_code_answers: AsyncMock,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """After a delete the Lock failed to apply, its code is still there and counted."""
+    await _create_stored(hass, live_updates, 1)
+    await _create_stored(hass, live_updates, 30, code="5678")
+    await _call(hass, "delete_access_code", {"slot": 30})
+    assert [code["slot"] for code in await _list(hass)] == [1]
+
+    # As captured live: the delete's message 05 01 1E, for Slot 30
+    _failed(live_updates, "REDACTED-TOKEN-2,05011E")
+    await hass.async_block_till_done()
+
+    assert [(code["slot"], code["source"]) for code in await _list(hass)] == [
+        (1, "ha"),
+        (30, "device"),
+    ]
+    assert "did not delete the Access code in Slot 30 (TIMEOUT)" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        f"{TOKEN},0001050102",  # a sync token no record holds, such as an edit's
+        "80653173,051E",  # 0.8's delete, from another client
+        "",  # no answer at all
+        "someone-elses-token,05zz1E",  # a message that isn't hex
+    ],
+    ids=["unknown_token", "old_delete", "empty", "not_hex"],
+)
+async def test_other_failed_sync_changes_no_record(
+    hass: HomeAssistant,
+    live_updates: LiveUpdates,
+    caplog: pytest.LogCaptureFixture,
+    answer: str,
+) -> None:
+    """A failure the records can't be matched to is logged and changes nothing."""
+    await _create_stored(hass, live_updates, 1)
+
+    _failed(live_updates, answer)
+    await hass.async_block_till_done()
+
+    assert [code["slot"] for code in await _list(hass)] == [1]
+    assert "did not apply an Access code change (TIMEOUT)" in caplog.text
 
 
 async def test_delete_refused_by_the_cloud_keeps_the_record(

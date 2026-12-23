@@ -142,23 +142,64 @@ def _update_error(err: KwiksetError) -> HomeAssistantError:
 
 
 def _found_slot(event: DeviceEvent) -> int | None:
-    """Return the Slot a sync event reports a code in, or None.
+    """Return the Slot a successful sync event reports a code in, or None.
 
-    A sync that failed stored nothing, and the Lock's answer to a delete names the
-    Slot it just emptied.
+    The Lock's answer to a delete names the Slot it just emptied.
     """
     crc = event.single_access_code_crc
     response = event.lock_mq_response
-    if (
-        crc is None
-        or event.sync_succeeded is False
-        or (
-            response is not None
-            and response.command is MqttCommandType.DELETE_ACCESS_CODE
-        )
+    if crc is None or (
+        response is not None and response.command is MqttCommandType.DELETE_ACCESS_CODE
     ):
         return None
     return crc.slot
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _FailedSync:
+    """A message the Lock reported it failed to apply."""
+
+    sync_token: str
+    """The message's sync token; empty if the Lock's answer named none."""
+    message: bytes
+    """The message as sent, which the Lock's answer repeats."""
+    reason: str
+    """Why it failed, as the cloud says, such as ``TIMEOUT``."""
+
+    @property
+    def deleted_slot(self) -> int | None:
+        """Return the Slot a failed delete was for, or None if it wasn't a delete.
+
+        A delete's message is the TLV8 record ``05 01 <slot>``.
+        """
+        if len(self.message) == _DELETE_SIZE and self.message[:2] == _DELETE_RECORD:
+            return self.message[2]
+        return None
+
+
+# The record type and length that start a delete's message
+_DELETE_RECORD: Final = bytes((0x05, 0x01))
+_DELETE_SIZE: Final = 3
+
+
+def _failed_sync(event: DeviceEvent) -> _FailedSync | None:
+    """Return the message a sync event reports failed, or None if it reports no failure.
+
+    The Lock answers a failed message with ``<sync token>,<message hex>`` and no
+    status, which the library (as the app) reads as malformed, keeping no sync token.
+    So the answer is read from the event's raw text here.
+    """
+    if event.sync_succeeded is not False:
+        return None
+    answer = event.raw.get("lockmqresponse")
+    token, _, rest = answer.partition(",") if isinstance(answer, str) else ("", "", "")
+    try:
+        message = bytes.fromhex(rest.partition(",")[0])
+    except ValueError:
+        message = b""
+    return _FailedSync(
+        sync_token=token, message=message, reason=event.failure_reason or "unknown"
+    )
 
 
 def _reconnecting_interval(entry: ConfigEntry) -> timedelta:
@@ -393,18 +434,20 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
         if event.operation is DeviceOperation.REMOVE_DEVICE:
             self._async_refresh_in_background()
             return
-        # The Lock's answer to a create names the Slot it stored the code in. Placed
-        # first, so a CRC in the same event finds that Slot taken
-        moved = (
-            (response := event.lock_mq_response) is not None
-            and event.sync_succeeded is not False
-            and self._async_slot_reported(event.device_id, response)
-        )
-        # A code created in the app arrives as the Slot the Lock reports for it
-        found = (
-            slot := _found_slot(event)
-        ) is not None and self.access_codes.async_discover(event.device_id, slot)
-        if moved or found:
+        if (failed := _failed_sync(event)) is not None:
+            codes_changed = self._async_sync_failed(lock.device, failed)
+        else:
+            # The Lock's answer to a create names the Slot it stored the code in.
+            # Placed first, so a CRC in the same event finds that Slot taken
+            moved = (
+                response := event.lock_mq_response
+            ) is not None and self._async_slot_reported(event.device_id, response)
+            # A code created in the app arrives as the Slot the Lock reports for it
+            found = (
+                slot := _found_slot(event)
+            ) is not None and self.access_codes.async_discover(event.device_id, slot)
+            codes_changed = moved or found
+        if codes_changed:
             self.async_update_access_codes(event.device_id)
         # Any: each value has its Device field's type, named at runtime
         changes: dict[str, Any] = {
@@ -461,6 +504,38 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
         self._async_set_device(replace(lock.device, **changes))
 
     @callback
+    def _async_sync_failed(self, device: Device, failed: _FailedSync) -> bool:
+        """Correct the records after a message the Lock failed to apply.
+
+        A failed create is no code on the Lock, so its record goes; after a failed
+        delete the code is still there, so its Slot is recorded again, without its
+        PIN. Returns whether a record changed.
+        """
+        device_id = device.device_id
+        if failed.sync_token and self.access_codes.async_create_failed(
+            device_id, failed.sync_token
+        ):
+            _LOGGER.warning(
+                "%s did not store an Access code it was sent (%s); create it again",
+                device.name,
+                failed.reason,
+            )
+            return True
+        if (slot := failed.deleted_slot) is not None:
+            _LOGGER.warning(
+                "%s did not delete the Access code in Slot %s (%s); it is still on"
+                " the lock",
+                device.name,
+                slot,
+                failed.reason,
+            )
+            return self.access_codes.async_discover(device_id, slot)
+        _LOGGER.warning(
+            "%s did not apply an Access code change (%s)", device.name, failed.reason
+        )
+        return False
+
+    @callback
     def _async_slot_reported(self, device_id: str, response: LockMqResponse) -> bool:
         """Move a created code to the Slot the Lock answered with; return if it moved."""
         if (
@@ -509,10 +584,12 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
                 # Reauth reloads the entry, which reads every Lock's history again
                 self.config_entry.async_start_reauth(self.hass)
                 return
-            # Read the data again: a live update may have changed it during the read
-            if history == lock.history or device_id not in self.data.locks:
+            # Read the data again: a live update or a poll may have changed it during
+            # the read
+            if (current := self.data.locks.get(device_id)) is None or (
+                history == current.history
+            ):
                 continue
-            current = self.data.locks[device_id]
             self.async_set_updated_data(
                 replace(
                     self.data,

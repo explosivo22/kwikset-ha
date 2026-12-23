@@ -149,7 +149,7 @@ Kwikset never sends a PIN back, so the integration keeps its own **record** of e
 | `kwikset.edit_access_code` | admin | Replaces the PIN, name and schedule of the code in `slot`, and turns it on. |
 | `kwikset.enable_access_code` | admin | Turns on the code in `slot`, sending its recorded PIN, name and schedule unless the call gives them. A code with no PIN on record (one made in the app) needs `code`. |
 | `kwikset.disable_access_code` | admin | Turns off the code in `slot` without deleting it; same fields as enable. |
-| `kwikset.delete_access_code` | admin | Deletes the code in `slot`. A lock always keeps at least one code, so deleting the last one is refused. |
+| `kwikset.delete_access_code` | admin | Deletes the code in `slot`. A lock always keeps at least one code, so deleting the last one is refused; a new code the lock hasn't confirmed yet doesn't count. |
 | `kwikset.list_access_codes` | | Returns the recorded codes (`slot`, `name`, `source`, `enabled`, `schedule_type`, `created_at`, `last_updated`) and `total`, without PINs. |
 
 `schedule_type` is one of:
@@ -163,6 +163,8 @@ Kwikset never sends a PIN back, so the integration keeps its own **record** of e
 | `one_time_24_hour` | once, within 24 hours of `start_date` `start_time` | `start_date` |
 
 Times default to 00:00 and 23:59. The lock may store a new code in a different slot from the one asked for; the record then moves with it, so `list_access_codes` always shows where a code is.
+
+An action's success means Kwikset accepted the change, not that the lock applied it. When the lock reports that it couldn't (it was out of reach, for example), a warning is logged: a code it never stored is dropped from the records, so create it again, and a code it failed to delete is recorded again, without its PIN.
 
 ### Shared users
 
