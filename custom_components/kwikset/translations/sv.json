@@ -90,6 +90,14 @@
     "binary_sensor": {
       "connectivity": {
         "name": "Anslutning"
+      },
+      "door": {
+        "name": "Dörr"
+      }
+    },
+    "button": {
+      "refresh_lock_status": {
+        "name": "Uppdatera låsstatus"
       }
     },
     "event": {
@@ -103,6 +111,28 @@
               "jammed": "Fastnat"
             }
           }
+        }
+      }
+    },
+    "select": {
+      "autolock_delay": {
+        "name": "Fördröjning för autolås",
+        "state": {
+          "15": "15 sekunder",
+          "30": "30 sekunder",
+          "60": "1 minut",
+          "180": "3 minuter",
+          "300": "5 minuter",
+          "600": "10 minuter",
+          "1500": "25 minuter"
+        }
+      },
+      "keypad_brightness": {
+        "name": "Knappsatsens ljusstyrka",
+        "state": {
+          "dim": "Dämpad",
+          "normal": "Normal",
+          "bright": "Ljus"
         }
       }
     },
@@ -141,6 +171,12 @@
       },
       "autolock_switch": {
         "name": "Autolås"
+      },
+      "secure_mode_switch": {
+        "name": "Säkert läge"
+      },
+      "double_tap_switch": {
+        "name": "Dubbeltryck"
       }
     }
   },
@@ -201,6 +237,9 @@
     },
     "cannot_delete_last_access_code": {
       "message": "Ett lås måste ha kvar minst en åtkomstkod. Lägg till en annan innan du tar bort den här."
+    },
+    "lock_status_refresh_skipped": {
+      "message": "Låsstatusen begärdes för mindre än {minutes} minuter sedan; försök igen senare"
     }
   },
   "services": {
@@ -531,6 +570,24 @@
           "description": "The Kwikset home, by its config entry."
         }
       }
+    },
+    "set_autolock": {
+      "name": "Ställ in autolås",
+      "description": "Deprecated: use the lock's Auto-lock switch and Auto-lock delay select instead. Turns auto-lock on or off on a lock, and sets how long it waits before locking itself.",
+      "fields": {
+        "device_id": {
+          "name": "Lås",
+          "description": "The lock to change."
+        },
+        "enabled": {
+          "name": "Aktiverad",
+          "description": "Turn auto-lock on or off."
+        },
+        "delay": {
+          "name": "Fördröjning",
+          "description": "How long the lock waits before locking itself. Turning on: 30 seconds if not given. Turning off: the lock keeps its own delay if not given."
+        }
+      }
     }
   },
   "selector": {
@@ -565,6 +622,23 @@
         "date_range": "Datumintervall",
         "weekly": "Varje vecka"
       }
+    },
+    "autolock_delay": {
+      "options": {
+        "15": "15 sekunder",
+        "30": "30 sekunder",
+        "60": "1 minut",
+        "180": "3 minuter",
+        "300": "5 minuter",
+        "600": "10 minuter",
+        "1500": "25 minuter"
+      }
+    }
+  },
+  "issues": {
+    "deprecated_set_autolock": {
+      "title": "Åtgärden Ställ in autolås är föråldrad",
+      "description": "The `kwikset.set_autolock` action will be removed in {version}. Update your scripts and automations to use each lock's Auto-lock switch (`switch.turn_on` / `switch.turn_off`) and Auto-lock delay select (`select.select_option`) instead, then restart Home Assistant to clear this issue."
     }
   }
 }

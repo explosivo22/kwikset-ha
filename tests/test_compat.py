@@ -88,7 +88,7 @@ ACTIONS: dict[str, dict[str, dict[str, Any]]] = json.loads(
 )["actions"]
 
 # Actions a later slice of the plan rebuilds; each leaves this set when it lands
-PENDING_ACTIONS = frozenset({"set_autolock"})
+PENDING_ACTIONS: frozenset[str] = frozenset()
 
 # What 0.8.0 took that 0.9.0 refuses, as (action, field or None, value) → the start of
 # the spec's Breaking changes row that records it. (action, None, None) is an action
@@ -116,6 +116,7 @@ ACCEPTED_BREAKS: dict[tuple[str, str | None, Any], str] = {
         )
         for action in ("invite_user", "update_user", "delete_user")
     },
+    ("set_autolock", None, "admin"): "`set_autolock` needs an admin user",
     **{
         (action, "slot", slot): "Slots are 1–250"
         for action in (

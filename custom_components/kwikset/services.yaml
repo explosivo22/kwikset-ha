@@ -449,3 +449,29 @@ list_users:
       selector:
         config_entry:
           integration: kwikset
+
+# Deprecated: each Lock's Auto-lock switch and Auto-lock delay select replace it in 0.10.0
+set_autolock:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: kwikset
+    enabled:
+      required: true
+      selector:
+        boolean:
+    delay:
+      required: false
+      selector:
+        select:
+          translation_key: autolock_delay
+          options:
+            - "15"
+            - "30"
+            - "60"
+            - "180"
+            - "300"
+            - "600"
+            - "1500"

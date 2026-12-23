@@ -139,28 +139,28 @@ rules:
     comment: Each platform adds entities for device IDs that appear in the coordinator's data.
   entity-category:
     status: done
-    comment: Settings switches are config; sensors, the connectivity sensor and the lock event are diagnostic, as in 0.8; the lock is primary.
+    comment: Settings switches, the selects and the refresh button are config; sensors, the connectivity sensor and the lock event are diagnostic, as in 0.8; the lock and the door sensor are primary.
   entity-device-class:
     status: done
-    comment: Battery and connectivity have their device classes; no class fits the history sensors, the counts, the switches or the lock event.
+    comment: Battery, connectivity and door have their device classes; no class fits the history sensors, the counts, the switches, the selects, the refresh button or the lock event.
   entity-disabled-by-default:
     status: done
-    comment: The secure screen switch and the last lock user, method and category sensors start disabled, as in 0.8.
+    comment: The secure screen switch and the last lock user, method and category sensors start disabled, as in 0.8; so do the new double-tap switch, keypad brightness select and refresh button.
   entity-translations:
     status: done
     comment: Every entity has a translation_key, named in strings.json and all 15 translations.
   exception-translations:
-    status: todo
-    comment: Slices 2 to 7, with each exception they add.
+    status: done
+    comment: Every error raised to the user (setup, coordinator, entities and actions) carries a translation_key in strings.json and all 15 translations.
   icon-translations:
     status: done
-    comment: icons.json gives the sensors, switches and lock event their icons; the lock, battery and connectivity use their domain's.
+    comment: icons.json gives the sensors, switches, selects, refresh button, lock event, Access code actions and set_autolock their icons; the lock, battery, connectivity and door use their domain's.
   reconfiguration-flow:
     status: done
     comment: reconfigure signs in with this or another account that shares the Home.
   repair-issues:
-    status: todo
-    comment: Slice 7 raises the set_autolock deprecation issue.
+    status: done
+    comment: The deprecated set_autolock action raises a warning issue, not fixable, tied to the Home's entry. Reauth uses HA's own config_entry_reauth issue.
   stale-devices:
     status: done
     comment: Locks gone from the Home are removed from the device registry; async_remove_config_entry_device allows removing one by hand once it's gone.

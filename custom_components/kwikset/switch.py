@@ -11,17 +11,12 @@ from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
+from .const import PICKER_DELAYS
 from .coordinator import KwiksetConfigEntry, KwiksetCoordinator, KwiksetLockData
 from .entity import KwiksetEntity, async_add_lock_entities
 
 # Commands go to one cloud, one at a time
 PARALLEL_UPDATES = 1
-
-# The delays the app's picker offers, the only ones the cloud takes with auto-lock on;
-# the library keeps its own copy private (aiokwikset/api/commands.py)
-_PICKER_DELAYS: Final = frozenset(
-    int(delay) for delay in AutoLockDelay if delay is not AutoLockDelay.UNKNOWN
-)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -40,7 +35,7 @@ def _autolock_delay(device: Device, on: bool) -> int | None:
     A delay the picker doesn't offer (one set over BLE, or the 0 the cloud reports while
     auto-lock is off) can't turn it on, so the library's default of 30 s does.
     """
-    if on and device.autolock_delay not in _PICKER_DELAYS:
+    if on and device.autolock_delay not in PICKER_DELAYS:
         return int(AutoLockDelay.S30)
     return device.autolock_delay
 
@@ -92,6 +87,27 @@ SWITCHES: Final = (
         value_fn=lambda device: device.autolock_enabled,
         set_fn=_set_autolock,
         apply_fn=_apply_autolock,
+    ),
+    KwiksetSwitchEntityDescription(
+        key="secure_mode_switch",
+        translation_key="secure_mode_switch",
+        entity_category=EntityCategory.CONFIG,
+        value_fn=lambda device: device.secure_mode_enabled,
+        set_fn=lambda commands, device, on: commands.set_secure_mode(
+            device.device_id, on
+        ),
+        apply_fn=lambda device, on: replace(device, secure_mode_enabled=on),
+    ),
+    KwiksetSwitchEntityDescription(
+        key="double_tap_switch",
+        translation_key="double_tap_switch",
+        entity_category=EntityCategory.CONFIG,
+        entity_registry_enabled_default=False,
+        value_fn=lambda device: device.double_tap_enabled,
+        set_fn=lambda commands, device, on: commands.set_double_tap(
+            device.device_id, on
+        ),
+        apply_fn=lambda device, on: replace(device, double_tap_enabled=on),
     ),
 )
 

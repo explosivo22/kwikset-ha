@@ -90,6 +90,14 @@
     "binary_sensor": {
       "connectivity": {
         "name": "Подключение"
+      },
+      "door": {
+        "name": "Дверь"
+      }
+    },
+    "button": {
+      "refresh_lock_status": {
+        "name": "Обновить состояние замка"
       }
     },
     "event": {
@@ -103,6 +111,28 @@
               "jammed": "Заклинило"
             }
           }
+        }
+      }
+    },
+    "select": {
+      "autolock_delay": {
+        "name": "Задержка автоблокировки",
+        "state": {
+          "15": "15 секунд",
+          "30": "30 секунд",
+          "60": "1 минута",
+          "180": "3 минуты",
+          "300": "5 минут",
+          "600": "10 минут",
+          "1500": "25 минут"
+        }
+      },
+      "keypad_brightness": {
+        "name": "Яркость клавиатуры",
+        "state": {
+          "dim": "Тусклая",
+          "normal": "Обычная",
+          "bright": "Яркая"
         }
       }
     },
@@ -141,6 +171,12 @@
       },
       "autolock_switch": {
         "name": "Автоблокировка"
+      },
+      "secure_mode_switch": {
+        "name": "Безопасный режим"
+      },
+      "double_tap_switch": {
+        "name": "Двойное касание"
       }
     }
   },
@@ -201,6 +237,9 @@
     },
     "cannot_delete_last_access_code": {
       "message": "На замке должен оставаться хотя бы один код доступа. Добавьте другой, прежде чем удалять этот."
+    },
+    "lock_status_refresh_skipped": {
+      "message": "Состояние замка запрашивалось менее {minutes} минут назад; повторите попытку позже"
     }
   },
   "services": {
@@ -531,6 +570,24 @@
           "description": "The Kwikset home, by its config entry."
         }
       }
+    },
+    "set_autolock": {
+      "name": "Установить автоблокировку",
+      "description": "Deprecated: use the lock's Auto-lock switch and Auto-lock delay select instead. Turns auto-lock on or off on a lock, and sets how long it waits before locking itself.",
+      "fields": {
+        "device_id": {
+          "name": "Замок",
+          "description": "The lock to change."
+        },
+        "enabled": {
+          "name": "Включено",
+          "description": "Turn auto-lock on or off."
+        },
+        "delay": {
+          "name": "Задержка",
+          "description": "How long the lock waits before locking itself. Turning on: 30 seconds if not given. Turning off: the lock keeps its own delay if not given."
+        }
+      }
     }
   },
   "selector": {
@@ -565,6 +622,23 @@
         "date_range": "Диапазон дат",
         "weekly": "Еженедельно"
       }
+    },
+    "autolock_delay": {
+      "options": {
+        "15": "15 секунд",
+        "30": "30 секунд",
+        "60": "1 минута",
+        "180": "3 минуты",
+        "300": "5 минут",
+        "600": "10 минут",
+        "1500": "25 минут"
+      }
+    }
+  },
+  "issues": {
+    "deprecated_set_autolock": {
+      "title": "Действие установки автоблокировки устарело",
+      "description": "The `kwikset.set_autolock` action will be removed in {version}. Update your scripts and automations to use each lock's Auto-lock switch (`switch.turn_on` / `switch.turn_off`) and Auto-lock delay select (`select.select_option`) instead, then restart Home Assistant to clear this issue."
     }
   }
 }

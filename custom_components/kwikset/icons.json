@@ -1,5 +1,10 @@
 {
   "entity": {
+    "button": {
+      "refresh_lock_status": {
+        "default": "mdi:refresh"
+      }
+    },
     "event": {
       "lock_event": {
         "default": "mdi:history",
@@ -12,6 +17,14 @@
             }
           }
         }
+      }
+    },
+    "select": {
+      "autolock_delay": {
+        "default": "mdi:timer-cog-outline"
+      },
+      "keypad_brightness": {
+        "default": "mdi:brightness-6"
       }
     },
     "sensor": {
@@ -58,6 +71,15 @@
         "state": {
           "on": "mdi:timer-lock"
         }
+      },
+      "secure_mode_switch": {
+        "default": "mdi:shield-outline",
+        "state": {
+          "on": "mdi:shield-check"
+        }
+      },
+      "double_tap_switch": {
+        "default": "mdi:gesture-double-tap"
       }
     }
   },
@@ -79,6 +101,9 @@
     },
     "list_access_codes": {
       "service": "mdi:key-chain"
+    },
+    "set_autolock": {
+      "service": "mdi:timer-lock"
     }
   }
 }
