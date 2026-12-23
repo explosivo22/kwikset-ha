@@ -15,7 +15,6 @@ from aiokwikset import (
     MFAChallenge,
     SubscriptionError,
     TokenSet,
-    UserEvent,
 )
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -149,14 +148,6 @@ def recorded_home_event(operation: str, **wire: Any) -> HomeEvent:
     return HomeEvent.from_api({**update, **wire})
 
 
-def user_event(**wire: Any) -> UserEvent:
-    """Return a live update for the account, from ``onManageUser`` wire keys.
-
-    ``Any``: the keys carry whatever JSON the cloud sends.
-    """
-    return UserEvent.from_api({"email": MOCK_EMAIL, **wire})
-
-
 @dataclass(frozen=True, slots=True, kw_only=True)
 class LiveUpdates:
     """Drives the callbacks the integration gave the mocked subscription manager."""
@@ -170,10 +161,6 @@ class LiveUpdates:
     def push_home(self, event: HomeEvent) -> None:
         """Deliver a live update for a Home or its sharing."""
         self.client.subscriptions.subscribe_home.call_args.args[0](event)
-
-    def push_user(self, event: UserEvent) -> None:
-        """Deliver a live update for the account."""
-        self.client.subscriptions.subscribe_user.call_args.args[0](event)
 
     def set_state(self, state: ConnectionState) -> None:
         """Report a new connection state to the state listener."""
