@@ -39,7 +39,7 @@
             'schedule_type': 'weekly',
             'slot': 3,
             'source': 'ha',
-            'sync_token': None,
+            'sync_token': '**REDACTED**',
           }),
         ]),
         'details': dict({

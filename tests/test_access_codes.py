@@ -1,5 +1,6 @@
 """Tests for the Access code records and their Store."""
 
+from dataclasses import replace
 from datetime import timedelta
 from typing import Any
 
@@ -240,3 +241,156 @@ async def test_slot_reported_before_the_record_is_kept_for_it(
     assert list(store.records(MOCK_DEVICE_ID)) == [30]
     # Used once: another record with the same token isn't moved again
     assert (await store.async_save_record(MOCK_DEVICE_ID, _created(6))).slot == 6
+
+
+async def test_answer_swaps_with_a_code_still_waiting_for_its_own(
+    hass: HomeAssistant,
+) -> None:
+    """A code moved onto another unanswered create's Slot trades places with it.
+
+    The Lock holds a code HA hasn't seen in Slot 1: A asked for 1 and went to 2, B
+    asked for 2 and went to 3. Both PINs survive both answers.
+    """
+    store = AccessCodeStore(hass)
+    await store.async_load()
+    await store.async_save_record(
+        MOCK_DEVICE_ID, replace(_created(1, "a"), code="1111")
+    )
+    await store.async_save_record(
+        MOCK_DEVICE_ID, replace(_created(2, "b"), code="2222")
+    )
+
+    assert store.async_slot_reported(MOCK_DEVICE_ID, "a", 2)
+    assert store.async_slot_reported(MOCK_DEVICE_ID, "b", 3)
+
+    records = store.records(MOCK_DEVICE_ID)
+    assert {slot: record.code for slot, record in records.items()} == {
+        2: "1111",
+        3: "2222",
+    }
+    # Answered, so a later answer naming the same token moves nothing
+    assert all(record.sync_token is None for record in records.values())
+
+
+async def test_create_saved_onto_a_confirmed_code_waits_elsewhere(
+    hass: HomeAssistant,
+) -> None:
+    """A create whose Slot an answer filled meanwhile is kept apart until its own.
+
+    A asked for 1 and the Lock confirmed 2; B, chosen while A still sat in 1, asked
+    for 2. B can't be in 2, so it waits in the lowest free Slot for its answer.
+    """
+    store = AccessCodeStore(hass)
+    await store.async_load()
+    await store.async_save_record(
+        MOCK_DEVICE_ID, replace(_created(1, "a"), code="1111")
+    )
+    store.async_slot_reported(MOCK_DEVICE_ID, "a", 2)
+
+    saved = await store.async_save_record(
+        MOCK_DEVICE_ID, replace(_created(2, "b"), code="2222")
+    )
+
+    assert saved.slot == 1
+    assert store.records(MOCK_DEVICE_ID)[2].code == "1111"
+    store.async_slot_reported(MOCK_DEVICE_ID, "b", 3)
+    assert {
+        slot: record.code for slot, record in store.records(MOCK_DEVICE_ID).items()
+    } == {2: "1111", 3: "2222"}
+
+
+async def test_answer_replaces_a_confirmed_code_in_its_slot(
+    hass: HomeAssistant,
+) -> None:
+    """The Lock's answer is the truth: a confirmed code recorded in that Slot is gone."""
+    store = AccessCodeStore(hass)
+    await store.async_load()
+    await store.async_save_record(
+        MOCK_DEVICE_ID, replace(_created(9, "old"), code="9999", sync_token=None)
+    )
+    await store.async_save_record(MOCK_DEVICE_ID, _created(5))
+
+    assert store.async_slot_reported(MOCK_DEVICE_ID, "token-1", 9)
+
+    assert {
+        slot: record.code for slot, record in store.records(MOCK_DEVICE_ID).items()
+    } == {9: "1234"}
+
+
+async def test_early_answer_onto_a_waiting_code_swaps_it_out(
+    hass: HomeAssistant,
+) -> None:
+    """An early answer naming a Slot that a waiting create holds moves that one aside."""
+    store = AccessCodeStore(hass)
+    await store.async_load()
+    await store.async_save_record(
+        MOCK_DEVICE_ID, replace(_created(2, "b"), code="2222")
+    )
+    store.async_slot_reported(MOCK_DEVICE_ID, "a", 2)
+
+    saved = await store.async_save_record(
+        MOCK_DEVICE_ID, replace(_created(1, "a"), code="1111")
+    )
+
+    assert saved.slot == 2
+    assert {
+        slot: record.code for slot, record in store.records(MOCK_DEVICE_ID).items()
+    } == {1: "2222", 2: "1111"}
+
+
+async def test_waiting_code_moves_to_the_lowest_free_slot_when_its_swap_is_taken(
+    hass: HomeAssistant,
+) -> None:
+    """A swapped-out create goes to the lowest free Slot if the one vacated is held."""
+    store = AccessCodeStore(hass)
+    await store.async_load()
+    await store.async_save_record(
+        MOCK_DEVICE_ID, replace(_created(2, "b"), code="2222")
+    )
+    store.async_discover(MOCK_DEVICE_ID, 3)
+    store.async_slot_reported(MOCK_DEVICE_ID, "a", 2)
+
+    await store.async_save_record(
+        MOCK_DEVICE_ID, replace(_created(3, "a"), code="1111")
+    )
+
+    assert {
+        slot: record.code for slot, record in store.records(MOCK_DEVICE_ID).items()
+    } == {1: "2222", 2: "1111", 3: None}
+
+
+async def test_waiting_code_with_no_free_slot_is_dropped_with_a_warning(
+    hass: HomeAssistant, caplog: pytest.LogCaptureFixture
+) -> None:
+    """With every Slot held, a swapped-out create has nowhere to wait."""
+    store = AccessCodeStore(hass)
+    await store.async_load()
+    await store.async_save_record(
+        MOCK_DEVICE_ID, replace(_created(2, "b"), code="2222")
+    )
+    for slot in range(1, 251):
+        store.async_discover(MOCK_DEVICE_ID, slot)
+    store.async_slot_reported(MOCK_DEVICE_ID, "a", 2)
+
+    await store.async_save_record(
+        MOCK_DEVICE_ID, replace(_created(1, "a"), code="1111")
+    )
+
+    assert store.records(MOCK_DEVICE_ID)[2].code == "1111"
+    assert "2222" not in {
+        record.code for record in store.records(MOCK_DEVICE_ID).values()
+    }
+    assert "No free Slot left" in caplog.text
+
+
+async def test_oldest_early_answer_is_forgotten_past_16(hass: HomeAssistant) -> None:
+    """Only a Lock's 16 latest early answers are kept."""
+    store = AccessCodeStore(hass)
+    await store.async_load()
+    for number in range(17):
+        store.async_slot_reported(MOCK_DEVICE_ID, f"token-{number}", 30 + number)
+
+    forgotten = await store.async_save_record(MOCK_DEVICE_ID, _created(5, "token-0"))
+    kept = await store.async_save_record(MOCK_DEVICE_ID, _created(6, "token-16"))
+
+    assert (forgotten.slot, kept.slot) == (5, 46)

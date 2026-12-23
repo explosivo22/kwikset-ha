@@ -16,6 +16,7 @@ from .common import MOCK_DEVICE_ID, MOCK_EMAIL, MOCK_HOME_ID, MOCK_TOKENS
 pytestmark = pytest.mark.usefixtures("mock_setup_library")
 
 PIN = "135790"
+SYNC_TOKEN = "sync-token-0042"
 CODE_NAME = "Dog walker"
 
 
@@ -44,6 +45,7 @@ def stored_records(hass_storage: dict[str, Any]) -> None:
                     "source": "ha",
                     "created_at": "2026-12-01T10:00:00+00:00",
                     "last_updated": "2026-12-01T10:00:00+00:00",
+                    "sync_token": SYNC_TOKEN,
                 }
             }
         },
@@ -80,5 +82,6 @@ async def test_diagnostics(
         "user3@example.com",
         PIN,
         CODE_NAME,
+        SYNC_TOKEN,
     ):
         assert secret not in text

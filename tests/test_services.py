@@ -447,6 +447,29 @@ async def test_answer_for_an_unknown_message_moves_nothing(
     assert [code["slot"] for code in await _list(hass)] == [5, 30]
 
 
+@pytest.mark.parametrize(
+    "response",
+    [
+        f"{TOKEN},03011E,15",  # an edit's answer
+        f"{TOKEN},03011E,19",  # a delete's answer
+        f"{TOKEN},03011E,7",  # an error
+        f"{TOKEN},,31",  # a proof-of-status answer, with no Slot
+        "03011E,11",  # malformed: no sync token
+    ],
+    ids=["edit", "delete", "error", "no_slot", "malformed"],
+)
+async def test_only_a_create_answer_moves_a_code(
+    hass: HomeAssistant, live_updates: LiveUpdates, response: str
+) -> None:
+    """An answer that isn't a create's, or that names no Slot or token, moves nothing."""
+    await _create(hass, slot=5)
+    live_updates.push(
+        device_event(operationtype="SyncAccessCode", lockmqresponse=response)
+    )
+    await hass.async_block_till_done()
+    assert [code["slot"] for code in await _list(hass)] == [5]
+
+
 async def test_create_refuses_a_recorded_slot(
     hass: HomeAssistant, access_code_answers: AsyncMock
 ) -> None:

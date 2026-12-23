@@ -261,18 +261,30 @@ class AccessCodeStore:
     async def async_save_record(
         self, device_id: str, record: AccessCodeRecord
     ) -> AccessCodeRecord:
-        """Keep a record, replacing any in its Slot, and write it now.
+        """Keep a record and write it now; returns the record as kept.
 
-        If the Lock already answered the record's create with another Slot, the record
-        is kept there. Returns the record as kept.
+        If the Lock already answered the record's create, the record goes to the Slot
+        it named. A create whose Slot an answered code took while it waited is kept in
+        the lowest free Slot until its own answer places it.
         """
         early = self._early_answers.get(device_id, {})
         if (
             record.sync_token is not None
             and (slot := early.pop(record.sync_token, None)) is not None
         ):
-            record = replace(record, slot=slot)
-        self._records.setdefault(device_id, {})[record.slot] = record
+            record = self._place(device_id, record, slot, vacated=record.slot)
+        else:
+            taken = self._records.setdefault(device_id, {})
+            occupant = taken.get(record.slot)
+            if (
+                record.sync_token is not None
+                and occupant is not None
+                and occupant.source is AccessCodeSource.HA
+                and occupant.sync_token is None
+                and (free := self.lowest_free_slot(device_id)) is not None
+            ):
+                record = replace(record, slot=free)
+            taken[record.slot] = record
         await self._store.async_save(self._data())
         return record
 
@@ -283,18 +295,21 @@ class AccessCodeStore:
 
     @callback
     def async_slot_reported(self, device_id: str, sync_token: str, slot: int) -> bool:
-        """Move a created code to the Slot the Lock says it stored it in.
+        """Place a created code in the Slot the Lock says it stored it in.
 
-        The Lock may choose another Slot than the create asked for. Whatever was
-        recorded in that Slot was this code, found before its answer, so it is
-        replaced. An answer for a sync token no record holds yet is kept for the
-        record the create is about to write. Returns whether a record moved.
+        The Lock may choose another Slot than the create asked for. An answer for a
+        sync token no record holds yet is kept for the record the create is about to
+        write. Returns whether a record changed.
         """
         if not FIRST_SLOT <= slot <= LAST_SLOT:
             return False
-        taken = self._records.setdefault(device_id, {})
         record = next(
-            (found for found in taken.values() if found.sync_token == sync_token), None
+            (
+                found
+                for found in self._records.get(device_id, {}).values()
+                if found.sync_token == sync_token
+            ),
+            None,
         )
         if record is None:
             early = self._early_answers.setdefault(device_id, {})
@@ -302,12 +317,39 @@ class AccessCodeStore:
             while len(early) > _EARLY_ANSWERS:
                 del early[next(iter(early))]
             return False
-        if record.slot == slot:
-            return False
-        del taken[record.slot]
-        taken[slot] = replace(record, slot=slot, last_updated=dt_util.utcnow())
-        self._store.async_delay_save(self._data, _SAVE_DELAY)
+        del self._records[device_id][record.slot]
+        self._place(device_id, record, slot, vacated=record.slot)
+        # Written at once: the Lock never sends its answer again
+        self._store.async_delay_save(self._data, 0)
         return True
+
+    @callback
+    def _place(
+        self, device_id: str, record: AccessCodeRecord, slot: int, *, vacated: int
+    ) -> AccessCodeRecord:
+        """Put an answered create in the Slot the Lock named, and return it as placed.
+
+        What was recorded there: a code found on the Lock was this one, found before
+        its answer, and a confirmed code is gone, since the Lock now holds this one
+        there; both are replaced. Another create still waiting for its answer can't be
+        there either, so it moves to ``vacated`` (else the lowest free Slot) and waits.
+        """
+        taken = self._records.setdefault(device_id, {})
+        placed = replace(
+            record, slot=slot, sync_token=None, last_updated=dt_util.utcnow()
+        )
+        occupant = taken.get(slot)
+        taken[slot] = placed
+        if occupant is not None and occupant.sync_token is not None:
+            if vacated in taken:
+                vacated = self.lowest_free_slot(device_id) or 0
+            if vacated:
+                taken[vacated] = replace(occupant, slot=vacated)
+            else:
+                _LOGGER.warning(
+                    "No free Slot left for an Access code still waiting for the lock"
+                )
+        return placed
 
     @callback
     def async_discover(self, device_id: str, slot: int) -> bool:

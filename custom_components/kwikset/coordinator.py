@@ -321,11 +321,13 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
         if event.operation is DeviceOperation.REMOVE_DEVICE:
             self._async_refresh_in_background()
             return
-        # The Lock's answer to a create names the Slot it stored the code in; move
-        # the record first, so the CRC it also carries finds that Slot taken
+        # The Lock's answer to a create names the Slot it stored the code in. Placed
+        # first, so a CRC in the same event finds that Slot taken
         moved = (
-            response := event.lock_mq_response
-        ) is not None and self._async_slot_reported(event.device_id, response)
+            (response := event.lock_mq_response) is not None
+            and event.sync_succeeded is not False
+            and self._async_slot_reported(event.device_id, response)
+        )
         # A code created in the app arrives as the Slot the Lock reports for it
         found = (
             slot := _found_slot(event)

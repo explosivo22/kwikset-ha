@@ -197,7 +197,7 @@
   "services": {
     "create_access_code": {
       "name": "Create access code",
-      "description": "Stores a new access code on a lock and records it, PIN included, since the cloud can't read a code back.",
+      "description": "Stores a new access code on a lock and records it, PIN included, since the cloud can't read a code back. The lock may store it in another slot than the one asked for; the records then follow it, so list access codes shows where it went.",
       "fields": {
         "device_id": {
           "name": "Lock",
