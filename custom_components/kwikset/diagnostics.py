@@ -69,7 +69,7 @@ async def async_get_config_entry_diagnostics(
         "locks": [
             {
                 "device": redacted(lock.device.raw),
-                "details": redacted(lock.details.raw),
+                "details": redacted(lock.details.raw) if lock.details else None,
                 "history": redacted(lock.history.raw) if lock.history else None,
                 "access_codes": [
                     async_redact_data(record.as_dict(), RECORD_TO_REDACT)

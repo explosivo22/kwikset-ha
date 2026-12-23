@@ -59,6 +59,8 @@ A ground-up rewrite on aiokwikset 0.9. Upgrade in place: entity IDs, automations
 - **The lock event's type**: `locked`, `unlocked` and `jammed` now show in the event type attribute, which 0.8's method attribute hid.
 - **The Shared users sensor** no longer leaves with a lock that leaves the home.
 - **Deleting an access code** no longer counts codes the lock hasn't confirmed yet, so the lock's last stored code can't be deleted while a new one is still being sent.
+- **A renamed lock or new firmware** now shows on the lock's device without a restart.
+- **A lock whose details can't be read** no longer makes the whole home unavailable; only diagnostics use them.
 
 ### Removed
 

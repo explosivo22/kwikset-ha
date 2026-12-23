@@ -17,6 +17,10 @@ DEFAULT_REFRESH_INTERVAL: Final = 30
 MIN_REFRESH_INTERVAL: Final = 30
 MAX_REFRESH_INTERVAL: Final = 900
 
+# The app's Access code Slots (aiokwikset refuses any other)
+FIRST_SLOT: Final = 1
+LAST_SLOT: Final = 250
+
 # The auto-lock delays the app's picker offers, in seconds: the only ones the cloud
 # takes with auto-lock on. The library keeps its own copy private
 # (aiokwikset/api/commands.py)

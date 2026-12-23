@@ -104,7 +104,7 @@ class KwiksetLock(KwiksetEntity, LockEntity):
         self._attr_is_unlocking = not locking
         self.async_write_ha_state()
         try:
-            await self.async_send_command(command)
+            await self.async_send_command(command(self.device_id))
         except HomeAssistantError:
             self._attr_is_locking = self._attr_is_unlocking = False
             self.async_write_ha_state()

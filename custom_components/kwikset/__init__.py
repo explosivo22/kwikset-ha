@@ -21,16 +21,25 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import DeviceEntry
 from homeassistant.helpers.typing import ConfigType
+from homeassistant.util.hass_dict import HassKey
 
-from .access_codes import ACCESS_CODES, AccessCodeStore
+from .access_codes import AccessCodeStore
 from .config_flow import KwiksetConfigFlow
 from .const import CONF_HOME_ID, CONF_TOKENS, DOMAIN
-from .coordinator import KwiksetConfigEntry, KwiksetCoordinator, KwiksetRuntimeData
+from .coordinator import (
+    KwiksetConfigEntry,
+    KwiksetCoordinator,
+    KwiksetRuntimeData,
+    kwikset_identifier,
+)
 from .services import async_setup_services
 
 _LOGGER = logging.getLogger(__name__)
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+# The Access code records every Home shares, read once in async_setup
+ACCESS_CODES: HassKey[AccessCodeStore] = HassKey(f"{DOMAIN}_access_codes")
 
 PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
@@ -133,10 +142,9 @@ async def async_remove_config_entry_device(
     The Home's own device stays while the entry does.
     """
     coordinator = entry.runtime_data.coordinator
-    return not any(
-        domain == DOMAIN
-        and (device_id in coordinator.data.locks or device_id == coordinator.home_id)
-        for domain, device_id in device.identifiers
+    kwikset_id = kwikset_identifier(device)
+    return kwikset_id is None or (
+        kwikset_id not in coordinator.data.locks and kwikset_id != coordinator.home_id
     )
 
 

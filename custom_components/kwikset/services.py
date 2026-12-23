@@ -8,7 +8,7 @@ change, so the count shows it without waiting for a poll. ``set_autolock`` is ke
 0.8 but deprecated: the Auto-lock switch and Auto-lock delay select replace it.
 """
 
-from collections.abc import Awaitable, Mapping
+from collections.abc import Awaitable, Callable, Coroutine, Mapping
 from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
 from functools import reduce
@@ -25,6 +25,7 @@ from aiokwikset import (
     AccessTimeType,
     AutoLockDelay,
     DayOfWeek,
+    KwiksetClient,
     ScheduleType,
 )
 import probatio
@@ -46,16 +47,9 @@ from homeassistant.helpers import (
 from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.util import dt as dt_util
 
-from .access_codes import (
-    FIRST_SLOT,
-    LAST_SLOT,
-    AccessCodeRecord,
-    AccessCodeSource,
-    iso,
-    schedule_type_name,
-)
-from .const import DOMAIN, PICKER_DELAYS
-from .coordinator import KwiksetConfigEntry, KwiksetCoordinator
+from .access_codes import AccessCodeRecord, AccessCodeSource, iso, schedule_type_name
+from .const import DOMAIN, FIRST_SLOT, LAST_SLOT, PICKER_DELAYS
+from .coordinator import KwiksetConfigEntry, KwiksetCoordinator, kwikset_identifier
 from .entity import async_run_command
 
 SERVICE_CREATE_ACCESS_CODE: Final = "create_access_code"
@@ -268,39 +262,22 @@ class _Target:
         return self.entry.runtime_data.coordinator
 
     @property
+    def client(self) -> KwiksetClient:
+        """Return the client of the Home's account."""
+        return self.entry.runtime_data.client
+
+    @property
     def records(self) -> Mapping[int, AccessCodeRecord]:
         """Return the Lock's Access code records."""
         return self.coordinator.access_codes.records(self.device_id)
 
-    async def async_save(self, record: AccessCodeRecord) -> AccessCodeRecord:
-        """Keep a record, show it on the Lock's entities, and return it as kept."""
-        kept = await self.coordinator.access_codes.async_save_record(
-            self.device_id, record
-        )
-        self.coordinator.async_update_access_codes(self.device_id)
-        return kept
 
-    async def async_remove(self, slot: int) -> None:
-        """Drop the record in a Slot, and show it on the Lock's entities."""
-        await self.coordinator.access_codes.async_remove_record(self.device_id, slot)
-        self.coordinator.async_update_access_codes(self.device_id)
-
-
-def _device_not_found(device_id: str) -> ServiceValidationError:
-    """Return the error for a device that isn't a Lock of a loaded Home."""
+def _device_not_found(registry_id: str) -> ServiceValidationError:
+    """Return the error for a registry device that isn't a Lock of a loaded Home."""
     return ServiceValidationError(
         translation_domain=DOMAIN,
         translation_key="device_not_found",
-        translation_placeholders={"device_id": device_id},
-    )
-
-
-def _kwikset_id(device: dr.BaseDeviceEntry | None) -> str | None:
-    """Return a registry device's Kwikset identifier (a Lock's or a Home's), or None."""
-    if device is None:
-        return None
-    return next(
-        (value for domain, value in device.identifiers if domain == DOMAIN), None
+        translation_placeholders={"device_id": registry_id},
     )
 
 
@@ -314,21 +291,21 @@ def _check_loaded(entry: KwiksetConfigEntry) -> None:
         )
 
 
-def _resolve_lock(hass: HomeAssistant, device_id: str) -> _Target:
+def _resolve_lock(hass: HomeAssistant, registry_id: str) -> _Target:
     """Return the Lock a device registry ID names, if a loaded Home holds it."""
-    device = dr.async_get(hass).async_get(device_id)
-    lock_id = _kwikset_id(device)
+    device = dr.async_get(hass).async_get(registry_id)
+    lock_id = kwikset_identifier(device)
     entry: KwiksetConfigEntry | None = (
         hass.config_entries.async_get_entry(device.config_entry_id)
         if device is not None and device.config_entry_id is not None
         else None
     )
     if lock_id is None or entry is None or entry.domain != DOMAIN:
-        raise _device_not_found(device_id)
+        raise _device_not_found(registry_id)
     _check_loaded(entry)
     if lock_id not in entry.runtime_data.coordinator.data.locks:
         # The Home's own device, or a Lock that left the Home
-        raise _device_not_found(device_id)
+        raise _device_not_found(registry_id)
     return _Target(entry=entry, device_id=lock_id)
 
 
@@ -445,7 +422,7 @@ async def _async_create_access_code(call: ServiceCall) -> ServiceResponse:
         result = await async_run_command(
             hass,
             target.entry,
-            target.entry.runtime_data.client.access_codes.create(
+            target.client.access_codes.create(
                 target.device_id, data[ATTR_CODE], name, schedule, slot
             ),
         )
@@ -462,7 +439,9 @@ async def _async_create_access_code(call: ServiceCall) -> ServiceResponse:
             sync_token=result.token,
         )
         # The Lock may already have answered with the Slot it used
-        record = await target.async_save(record)
+        record = await target.coordinator.async_save_access_code(
+            target.device_id, record
+        )
     return _response(result, record)
 
 
@@ -476,7 +455,7 @@ async def _async_edit_access_code(call: ServiceCall) -> ServiceResponse:
     result = await async_run_command(
         hass,
         target.entry,
-        target.entry.runtime_data.client.access_codes.edit(
+        target.client.access_codes.edit(
             target.device_id, data[ATTR_CODE], name, schedule, slot
         ),
     )
@@ -488,7 +467,7 @@ async def _async_edit_access_code(call: ServiceCall) -> ServiceResponse:
         schedule=schedule,
         enabled=True,
     )
-    await target.async_save(record)
+    await target.coordinator.async_save_access_code(target.device_id, record)
     return _response(result, record)
 
 
@@ -566,7 +545,7 @@ async def _async_set_access_code_enabled(
         data.get(ATTR_NAME) or (record.name if record else "") or f"Code {slot}"
     )
     schedule = _schedule_for(record, data)
-    api = target.entry.runtime_data.client.access_codes
+    api = target.client.access_codes
     send = api.enable if enabled else api.disable
     result = await async_run_command(
         hass, target.entry, send(target.device_id, code, name, schedule, slot)
@@ -574,7 +553,7 @@ async def _async_set_access_code_enabled(
     new_record = _updated_record(
         record, slot=slot, name=name, code=code, schedule=schedule, enabled=enabled
     )
-    await target.async_save(new_record)
+    await target.coordinator.async_save_access_code(target.device_id, new_record)
     return _response(result, new_record)
 
 
@@ -600,7 +579,7 @@ async def _async_delete_access_code(call: ServiceCall) -> ServiceResponse:
         await async_run_command(
             hass,
             target.entry,
-            target.entry.runtime_data.client.access_codes.delete(
+            target.client.access_codes.delete(
                 target.device_id, slot, codes_on_lock=codes_on_lock
             ),
         )
@@ -609,7 +588,7 @@ async def _async_delete_access_code(call: ServiceCall) -> ServiceResponse:
             translation_domain=DOMAIN,
             translation_key="cannot_delete_last_access_code",
         ) from err
-    await target.async_remove(slot)
+    await target.coordinator.async_remove_access_code(target.device_id, slot)
     return {"slot": slot}
 
 
@@ -643,21 +622,21 @@ def _resolve_home(hass: HomeAssistant, entry_id: str) -> KwiksetConfigEntry:
 
 
 def _home_lock_ids(
-    hass: HomeAssistant, entry: KwiksetConfigEntry, device_ids: list[str]
+    hass: HomeAssistant, entry: KwiksetConfigEntry, registry_ids: list[str]
 ) -> list[str]:
-    """Return the Lock device IDs of devices in the registry, each a Lock of the Home."""
+    """Return the Locks' own device IDs for device registry IDs, each of the Home."""
     registry = dr.async_get(hass)
     locks = entry.runtime_data.coordinator.data.locks
     lock_ids: list[str] = []
-    for device_id in device_ids:
-        device = registry.async_get(device_id)
+    for registry_id in registry_ids:
+        device = registry.async_get(registry_id)
         lock_id = (
-            _kwikset_id(device)
+            kwikset_identifier(device)
             if device is not None and device.config_entry_id == entry.entry_id
             else None
         )
         if lock_id is None or lock_id not in locks:
-            raise _device_not_found(device_id)
+            raise _device_not_found(registry_id)
         lock_ids.append(lock_id)
     return lock_ids
 
@@ -719,49 +698,73 @@ async def _async_change_sharing(
     await entry.runtime_data.coordinator.async_refresh_shared_users()
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _Sharing:
+    """What ``invite_user`` and ``update_user`` give a Shared user, from the call."""
+
+    entry: KwiksetConfigEntry
+    email: str
+    access_level: AccessLevel
+    lock_ids: list[str]
+    """The Locks' own device IDs."""
+    access_time: AccessTime | None
+
+    @classmethod
+    def from_call(cls, call: ServiceCall) -> _Sharing:
+        """Read and check the call's Home, person, access level, Locks and schedule."""
+        hass, data = call.hass, call.data
+        entry = _resolve_home(hass, data[ATTR_CONFIG_ENTRY_ID])
+        return cls(
+            entry=entry,
+            email=data[ATTR_EMAIL],
+            access_level=ACCESS_LEVELS[data[ATTR_ACCESS_LEVEL]],
+            lock_ids=_home_lock_ids(hass, entry, data[ATTR_ALLOWED_DEVICES]),
+            access_time=_build_access_time(data),
+        )
+
+    @property
+    def home_id(self) -> str:
+        """Return the Home's ID."""
+        return self.entry.runtime_data.coordinator.home_id
+
+    def response(self) -> ServiceResponse:
+        """Return what 0.8's invite and update returned."""
+        return {"email": self.email, "access_level": str(self.access_level)}
+
+
 async def _async_invite_user(call: ServiceCall) -> ServiceResponse:
     """Share the Home with someone, on the given Locks and schedule."""
-    hass, data = call.hass, call.data
-    entry = _resolve_home(hass, data[ATTR_CONFIG_ENTRY_ID])
-    access_level = ACCESS_LEVELS[data[ATTR_ACCESS_LEVEL]]
-    lock_ids = _home_lock_ids(hass, entry, data[ATTR_ALLOWED_DEVICES])
-    access_time = _build_access_time(data)
-    home_id = entry.runtime_data.coordinator.home_id
+    sharing = _Sharing.from_call(call)
     await _async_change_sharing(
-        hass,
-        entry,
-        entry.runtime_data.client.homes.invite_user(
-            home_id,
-            data[ATTR_EMAIL],
-            access_level,
-            data[ATTR_NICKNAME],
-            lock_ids,
-            access_time=access_time,
+        call.hass,
+        sharing.entry,
+        sharing.entry.runtime_data.client.homes.invite_user(
+            sharing.home_id,
+            sharing.email,
+            sharing.access_level,
+            call.data[ATTR_NICKNAME],
+            sharing.lock_ids,
+            access_time=sharing.access_time,
         ),
     )
-    return {"email": data[ATTR_EMAIL], "access_level": str(access_level)}
+    return sharing.response()
 
 
 async def _async_update_user(call: ServiceCall) -> ServiceResponse:
     """Change a Shared user's access level, Locks and, if given, schedule."""
-    hass, data = call.hass, call.data
-    entry = _resolve_home(hass, data[ATTR_CONFIG_ENTRY_ID])
-    access_level = ACCESS_LEVELS[data[ATTR_ACCESS_LEVEL]]
-    lock_ids = _home_lock_ids(hass, entry, data[ATTR_ALLOWED_DEVICES])
-    access_time = _build_access_time(data)
-    home_id = entry.runtime_data.coordinator.home_id
+    sharing = _Sharing.from_call(call)
     await _async_change_sharing(
-        hass,
-        entry,
-        entry.runtime_data.client.homes.update_user(
-            home_id,
-            data[ATTR_EMAIL],
-            access_level=access_level,
-            allowed_devices=lock_ids,
-            access_time=access_time,
+        call.hass,
+        sharing.entry,
+        sharing.entry.runtime_data.client.homes.update_user(
+            sharing.home_id,
+            sharing.email,
+            access_level=sharing.access_level,
+            allowed_devices=sharing.lock_ids,
+            access_time=sharing.access_time,
         ),
     )
-    return {"email": data[ATTR_EMAIL], "access_level": str(access_level)}
+    return sharing.response()
 
 
 async def _async_delete_user(call: ServiceCall) -> ServiceResponse:
@@ -843,7 +846,7 @@ async def _async_set_autolock(call: ServiceCall) -> ServiceResponse:
     await async_run_command(
         hass,
         target.entry,
-        coordinator.client.commands.set_autolock(target.device_id, enabled, delay),
+        target.client.commands.set_autolock(target.device_id, enabled, delay),
     )
     coordinator.async_apply_command(
         device, replace(device, autolock_enabled=enabled, autolock_delay=delay)
@@ -852,38 +855,75 @@ async def _async_set_autolock(call: ServiceCall) -> ServiceResponse:
     return {ATTR_ENABLED: enabled, ATTR_DELAY: delay if enabled else 0}
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _AdminAction:
+    """An action that changes a Lock, its codes or the Home's users: admins only."""
+
+    service: str
+    handler: Callable[[ServiceCall], Coroutine[Any, Any, ServiceResponse]]
+    schema: probatio.Schema
+
+
+_ADMIN_ACTIONS: Final = (
+    _AdminAction(
+        service=SERVICE_CREATE_ACCESS_CODE,
+        handler=_async_create_access_code,
+        schema=CREATE_ACCESS_CODE_SCHEMA,
+    ),
+    _AdminAction(
+        service=SERVICE_EDIT_ACCESS_CODE,
+        handler=_async_edit_access_code,
+        schema=EDIT_ACCESS_CODE_SCHEMA,
+    ),
+    _AdminAction(
+        service=SERVICE_ENABLE_ACCESS_CODE,
+        handler=_async_enable_access_code,
+        schema=SET_ACCESS_CODE_ENABLED_SCHEMA,
+    ),
+    _AdminAction(
+        service=SERVICE_DISABLE_ACCESS_CODE,
+        handler=_async_disable_access_code,
+        schema=SET_ACCESS_CODE_ENABLED_SCHEMA,
+    ),
+    _AdminAction(
+        service=SERVICE_DELETE_ACCESS_CODE,
+        handler=_async_delete_access_code,
+        schema=DELETE_ACCESS_CODE_SCHEMA,
+    ),
+    _AdminAction(
+        service=SERVICE_INVITE_USER,
+        handler=_async_invite_user,
+        schema=INVITE_USER_SCHEMA,
+    ),
+    _AdminAction(
+        service=SERVICE_UPDATE_USER,
+        handler=_async_update_user,
+        schema=UPDATE_USER_SCHEMA,
+    ),
+    _AdminAction(
+        service=SERVICE_DELETE_USER,
+        handler=_async_delete_user,
+        schema=DELETE_USER_SCHEMA,
+    ),
+    _AdminAction(
+        service=SERVICE_SET_AUTOLOCK,
+        handler=_async_set_autolock,
+        schema=SET_AUTOLOCK_SCHEMA,
+    ),
+)
+
+
 @callback
 def async_setup_services(hass: HomeAssistant) -> None:
     """Register the actions; those that change a Lock or its users need an admin."""
-    for service, handler, schema in (
-        (
-            SERVICE_CREATE_ACCESS_CODE,
-            _async_create_access_code,
-            CREATE_ACCESS_CODE_SCHEMA,
-        ),
-        (SERVICE_EDIT_ACCESS_CODE, _async_edit_access_code, EDIT_ACCESS_CODE_SCHEMA),
-        (
-            SERVICE_ENABLE_ACCESS_CODE,
-            _async_enable_access_code,
-            SET_ACCESS_CODE_ENABLED_SCHEMA,
-        ),
-        (
-            SERVICE_DISABLE_ACCESS_CODE,
-            _async_disable_access_code,
-            SET_ACCESS_CODE_ENABLED_SCHEMA,
-        ),
-        (
-            SERVICE_DELETE_ACCESS_CODE,
-            _async_delete_access_code,
-            DELETE_ACCESS_CODE_SCHEMA,
-        ),
-        (SERVICE_INVITE_USER, _async_invite_user, INVITE_USER_SCHEMA),
-        (SERVICE_UPDATE_USER, _async_update_user, UPDATE_USER_SCHEMA),
-        (SERVICE_DELETE_USER, _async_delete_user, DELETE_USER_SCHEMA),
-        (SERVICE_SET_AUTOLOCK, _async_set_autolock, SET_AUTOLOCK_SCHEMA),
-    ):
+    for action in _ADMIN_ACTIONS:
         async_register_admin_service(
-            hass, DOMAIN, service, handler, schema, SupportsResponse.OPTIONAL
+            hass,
+            DOMAIN,
+            action.service,
+            action.handler,
+            action.schema,
+            SupportsResponse.OPTIONAL,
         )
     hass.services.async_register(
         DOMAIN,

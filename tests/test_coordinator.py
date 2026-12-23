@@ -3,6 +3,7 @@
 import asyncio
 import dataclasses
 from datetime import datetime, timedelta
+from typing import Any
 from unittest.mock import AsyncMock
 
 from aiokwikset import (
@@ -29,9 +30,13 @@ from custom_components.kwikset.coordinator import (
 )
 from homeassistant.components.lock import LockState
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import STATE_UNAVAILABLE
-from homeassistant.core import HomeAssistant
+from homeassistant.const import EVENT_STATE_CHANGED, STATE_UNAVAILABLE
+from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers.event import (
+    async_track_state_change_event,
+    async_track_state_report_event,
+)
 
 from .common import (
     MOCK_DEVICE_ID,
@@ -46,6 +51,7 @@ from .common import (
 )
 
 LOCK_ENTITY = "lock.lock_1"
+ACCESS_CODES = "sensor.lock_1_access_codes"
 NEW_DEVICE_ID = "device-0002"
 
 pytestmark = pytest.mark.usefixtures("mock_setup_library")
@@ -87,7 +93,7 @@ def _last_reported(hass: HomeAssistant) -> datetime:
         ("get_devices", ReauthRequiredError("refused"), ConfigEntryState.SETUP_ERROR),
         ("get_devices", KwiksetConnectionError("down"), ConfigEntryState.SETUP_RETRY),
         ("get_devices", ApiError(500, None, "error"), ConfigEntryState.SETUP_RETRY),
-        ("details", ApiError(404, None, "missing"), ConfigEntryState.SETUP_RETRY),
+        ("details", ReauthRequiredError("refused"), ConfigEntryState.SETUP_ERROR),
         ("history", ReauthRequiredError("refused"), ConfigEntryState.SETUP_ERROR),
         ("subscribe", ReauthRequiredError("refused"), ConfigEntryState.SETUP_ERROR),
         ("subscribe", KwiksetConnectionError("down"), ConfigEntryState.SETUP_RETRY),
@@ -133,14 +139,18 @@ async def test_first_refresh_fails(
 @pytest.mark.parametrize(
     "error", [KwiksetConnectionError("down"), ApiError(500, None, "error")]
 )
-async def test_unreadable_history_does_not_fail_setup(
+@pytest.mark.parametrize("call", ["history", "details"])
+async def test_unreadable_history_or_details_does_not_fail_setup(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
     mock_client: AsyncMock,
     error: Exception,
+    call: str,
 ) -> None:
-    """History only feeds later entities, so failing to read it still loads the Lock."""
-    mock_client.history.get.side_effect = error
+    """History feeds later entities and details only diagnostics: the Lock still loads."""
+    {"history": mock_client.history.get, "details": mock_client.devices.get}[
+        call
+    ].side_effect = error
     mock_config_entry.add_to_hass(hass)
 
     await hass.config_entries.async_setup(mock_config_entry.entry_id)
@@ -160,6 +170,98 @@ async def test_setup_reads_every_lock(
     state = hass.states.get(LOCK_ENTITY)
     assert state is not None
     assert state.state == LockState.LOCKED
+
+
+async def test_unreadable_details_keep_the_last_read(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    init_integration: MockConfigEntry,
+    mock_client: AsyncMock,
+) -> None:
+    """A poll that can't read a Lock's details keeps the Lock and its last details."""
+    mock_client.devices.get.side_effect = ApiError(404, None, "missing")
+
+    await _advance(hass, freezer, CONNECTED_INTERVAL)
+
+    assert mock_client.devices.get.await_count == 2
+    state = hass.states.get(LOCK_ENTITY)
+    assert state is not None
+    assert state.state == LockState.LOCKED
+
+
+def _device(hass: HomeAssistant) -> dr.DeviceEntry:
+    """Return the Lock's device."""
+    [entry] = hass.config_entries.async_entries(DOMAIN)
+    device = dr.async_get(hass).async_get_device_by_identifier(
+        (DOMAIN, MOCK_DEVICE_ID), entry.entry_id
+    )
+    assert device is not None
+    return device
+
+
+@pytest.mark.usefixtures("init_integration")
+async def test_live_rename_and_firmware_reach_the_device(
+    hass: HomeAssistant, live_updates: LiveUpdates
+) -> None:
+    """A Lock renamed or updated live shows its new name and firmware on its device.
+
+    A name the user gave the device stays.
+    """
+    dr.async_get(hass).async_update_device(_device(hass).id, name_by_user="Mine")
+
+    live_updates.push(device_event(devicename="Back Door", firmwareversion="9.9.9"))
+    await hass.async_block_till_done()
+
+    device = _device(hass)
+    assert (device.name, device.sw_version, device.name_by_user) == (
+        "Back Door",
+        "9.9.9",
+        "Mine",
+    )
+
+
+async def test_polled_rename_reaches_the_device(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    init_integration: MockConfigEntry,
+    mock_client: AsyncMock,
+) -> None:
+    """A rename a poll finds shows on the device too."""
+    home = mock_client.homes.get_devices.return_value
+    renamed = dataclasses.replace(home.locks[0], name="Back Door")
+    mock_client.homes.get_devices.return_value = dataclasses.replace(
+        home, locks=[renamed]
+    )
+
+    await _advance(hass, freezer, CONNECTED_INTERVAL)
+
+    assert _device(hass).name == "Back Door"
+
+
+@pytest.mark.usefixtures("init_integration")
+async def test_live_update_with_a_code_and_a_setting_writes_once(
+    hass: HomeAssistant, live_updates: LiveUpdates
+) -> None:
+    """An update that finds a code and changes the battery updates each entity once."""
+    writes: list[str] = []
+
+    @callback
+    def _record(event: Event[Any]) -> None:
+        writes.append(str(event.event_type))
+
+    async_track_state_change_event(hass, ACCESS_CODES, _record)
+    async_track_state_report_event(hass, ACCESS_CODES, _record)
+
+    live_updates.push(
+        device_event(
+            operationtype="SyncAccessCode",
+            accesscodebyindex="ab1207ff",
+            batterypercentage=12,
+        )
+    )
+    await hass.async_block_till_done()
+
+    assert writes == [EVENT_STATE_CHANGED]
 
 
 @pytest.mark.usefixtures("init_integration")

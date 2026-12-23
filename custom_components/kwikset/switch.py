@@ -166,10 +166,4 @@ class KwiksetSwitch(KwiksetEntity, SwitchEntity):
     async def _async_set(self, on: bool) -> None:
         """Send the setting to the Lock, then show it."""
         description = self.entity_description
-        commands = self.coordinator.client.commands
-        # Available, so the Home lists the Lock
-        device = self.coordinator.data.locks[self.device_id].device
-        await self.async_send_command(
-            lambda _device_id: description.set_fn(commands, device, on)
-        )
-        self.coordinator.async_apply_command(device, description.apply_fn(device, on))
+        await self.async_send_setting(description.set_fn, description.apply_fn, on)
