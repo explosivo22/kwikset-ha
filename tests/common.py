@@ -131,12 +131,22 @@ def device_event(device_id: str = MOCK_DEVICE_ID, **wire: Any) -> DeviceEvent:
     return DeviceEvent.from_api({"email": MOCK_EMAIL, "deviceid": device_id, **wire})
 
 
-def home_event(**wire: Any) -> HomeEvent:
-    """Return a live update for a Home or its sharing, from ``onManageHome`` wire keys.
+def recorded_home_event(operation: str, **wire: Any) -> HomeEvent:
+    """Return the Home live update a real account got for ``operation``, as recorded.
 
-    ``Any``: the keys carry whatever JSON the cloud sends.
+    ``tests/fixtures/live_sharing_events.json`` holds ``ShareHome`` (an invite) and
+    ``DeleteShare`` (a removal) for ``MOCK_HOME_ID``. ``wire`` replaces keys of the
+    update, as wire keys (``homeid``); ``Any``: they carry whatever JSON the cloud sends.
     """
-    return HomeEvent.from_api({"email": MOCK_EMAIL, **wire})
+    updates = json.loads(
+        (FIXTURES_DIR.parent / "live_sharing_events.json").read_text(encoding="utf-8")
+    )["updates"]
+    update = next(
+        item["update"]
+        for item in updates
+        if item["update"]["operationtype"] == operation
+    )
+    return HomeEvent.from_api({**update, **wire})
 
 
 def user_event(**wire: Any) -> UserEvent:

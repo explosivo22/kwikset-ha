@@ -38,10 +38,10 @@ from .common import (
     MOCK_HOME_ID,
     LiveUpdates,
     device_event,
-    home_event,
     load_model,
     load_models,
     reauth_flows,
+    recorded_home_event,
     shared_users,
     user_event,
 )
@@ -555,28 +555,35 @@ async def test_a_failed_subscription_stops_those_already_started(
     subscriptions.subscribe_user.return_value.assert_awaited_once_with()
 
 
+@pytest.mark.parametrize(
+    ("operation", "count"), [("ShareHome", "6"), ("DeleteShare", "4")]
+)
 async def test_sharing_change_updates_the_count_without_a_poll(
     hass: HomeAssistant,
     init_integration: MockConfigEntry,
     mock_client: AsyncMock,
     live_updates: LiveUpdates,
+    operation: str,
+    count: str,
 ) -> None:
-    """Sharing the Home with someone shows in the Shared user count at once.
+    """Sharing the Home, or unsharing it, shows in the Shared user count at once.
 
-    homes_sharedusers.json lists five; the cloud lists a sixth after the invite.
+    With the updates a real account got for an invite and a removal. The cloud then
+    lists one more, or one fewer, than homes_sharedusers.json's five.
     """
     users = load_models(SharedUser, "homes_sharedusers.json")
-    mock_client.homes.list_shared_users.return_value = [
-        *users,
-        dataclasses.replace(users[0], email="user8@example.com"),
-    ]
+    mock_client.homes.list_shared_users.return_value = (
+        [*users, dataclasses.replace(users[0], email="user8@example.com")]
+        if operation == "ShareHome"
+        else users[1:]
+    )
     mock_client.homes.get_devices.reset_mock()
     assert shared_users(hass) == "5"
 
-    live_updates.push_home(home_event(operationtype="ShareHome", homeid=MOCK_HOME_ID))
+    live_updates.push_home(recorded_home_event(operation))
     await hass.async_block_till_done()
 
-    assert shared_users(hass) == "6"
+    assert shared_users(hass) == count
     mock_client.homes.get_devices.assert_not_called()
 
 
@@ -589,7 +596,7 @@ async def test_another_homes_sharing_change_is_ignored(
     """The Home subscription covers every Home; another Home's change reads nothing."""
     mock_client.homes.list_shared_users.reset_mock()
 
-    live_updates.push_home(home_event(operationtype="ShareHome", homeid="home-0002"))
+    live_updates.push_home(recorded_home_event("ShareHome", homeid="home-0002"))
     await hass.async_block_till_done()
 
     mock_client.homes.list_shared_users.assert_not_called()
@@ -601,7 +608,7 @@ async def test_another_homes_sharing_change_is_ignored(
     [
         lambda live: live.push_user(user_event(operationtype="UpdateUser")),
         # A change that names no Home may be this one's
-        lambda live: live.push_home(home_event(operationtype="DeleteShare")),
+        lambda live: live.push_home(recorded_home_event("DeleteShare", homeid=None)),
     ],
     ids=["account", "no_home"],
 )
@@ -637,10 +644,8 @@ async def test_a_burst_of_sharing_changes_reads_twice(
     mock_client.homes.list_shared_users.reset_mock()
     mock_client.homes.list_shared_users.return_value = users[1:]
 
-    for _ in range(3):
-        live_updates.push_home(
-            home_event(operationtype="UpdateShare", homeid=MOCK_HOME_ID)
-        )
+    for operation in ("ShareHome", "DeleteShare", "ShareHome"):
+        live_updates.push_home(recorded_home_event(operation))
     await hass.async_block_till_done()
     assert mock_client.homes.list_shared_users.await_count == 1
     assert shared_users(hass) == "4"
@@ -671,7 +676,7 @@ async def test_failed_shared_users_read_keeps_the_count(
     """A read after a live change that fails keeps the last count; refused starts reauth."""
     mock_client.homes.list_shared_users.side_effect = error
 
-    live_updates.push_home(home_event(operationtype="ShareHome", homeid=MOCK_HOME_ID))
+    live_updates.push_home(recorded_home_event("ShareHome"))
     await hass.async_block_till_done()
 
     assert shared_users(hass) == "5"
