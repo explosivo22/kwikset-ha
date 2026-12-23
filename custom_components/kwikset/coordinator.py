@@ -25,6 +25,7 @@ from aiokwikset import (
     KwiksetClient,
     KwiksetConnectionError,
     KwiksetError,
+    LockMqResponse,
     MqttCommandType,
     ReauthRequiredError,
     SharedUser,
@@ -320,10 +321,16 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
         if event.operation is DeviceOperation.REMOVE_DEVICE:
             self._async_refresh_in_background()
             return
+        # The Lock's answer to a create names the Slot it stored the code in; move
+        # the record first, so the CRC it also carries finds that Slot taken
+        moved = (
+            response := event.lock_mq_response
+        ) is not None and self._async_slot_reported(event.device_id, response)
         # A code created in the app arrives as the Slot the Lock reports for it
-        if (
+        found = (
             slot := _found_slot(event)
-        ) is not None and self.access_codes.async_discover(event.device_id, slot):
+        ) is not None and self.access_codes.async_discover(event.device_id, slot)
+        if moved or found:
             self.async_update_access_codes(event.device_id)
         # Any: each value has its Device field's type, named at runtime
         changes: dict[str, Any] = {
@@ -354,6 +361,19 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
                 data,
                 locks={**data.locks, device.device_id: replace(lock, device=device)},
             )
+        )
+
+    @callback
+    def _async_slot_reported(self, device_id: str, response: LockMqResponse) -> bool:
+        """Move a created code to the Slot the Lock answered with; return if it moved."""
+        if (
+            response.command is not MqttCommandType.SET_ACCESS_CODE
+            or response.slot is None
+            or not response.sync_token
+        ):
+            return False
+        return self.access_codes.async_slot_reported(
+            device_id, response.sync_token, response.slot
         )
 
     @callback

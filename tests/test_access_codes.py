@@ -1,9 +1,12 @@
 """Tests for the Access code records and their Store."""
 
+from datetime import timedelta
 from typing import Any
 
 from aiokwikset import AccessCodeSchedule, DayOfWeek, ScheduleType
+from freezegun.api import FrozenDateTimeFactory
 import pytest
+from pytest_homeassistant.common import async_fire_time_changed
 
 from custom_components.kwikset.access_codes import (
     STORAGE_KEY,
@@ -168,3 +171,72 @@ async def test_discovery_records_only_new_slots(hass: HomeAssistant) -> None:
     assert record.source is AccessCodeSource.LOCK
     assert record.code is None
     assert record.schedule_type is ScheduleType.UNKNOWN
+
+
+def _created(slot: int, token: str = "token-1") -> AccessCodeRecord:
+    """Return the record of a code Home Assistant created with a message's sync token."""
+    return AccessCodeRecord(
+        slot=slot,
+        name="Guest",
+        code="1234",
+        schedule_type=ScheduleType.ALL_DAY,
+        source=AccessCodeSource.HA,
+        sync_token=token,
+    )
+
+
+async def test_reported_slot_moves_the_record(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """The Lock's answer to a create moves the record to the Slot it used.
+
+    A record found in that Slot meanwhile was the same code, so it is replaced.
+    """
+    store = AccessCodeStore(hass)
+    await store.async_load()
+    await store.async_save_record(MOCK_DEVICE_ID, _created(5))
+    store.async_discover(MOCK_DEVICE_ID, 30)
+
+    assert store.async_slot_reported(MOCK_DEVICE_ID, "token-1", 30)
+
+    records = store.records(MOCK_DEVICE_ID)
+    assert list(records) == [30]
+    assert records[30].source is AccessCodeSource.HA
+    assert records[30].code == "1234"
+    # Reported again, it changes nothing
+    assert not store.async_slot_reported(MOCK_DEVICE_ID, "token-1", 30)
+    # The move is written, after the delay that gathers discovered codes
+    freezer.tick(timedelta(seconds=11))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    reloaded = AccessCodeStore(hass)
+    await reloaded.async_load()
+    assert list(reloaded.records(MOCK_DEVICE_ID)) == [30]
+
+
+@pytest.mark.parametrize("slot", [0, 251])
+async def test_reported_slot_outside_the_range_is_ignored(
+    hass: HomeAssistant, slot: int
+) -> None:
+    """A Slot no app would use moves nothing."""
+    store = AccessCodeStore(hass)
+    await store.async_load()
+    await store.async_save_record(MOCK_DEVICE_ID, _created(5))
+    assert not store.async_slot_reported(MOCK_DEVICE_ID, "token-1", slot)
+    assert list(store.records(MOCK_DEVICE_ID)) == [5]
+
+
+async def test_slot_reported_before_the_record_is_kept_for_it(
+    hass: HomeAssistant,
+) -> None:
+    """An answer that beats the create's own response places the record when saved."""
+    store = AccessCodeStore(hass)
+    await store.async_load()
+    assert not store.async_slot_reported(MOCK_DEVICE_ID, "token-1", 30)
+
+    saved = await store.async_save_record(MOCK_DEVICE_ID, _created(5))
+
+    assert saved.slot == 30
+    assert list(store.records(MOCK_DEVICE_ID)) == [30]
+    # Used once: another record with the same token isn't moved again
+    assert (await store.async_save_record(MOCK_DEVICE_ID, _created(6))).slot == 6

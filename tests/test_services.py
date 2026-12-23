@@ -374,6 +374,79 @@ async def test_schema_refuses_bad_fields(
     access_code_answers.create.assert_not_awaited()
 
 
+def _answer(live_updates: LiveUpdates, *, token: str, slot: int) -> None:
+    """Report that the Lock stored the code a create sent, in ``slot``.
+
+    As the Lock does: a ``lockmqresponse`` naming the message's sync token, the Slot
+    and status 11, with the Slot's CRC.
+    """
+    live_updates.push(
+        device_event(
+            operationtype="SyncAccessCode",
+            issyncsuccess="true",
+            lockmqresponse=f"{token},0301{slot:02X},11",
+            accesscodebyindex=f"ab12{slot:02x}ff",
+        )
+    )
+
+
+async def test_code_moves_to_the_slot_the_lock_used(
+    hass: HomeAssistant, live_updates: LiveUpdates, access_code_answers: AsyncMock
+) -> None:
+    """A code the Lock stored in another Slot is recorded there, once."""
+    await _create(hass, slot=5)
+    _answer(live_updates, token=TOKEN, slot=30)
+    await hass.async_block_till_done()
+
+    [code] = await _list(hass)
+    assert code["slot"] == 30
+    assert code["source"] == "ha"
+    state = hass.states.get(ACCESS_CODES)
+    assert state is not None
+    assert state.state == "1"
+    # The PIN moved with it
+    await _call(hass, "disable_access_code", {"slot": 30})
+    access_code_answers.disable.assert_awaited_once_with(
+        MOCK_DEVICE_ID,
+        "1234",
+        "Guest",
+        AccessCodeSchedule(schedule_type=ScheduleType.ALL_DAY),
+        30,
+    )
+
+
+async def test_answer_before_the_create_returns_still_moves_the_code(
+    hass: HomeAssistant, live_updates: LiveUpdates, access_code_answers: AsyncMock
+) -> None:
+    """The Lock's answer can arrive while the create is still waiting on the cloud."""
+    result = load_models(AccessCodeResult, "devices_accesscode_create.json")[0]
+
+    async def _create_answered_early(*args: Any) -> AccessCodeResult:
+        """Deliver the Lock's answer before the cloud's response."""
+        _answer(live_updates, token=TOKEN, slot=30)
+        return result
+
+    access_code_answers.create.side_effect = _create_answered_early
+
+    response = await _create(hass, slot=5)
+
+    assert response == {"token": TOKEN, "slot": 30, "name": "Guest"}
+    assert [(code["slot"], code["source"]) for code in await _list(hass)] == [
+        (30, "ha")
+    ]
+
+
+async def test_answer_for_an_unknown_message_moves_nothing(
+    hass: HomeAssistant, live_updates: LiveUpdates
+) -> None:
+    """An answer naming another sync token leaves the records where they are."""
+    await _create(hass, slot=5)
+    _answer(live_updates, token="someone-elses-token", slot=30)
+    await hass.async_block_till_done()
+    # The app's code in 30 is found; the one in 5 stays
+    assert [code["slot"] for code in await _list(hass)] == [5, 30]
+
+
 async def test_create_refuses_a_recorded_slot(
     hass: HomeAssistant, access_code_answers: AsyncMock
 ) -> None:

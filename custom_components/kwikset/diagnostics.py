@@ -34,8 +34,8 @@ TO_REDACT: Final = frozenset(
     }
 )
 
-# An Access code record's PIN and name
-RECORD_TO_REDACT: Final = frozenset({"code", "name"})
+# An Access code record's PIN, name and the cloud's token for its create
+RECORD_TO_REDACT: Final = frozenset({"code", "name", "sync_token"})
 
 
 async def async_get_config_entry_diagnostics(

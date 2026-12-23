@@ -171,10 +171,13 @@ class _Target:
         """Return the Lock's Access code records."""
         return self.coordinator.access_codes.records(self.device_id)
 
-    async def async_save(self, record: AccessCodeRecord) -> None:
-        """Keep a record, and show it on the Lock's entities."""
-        await self.coordinator.access_codes.async_save_record(self.device_id, record)
+    async def async_save(self, record: AccessCodeRecord) -> AccessCodeRecord:
+        """Keep a record, show it on the Lock's entities, and return it as kept."""
+        kept = await self.coordinator.access_codes.async_save_record(
+            self.device_id, record
+        )
         self.coordinator.async_update_access_codes(self.device_id)
+        return kept
 
     async def async_remove(self, slot: int) -> None:
         """Drop the record in a Slot, and show it on the Lock's entities."""
@@ -344,8 +347,10 @@ async def _async_create_access_code(call: ServiceCall) -> ServiceResponse:
             source=AccessCodeSource.HA,
             created_at=now,
             last_updated=now,
+            sync_token=result.token,
         )
-        await target.async_save(record)
+        # The Lock may already have answered with the Slot it used
+        record = await target.async_save(record)
     return _response(result, record)
 
 

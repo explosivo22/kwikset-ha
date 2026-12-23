@@ -7,7 +7,7 @@ kept the records under the same key, by device ID and then by Slot, so they carr
 
 import asyncio
 from collections.abc import Mapping
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 from datetime import datetime
 from enum import StrEnum
 import logging
@@ -29,6 +29,8 @@ STORAGE_KEY: Final = f"{DOMAIN}_access_codes"
 STORAGE_VERSION: Final = 2
 # Seconds to gather discovered codes into one write
 _SAVE_DELAY: Final = 10
+# How many of a Lock's answers to keep for creates not yet recorded
+_EARLY_ANSWERS: Final = 16
 
 # The app's Slots (aiokwikset refuses any other)
 FIRST_SLOT: Final = 1
@@ -79,6 +81,8 @@ class AccessCodeRecord:
     """The whole schedule; 0.8 kept only its type, so a migrated record has none."""
     created_at: datetime | None = None
     last_updated: datetime | None = None
+    sync_token: str | None = None
+    """The sync token of the create that stored the code, which the Lock's answer names."""
 
     def summary(self) -> dict[str, Any]:
         """Return the record without its PIN or schedule, as 0.8 showed it (``Any``: JSON)."""
@@ -102,6 +106,7 @@ class AccessCodeRecord:
             "source": self.source.value,
             "created_at": iso(self.created_at),
             "last_updated": iso(self.last_updated),
+            "sync_token": self.sync_token,
         }
 
     @classmethod
@@ -127,6 +132,9 @@ class AccessCodeRecord:
             source=source,
             created_at=_datetime(data.get("created_at")),
             last_updated=_datetime(data.get("last_updated")),
+            sync_token=token
+            if isinstance(token := data.get("sync_token"), str)
+            else None,
         )
 
 
@@ -201,6 +209,8 @@ class AccessCodeStore:
         )
         self._records: dict[str, dict[int, AccessCodeRecord]] = {}
         self._locks: dict[str, asyncio.Lock] = {}
+        # Slots the Lock reported for sync tokens no record held yet, by device ID
+        self._early_answers: dict[str, dict[str, int]] = {}
 
     def lock(self, device_id: str) -> asyncio.Lock:
         """Return the lock that keeps a Lock's Slot choice and record write together."""
@@ -248,15 +258,56 @@ class AccessCodeStore:
         taken = self._records.get(device_id, {})
         return len(taken) + (slot not in taken)
 
-    async def async_save_record(self, device_id: str, record: AccessCodeRecord) -> None:
-        """Keep a record, replacing any in its Slot, and write it now."""
+    async def async_save_record(
+        self, device_id: str, record: AccessCodeRecord
+    ) -> AccessCodeRecord:
+        """Keep a record, replacing any in its Slot, and write it now.
+
+        If the Lock already answered the record's create with another Slot, the record
+        is kept there. Returns the record as kept.
+        """
+        early = self._early_answers.get(device_id, {})
+        if (
+            record.sync_token is not None
+            and (slot := early.pop(record.sync_token, None)) is not None
+        ):
+            record = replace(record, slot=slot)
         self._records.setdefault(device_id, {})[record.slot] = record
         await self._store.async_save(self._data())
+        return record
 
     async def async_remove_record(self, device_id: str, slot: int) -> None:
         """Drop the record in a Slot, if any, and write now."""
         self._records.get(device_id, {}).pop(slot, None)
         await self._store.async_save(self._data())
+
+    @callback
+    def async_slot_reported(self, device_id: str, sync_token: str, slot: int) -> bool:
+        """Move a created code to the Slot the Lock says it stored it in.
+
+        The Lock may choose another Slot than the create asked for. Whatever was
+        recorded in that Slot was this code, found before its answer, so it is
+        replaced. An answer for a sync token no record holds yet is kept for the
+        record the create is about to write. Returns whether a record moved.
+        """
+        if not FIRST_SLOT <= slot <= LAST_SLOT:
+            return False
+        taken = self._records.setdefault(device_id, {})
+        record = next(
+            (found for found in taken.values() if found.sync_token == sync_token), None
+        )
+        if record is None:
+            early = self._early_answers.setdefault(device_id, {})
+            early[sync_token] = slot
+            while len(early) > _EARLY_ANSWERS:
+                del early[next(iter(early))]
+            return False
+        if record.slot == slot:
+            return False
+        del taken[record.slot]
+        taken[slot] = replace(record, slot=slot, last_updated=dt_util.utcnow())
+        self._store.async_delay_save(self._data, _SAVE_DELAY)
+        return True
 
     @callback
     def async_discover(self, device_id: str, slot: int) -> bool:
