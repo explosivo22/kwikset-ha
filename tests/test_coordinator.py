@@ -31,7 +31,7 @@ from custom_components.kwikset.coordinator import (
 from homeassistant.components.lock import LockState
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import EVENT_STATE_CHANGED, STATE_UNAVAILABLE
-from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.core import CoreState, Event, HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.event import (
     async_track_state_change_event,
@@ -454,6 +454,21 @@ async def test_reconnecting_polls_at_the_refresh_interval(
     assert mock_client.homes.get_devices.await_count == 2
     await _advance(hass, freezer, timedelta(seconds=3))
     assert mock_client.homes.get_devices.await_count == 3
+
+
+async def test_drop_while_stopping_reads_nothing(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    mock_client: AsyncMock,
+    live_updates: LiveUpdates,
+) -> None:
+    """A drop while HA stops reads nothing: the session closes during the stop."""
+    hass.set_state(CoreState.stopping)
+    live_updates.set_state(ConnectionState.RECONNECTING)
+    await hass.async_block_till_done()
+    hass.set_state(CoreState.running)
+
+    assert mock_client.homes.get_devices.await_count == 1
 
 
 async def test_reconnected_refreshes_once_then_polls_slowly(
