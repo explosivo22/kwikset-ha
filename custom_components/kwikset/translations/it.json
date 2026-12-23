@@ -91,6 +91,59 @@
       "connectivity": {
         "name": "Connettività"
       }
+    },
+    "event": {
+      "lock_event": {
+        "name": "Evento serratura",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "locked": "Bloccata",
+              "unlocked": "Sbloccata",
+              "jammed": "Inceppata"
+            }
+          }
+        }
+      }
+    },
+    "sensor": {
+      "battery": {
+        "name": "Batteria"
+      },
+      "last_lock_event": {
+        "name": "Ultimo evento serratura"
+      },
+      "last_lock_user": {
+        "name": "Ultimo utente serratura"
+      },
+      "last_lock_method": {
+        "name": "Ultimo metodo serratura"
+      },
+      "last_lock_category": {
+        "name": "Ultima categoria serratura"
+      },
+      "access_code_count": {
+        "name": "Codici di accesso",
+        "unit_of_measurement": "codici"
+      },
+      "home_user_count": {
+        "name": "Utenti condivisi",
+        "unit_of_measurement": "utenti"
+      }
+    },
+    "switch": {
+      "led_switch": {
+        "name": "LED"
+      },
+      "audio_switch": {
+        "name": "Audio"
+      },
+      "secure_screen_switch": {
+        "name": "Schermo sicuro"
+      },
+      "autolock_switch": {
+        "name": "Blocco automatico"
+      }
     }
   },
   "exceptions": {

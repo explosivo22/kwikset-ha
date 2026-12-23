@@ -26,7 +26,13 @@ from .coordinator import KwiksetConfigEntry, KwiksetCoordinator, KwiksetRuntimeD
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.LOCK]
+PLATFORMS: list[Platform] = [
+    Platform.BINARY_SENSOR,
+    Platform.EVENT,
+    Platform.LOCK,
+    Platform.SENSOR,
+    Platform.SWITCH,
+]
 
 # Where 0.8 (config entry v5 and v6) kept each token, by TokenSet field
 _V6_TOKEN_KEYS: Final = {
@@ -105,10 +111,14 @@ async def async_unload_entry(hass: HomeAssistant, entry: KwiksetConfigEntry) -> 
 async def async_remove_config_entry_device(
     hass: HomeAssistant, entry: KwiksetConfigEntry, device: DeviceEntry
 ) -> bool:
-    """Allow removing a Lock's device only once the Home no longer has the Lock."""
-    locks = entry.runtime_data.coordinator.data.locks
+    """Allow removing a Lock's device only once the Home no longer has the Lock.
+
+    The Home's own device stays while the entry does.
+    """
+    coordinator = entry.runtime_data.coordinator
     return not any(
-        domain == DOMAIN and device_id in locks
+        domain == DOMAIN
+        and (device_id in coordinator.data.locks or device_id == coordinator.home_id)
         for domain, device_id in device.identifiers
     )
 

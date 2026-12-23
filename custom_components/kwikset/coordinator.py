@@ -6,11 +6,11 @@ every 15 minutes while live updates are connected and at the user's refresh inte
 while they reconnect.
 """
 
-from collections.abc import Mapping, Set as AbstractSet
+from collections.abc import Mapping, Sequence, Set as AbstractSet
 from dataclasses import dataclass, fields, replace
 from datetime import timedelta
 import logging
-from typing import Final, override
+from typing import Any, Final, override
 
 from aiokwikset import (
     ApiError,
@@ -25,6 +25,7 @@ from aiokwikset import (
     KwiksetConnectionError,
     KwiksetError,
     ReauthRequiredError,
+    SharedUser,
     SubscriptionError,
     User,
 )
@@ -85,9 +86,11 @@ class KwiksetLockData:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class KwiksetHomeData:
-    """Every Lock in the Home, by device ID."""
+    """Every Lock in the Home, by device ID, and the Home's Shared users."""
 
     locks: Mapping[str, KwiksetLockData]
+    shared_users: Sequence[SharedUser] | None = None
+    """The Home's Shared users, or None if they couldn't be read yet."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -190,7 +193,8 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
     @override
     async def _async_update_data(self) -> KwiksetHomeData:
         """Read every Lock of the Home, with its details and latest history."""
-        previous = data.locks if (data := self.data_or_none) is not None else {}
+        data = self.data_or_none
+        previous = data.locks if data is not None else {}
         try:
             home = await self.client.homes.get_devices(self.home_id)
             locks: dict[str, KwiksetLockData] = {}
@@ -203,10 +207,28 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
                 locks[device.device_id] = KwiksetLockData(
                     device=device, details=details, history=history
                 )
+            shared_users = await self._async_read_shared_users(
+                data.shared_users if data is not None else None
+            )
         except (ApiError, KwiksetConnectionError, ReauthRequiredError) as err:
             raise _update_error(err) from err
         self._async_remove_stale_devices(locks.keys())
-        return KwiksetHomeData(locks=locks)
+        return KwiksetHomeData(locks=locks, shared_users=shared_users)
+
+    async def _async_read_shared_users(
+        self, previous: Sequence[SharedUser] | None
+    ) -> Sequence[SharedUser] | None:
+        """Return the Home's Shared users, or ``previous`` if they can't be read now.
+
+        Only the Shared user count needs them, so a failure here doesn't fail the
+        update; the cloud may also refuse the list to someone who isn't the owner.
+        A refused sign-in still does.
+        """
+        try:
+            return await self.client.homes.list_shared_users(self.home_id)
+        except (KwiksetConnectionError, ApiError) as err:
+            _LOGGER.debug("Could not read the Shared users: %s", err)
+            return previous
 
     async def _async_read_history(
         self, device_id: str, previous: HistoryPage | None
@@ -226,6 +248,8 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
     def _async_remove_stale_devices(self, device_ids: AbstractSet[str]) -> None:
         """Remove each of this entry's Lock devices the Home no longer lists.
 
+        The Home's own device, which holds the Home's entities, stays.
+
         An empty list removes nothing: losing every Lock (and its entity settings) to
         one bad answer costs more than keeping a Lock that really left, which the user
         can then delete by hand.
@@ -237,7 +261,7 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
             registry, self.config_entry.entry_id
         ):
             ids = {value for domain, value in device.identifiers if domain == DOMAIN}
-            if ids and not ids & device_ids:
+            if ids and not ids & device_ids and self.home_id not in ids:
                 _LOGGER.debug("Removing %s, which left the Home", device.name)
                 registry.async_remove_device(device.id)
 
@@ -256,21 +280,42 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
         if event.operation is DeviceOperation.REMOVE_DEVICE:
             self._async_refresh_in_background()
             return
-        changes = {
-            name: value
-            for name in _EVENT_FIELDS
-            if (value := getattr(event, name)) is not None
-        }
+        self._async_fold(
+            event.device_id,
+            {
+                name: value
+                for name in _EVENT_FIELDS
+                if (value := getattr(event, name)) is not None
+            },
+        )
+
+    @callback
+    def async_show_setting(self, device_id: str, name: str, value: Any) -> None:
+        """Show a setting a command just changed, until the Lock reports it.
+
+        ``name`` is the ``Device`` field the command sets. A live update or the next
+        poll replaces it with what the cloud reports. ``Any``: the field's own type.
+        """
+        self._async_fold(device_id, {name: value})
+
+    @callback
+    def _async_fold(self, device_id: str, changes: Mapping[str, Any]) -> None:
+        """Fold ``changes`` into a Lock's device, and tell the entities if it changed.
+
+        ``Any``: each value has its ``Device`` field's type.
+        """
+        if (data := self.data_or_none) is None or (
+            lock := data.locks.get(device_id)
+        ) is None:
+            return
         device = replace(lock.device, **changes)
         if device == lock.device:
             return
         if device.lock_status is not lock.device.lock_status:
-            self._history_pending.add(event.device_id)
+            self._history_pending.add(device_id)
             self._history_debouncer.async_schedule_call()
         self.async_set_updated_data(
-            KwiksetHomeData(
-                locks={**data.locks, event.device_id: replace(lock, device=device)}
-            )
+            replace(data, locks={**data.locks, device_id: replace(lock, device=device)})
         )
 
     @callback
@@ -297,11 +342,12 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
                 continue
             current = self.data.locks[device_id]
             self.async_set_updated_data(
-                KwiksetHomeData(
+                replace(
+                    self.data,
                     locks={
                         **self.data.locks,
                         device_id: replace(current, history=history),
-                    }
+                    },
                 )
             )
 

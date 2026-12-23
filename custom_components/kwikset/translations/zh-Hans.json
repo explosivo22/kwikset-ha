@@ -91,6 +91,59 @@
       "connectivity": {
         "name": "连接状态"
       }
+    },
+    "event": {
+      "lock_event": {
+        "name": "门锁事件",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "locked": "已上锁",
+              "unlocked": "已解锁",
+              "jammed": "卡住"
+            }
+          }
+        }
+      }
+    },
+    "sensor": {
+      "battery": {
+        "name": "电池"
+      },
+      "last_lock_event": {
+        "name": "最近门锁事件"
+      },
+      "last_lock_user": {
+        "name": "最近门锁用户"
+      },
+      "last_lock_method": {
+        "name": "最近开锁方式"
+      },
+      "last_lock_category": {
+        "name": "最近门锁类别"
+      },
+      "access_code_count": {
+        "name": "访问码",
+        "unit_of_measurement": "个"
+      },
+      "home_user_count": {
+        "name": "共享用户",
+        "unit_of_measurement": "人"
+      }
+    },
+    "switch": {
+      "led_switch": {
+        "name": "LED"
+      },
+      "audio_switch": {
+        "name": "声音"
+      },
+      "secure_screen_switch": {
+        "name": "安全屏幕"
+      },
+      "autolock_switch": {
+        "name": "自动上锁"
+      }
     }
   },
   "exceptions": {

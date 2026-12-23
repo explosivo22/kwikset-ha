@@ -91,6 +91,59 @@
       "connectivity": {
         "name": "連線狀態"
       }
+    },
+    "event": {
+      "lock_event": {
+        "name": "門鎖事件",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "locked": "已上鎖",
+              "unlocked": "已解鎖",
+              "jammed": "卡住"
+            }
+          }
+        }
+      }
+    },
+    "sensor": {
+      "battery": {
+        "name": "電池"
+      },
+      "last_lock_event": {
+        "name": "最近門鎖事件"
+      },
+      "last_lock_user": {
+        "name": "最近門鎖使用者"
+      },
+      "last_lock_method": {
+        "name": "最近開鎖方式"
+      },
+      "last_lock_category": {
+        "name": "最近門鎖類別"
+      },
+      "access_code_count": {
+        "name": "存取碼",
+        "unit_of_measurement": "個"
+      },
+      "home_user_count": {
+        "name": "共用使用者",
+        "unit_of_measurement": "人"
+      }
+    },
+    "switch": {
+      "led_switch": {
+        "name": "LED"
+      },
+      "audio_switch": {
+        "name": "聲音"
+      },
+      "secure_screen_switch": {
+        "name": "安全螢幕"
+      },
+      "autolock_switch": {
+        "name": "自動上鎖"
+      }
     }
   },
   "exceptions": {

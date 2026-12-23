@@ -91,6 +91,59 @@
       "connectivity": {
         "name": "Anslutning"
       }
+    },
+    "event": {
+      "lock_event": {
+        "name": "Låshändelse",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "locked": "Låst",
+              "unlocked": "Upplåst",
+              "jammed": "Fastnat"
+            }
+          }
+        }
+      }
+    },
+    "sensor": {
+      "battery": {
+        "name": "Batteri"
+      },
+      "last_lock_event": {
+        "name": "Senaste låshändelse"
+      },
+      "last_lock_user": {
+        "name": "Senaste låsanvändare"
+      },
+      "last_lock_method": {
+        "name": "Senaste låsmetod"
+      },
+      "last_lock_category": {
+        "name": "Senaste låskategori"
+      },
+      "access_code_count": {
+        "name": "Åtkomstkoder",
+        "unit_of_measurement": "koder"
+      },
+      "home_user_count": {
+        "name": "Delade användare",
+        "unit_of_measurement": "användare"
+      }
+    },
+    "switch": {
+      "led_switch": {
+        "name": "LED"
+      },
+      "audio_switch": {
+        "name": "Ljud"
+      },
+      "secure_screen_switch": {
+        "name": "Säker skärm"
+      },
+      "autolock_switch": {
+        "name": "Autolås"
+      }
     }
   },
   "exceptions": {

@@ -91,6 +91,59 @@
       "connectivity": {
         "name": "Connectivity"
       }
+    },
+    "event": {
+      "lock_event": {
+        "name": "Lock event",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "locked": "Locked",
+              "unlocked": "Unlocked",
+              "jammed": "Jammed"
+            }
+          }
+        }
+      }
+    },
+    "sensor": {
+      "battery": {
+        "name": "Battery"
+      },
+      "last_lock_event": {
+        "name": "Last lock event"
+      },
+      "last_lock_user": {
+        "name": "Last lock user"
+      },
+      "last_lock_method": {
+        "name": "Last lock method"
+      },
+      "last_lock_category": {
+        "name": "Last lock category"
+      },
+      "access_code_count": {
+        "name": "Access codes",
+        "unit_of_measurement": "codes"
+      },
+      "home_user_count": {
+        "name": "Shared users",
+        "unit_of_measurement": "users"
+      }
+    },
+    "switch": {
+      "led_switch": {
+        "name": "LED"
+      },
+      "audio_switch": {
+        "name": "Audio"
+      },
+      "secure_screen_switch": {
+        "name": "Secure screen"
+      },
+      "autolock_switch": {
+        "name": "Auto-lock"
+      }
     }
   },
   "exceptions": {

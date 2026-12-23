@@ -91,6 +91,59 @@
       "connectivity": {
         "name": "연결 상태"
       }
+    },
+    "event": {
+      "lock_event": {
+        "name": "잠금 이벤트",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "locked": "잠김",
+              "unlocked": "잠금 해제됨",
+              "jammed": "걸림"
+            }
+          }
+        }
+      }
+    },
+    "sensor": {
+      "battery": {
+        "name": "배터리"
+      },
+      "last_lock_event": {
+        "name": "마지막 잠금 이벤트"
+      },
+      "last_lock_user": {
+        "name": "마지막 잠금 사용자"
+      },
+      "last_lock_method": {
+        "name": "마지막 잠금 방법"
+      },
+      "last_lock_category": {
+        "name": "마지막 잠금 범주"
+      },
+      "access_code_count": {
+        "name": "액세스 코드",
+        "unit_of_measurement": "개"
+      },
+      "home_user_count": {
+        "name": "공유 사용자",
+        "unit_of_measurement": "명"
+      }
+    },
+    "switch": {
+      "led_switch": {
+        "name": "LED"
+      },
+      "audio_switch": {
+        "name": "오디오"
+      },
+      "secure_screen_switch": {
+        "name": "보안 화면"
+      },
+      "autolock_switch": {
+        "name": "자동 잠금"
+      }
     }
   },
   "exceptions": {
