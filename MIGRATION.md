@@ -9,7 +9,7 @@
 1. Update Home Assistant to **2026.12.3** or newer. (0.8.0 needed 2026.12.0.)
 2. Search your scripts and automations for the `kwikset.` actions listed under [Breaking changes](#breaking-changes), and for `kwikset_new_device`.
 
-Then update through HACS and restart Home Assistant.
+Then update through the Marketplace (**Settings** → **Marketplace**; it replaced HACS in Home Assistant 2026.11) and restart Home Assistant.
 
 ### What carries over
 
@@ -77,7 +77,7 @@ The delay can be set while auto-lock is off; the lock keeps it. After moving eve
 
 ### Breaking change: folder rename
 
-The integration folder has been renamed from `kwikset-ha` to `kwikset` to match Home Assistant's domain naming conventions. HACS cannot automatically upgrade across this rename, so a clean reinstall is required.
+The integration folder has been renamed from `kwikset-ha` to `kwikset` to match Home Assistant's domain naming conventions. HACS (now the Marketplace) cannot automatically upgrade across this rename, so a clean reinstall is required.
 
 | Version | Folder Name |
 |---------|-------------|
@@ -91,14 +91,14 @@ The integration folder has been renamed from `kwikset-ha` to `kwikset` to match 
 1. **Remove the integration from Home Assistant**
    Settings → Devices & Services → Kwikset → Delete
 
-2. **Remove via HACS**
-   HACS → Integrations → Kwikset → Remove
+2. **Remove via the Marketplace**
+   Settings → Marketplace → Kwikset → Remove
    *(This deletes the old `kwikset-ha` folder automatically)*
 
 3. **Restart Home Assistant**
 
-4. **Install v0.4.0+ fresh via HACS**
-   [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=explosivo22&repository=kwikset-ha&category=integration)
+4. **Install v0.4.0+ fresh via the Marketplace**
+   [![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=explosivo22&repository=kwikset-ha&category=integration)
    *(Select version 0.4.0 or later when prompted)*
 
 5. **Re-add the integration**
@@ -109,7 +109,7 @@ The integration folder has been renamed from `kwikset-ha` to `kwikset` to match 
 
 ---
 
-### Manual Installation (without HACS)
+### Manual Installation (without the Marketplace)
 
 1. Delete the old folder: `rm -rf custom_components/kwikset-ha`
 2. Download the latest release from [GitHub Releases](https://github.com/explosivo22/kwikset-ha/releases)
@@ -125,7 +125,7 @@ The integration folder has been renamed from `kwikset-ha` to `kwikset` to match 
 |-------|----------|
 | Both `kwikset-ha` and `kwikset` folders exist | Delete `custom_components/kwikset-ha` and restart |
 | "Integration Not Found" error | Verify the folder is named `kwikset` (not `kwikset-ha`) and restart |
-| HACS shows wrong version | Remove and re-add the custom repository in HACS |
+| The Marketplace shows the wrong version | Remove and re-add the custom repository in the Marketplace |
 | Entities missing or unavailable | Wait 1–2 minutes for API polling, then check logs |
 
 ---

@@ -1,7 +1,7 @@
 # Kwikset Smart Locks for Home Assistant
 
 [![License](https://img.shields.io/github/license/explosivo22/kwikset-ha?style=for-the-badge)](https://opensource.org/licenses/Apache-2.0)
-[![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg?style=for-the-badge)](https://github.com/custom-components/hacs)
+[![Marketplace](https://img.shields.io/badge/Marketplace-Custom_repository-orange.svg?style=for-the-badge)](https://www.home-assistant.io/integrations/marketplace/)
 
 Brings the smart locks of a Kwikset or Weiser account into Home Assistant, through the Kwikset cloud. Lock status shows within seconds of a change at the door, on the keypad or in the app.
 

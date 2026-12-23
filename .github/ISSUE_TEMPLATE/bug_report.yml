@@ -59,7 +59,7 @@ body:
         - Home Assistant Core version:
         - Integration version:
         - Python version:
-        - Install type (HACS, manual):
+        - Install type (Marketplace, manual):
       render: markdown
     validations:
       required: true

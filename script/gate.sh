@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run every gate CODING_STANDARDS.md §14 names that runs in Python; hassfest
-# and HACS run as their own CI jobs. CI, the canary, CLAUDE.md and the
+# and the Marketplace validator (hacs/action) run as their own CI jobs. CI, the canary, CLAUDE.md and the
 # kwikset-implementer agent all run this, so the gate lives in one place.
 # Every gate runs even when an earlier one fails, so one run shows them all.
 #

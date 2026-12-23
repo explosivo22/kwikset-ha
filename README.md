@@ -1,7 +1,7 @@
 # Kwikset Smart Locks for Home Assistant
 
 [![License](https://img.shields.io/github/license/explosivo22/kwikset-ha?style=for-the-badge)](https://opensource.org/licenses/Apache-2.0)
-[![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg?style=for-the-badge)](https://github.com/custom-components/hacs)
+[![Marketplace](https://img.shields.io/badge/Marketplace-Custom_repository-orange.svg?style=for-the-badge)](https://www.home-assistant.io/integrations/marketplace/)
 [![Validate](https://github.com/explosivo22/kwikset-ha/actions/workflows/validate.yml/badge.svg)](https://github.com/explosivo22/kwikset-ha/actions/workflows/validate.yml)
 [![HA integration usage](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fanalytics.home-assistant.io%2Fcustom_integrations.json&query=%24.kwikset.total&style=for-the-badge&logo=home-assistant&label=integration%20usage&color=41BDF5)](https://analytics.home-assistant.io/custom_integrations.json)
 [![Quality Scale](https://img.shields.io/badge/Quality%20Scale-Platinum-E5E4E2?style=for-the-badge)](https://developers.home-assistant.io/docs/core/integration-quality-scale)
@@ -47,11 +47,13 @@ Not every lock reports every feature. For a feature a lock doesn't report, the d
 
 ## Installation
 
-### HACS (recommended)
+### Marketplace (recommended)
 
-[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=explosivo22&repository=kwikset-ha&category=integration)
+[![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=explosivo22&repository=kwikset-ha&category=integration)
 
-1. Select the button above, or in HACS open the menu → **Custom repositories** and add `https://github.com/explosivo22/kwikset-ha` as an **Integration**.
+Home Assistant's Marketplace (it replaced HACS in Home Assistant 2026.11) installs custom repositories like this one.
+
+1. Select the button above, or go to **Settings** → **Marketplace** → **Add from link**, enter `https://github.com/explosivo22/kwikset-ha` and select **Add**. If it asks for a type, choose **Integration**.
 2. Download **Kwikset Smart Locks**.
 3. Restart Home Assistant.
 
@@ -501,7 +503,7 @@ logger:
 ## Removal
 
 1. **Settings** → **Devices & services** → **Kwikset Smart Locks** → the entry's menu → **Delete**. Repeat for each home. This removes the devices and entities; the locks, their codes and the Kwikset account are untouched. The access code records, PINs included, stay in `config/.storage/kwikset_access_codes` so they are there if the home is added again; delete that file after uninstalling if you don't want them kept.
-2. To uninstall: in HACS, open **Kwikset Smart Locks** → menu → **Remove**, or for a manual install delete `config/custom_components/kwikset`.
+2. To uninstall: in **Settings** → **Marketplace**, open **Kwikset Smart Locks** → menu → **Remove**, or for a manual install delete `config/custom_components/kwikset`.
 3. Restart Home Assistant.
 
 ## Contributing

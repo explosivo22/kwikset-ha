@@ -37,7 +37,7 @@ rules:
     comment: README's opening describes Kwikset locks and what the integration does with them.
   docs-installation-instructions:
     status: done
-    comment: README's Installation section covers HACS and a manual install.
+    comment: README's Installation section covers the Marketplace and a manual install.
   docs-removal-instructions:
     status: done
     comment: README's Removal section deletes the entry, uninstalls, and says where the access code records stay.
