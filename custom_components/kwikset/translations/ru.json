@@ -156,6 +156,274 @@
     },
     "command_failed": {
       "message": "Замок отклонил команду: {reason}"
+    },
+    "device_not_found": {
+      "message": "{device_id} не является замком дома Kwikset."
+    },
+    "config_entry_not_loaded": {
+      "message": "Дом {title} не загружен. Проверьте интеграцию и повторите попытку."
+    },
+    "invalid_access_code_name": {
+      "message": "Название кода доступа должно содержать от {min} до {max} символов."
+    },
+    "missing_schedule_dates": {
+      "message": "Для диапазона дат нужны дата начала и дата окончания."
+    },
+    "missing_schedule_start_date": {
+      "message": "Для однократного 24-часового кода нужна дата начала."
+    },
+    "missing_schedule_days": {
+      "message": "Для еженедельного кода нужен хотя бы один день недели."
+    },
+    "schedule_ends_before_start": {
+      "message": "Начало расписания должно быть раньше его окончания."
+    },
+    "schedule_year_out_of_range": {
+      "message": "Даты расписания должны приходиться на годы с {first} по {last}."
+    },
+    "no_free_slot": {
+      "message": "Все ячейки замка заняты кодами доступа. Сначала удалите один."
+    },
+    "slot_occupied": {
+      "message": "В ячейке {slot} уже есть код доступа. Измените его или выберите другую ячейку."
+    },
+    "access_code_not_recorded": {
+      "message": "В Home Assistant нет PIN-кода для кода доступа в ячейке {slot}. Укажите код."
+    },
+    "cannot_delete_last_access_code": {
+      "message": "На замке должен оставаться хотя бы один код доступа. Добавьте другой, прежде чем удалять этот."
+    }
+  },
+  "services": {
+    "create_access_code": {
+      "name": "Создать код доступа",
+      "description": "Stores a new Access code on a Lock and records it, PIN included, since the cloud can't read a code back.",
+      "fields": {
+        "device_id": {
+          "name": "Замок",
+          "description": "The Lock that holds the Access code."
+        },
+        "code": {
+          "name": "Код",
+          "description": "The PIN: 4 to 8 digits, not starting with 999999."
+        },
+        "name": {
+          "name": "Название",
+          "description": "2 to 14 characters, such as Dog walker."
+        },
+        "schedule_type": {
+          "name": "Тип расписания",
+          "description": "When the code works."
+        },
+        "slot": {
+          "name": "Ячейка",
+          "description": "Where on the Lock to store the code, 1 to 250. Leave it out, or give 0, for the lowest free Slot."
+        },
+        "start_time": {
+          "name": "Время начала",
+          "description": "When the code starts working each day (weekly) or on the start date. Defaults to 00:00."
+        },
+        "end_time": {
+          "name": "Время окончания",
+          "description": "When the code stops working each day (weekly) or on the end date. Defaults to 23:59."
+        },
+        "start_date": {
+          "name": "Дата начала",
+          "description": "The first day of a date range, or the day a one-time 24-hour code starts. Needed for both."
+        },
+        "end_date": {
+          "name": "Дата окончания",
+          "description": "The last day of a date range. Needed for a date range."
+        },
+        "days_of_week": {
+          "name": "Дни недели",
+          "description": "The days a weekly code works. Needed for a weekly code."
+        }
+      }
+    },
+    "edit_access_code": {
+      "name": "Изменить код доступа",
+      "description": "Replaces the PIN, name and schedule of the Access code in a Slot, and turns it on.",
+      "fields": {
+        "device_id": {
+          "name": "Замок",
+          "description": "The Lock that holds the Access code."
+        },
+        "code": {
+          "name": "Код",
+          "description": "The PIN: 4 to 8 digits, not starting with 999999."
+        },
+        "name": {
+          "name": "Название",
+          "description": "2 to 14 characters, such as Dog walker."
+        },
+        "schedule_type": {
+          "name": "Тип расписания",
+          "description": "When the code works."
+        },
+        "slot": {
+          "name": "Ячейка",
+          "description": "Where on the Lock the code is stored, 1 to 250."
+        },
+        "start_time": {
+          "name": "Время начала",
+          "description": "When the code starts working each day (weekly) or on the start date. Defaults to 00:00."
+        },
+        "end_time": {
+          "name": "Время окончания",
+          "description": "When the code stops working each day (weekly) or on the end date. Defaults to 23:59."
+        },
+        "start_date": {
+          "name": "Дата начала",
+          "description": "The first day of a date range, or the day a one-time 24-hour code starts. Needed for both."
+        },
+        "end_date": {
+          "name": "Дата окончания",
+          "description": "The last day of a date range. Needed for a date range."
+        },
+        "days_of_week": {
+          "name": "Дни недели",
+          "description": "The days a weekly code works. Needed for a weekly code."
+        }
+      }
+    },
+    "enable_access_code": {
+      "name": "Включить код доступа",
+      "description": "Turns on the Access code in a Slot, sending its recorded PIN, name and schedule unless the action gives them.",
+      "fields": {
+        "device_id": {
+          "name": "Замок",
+          "description": "The Lock that holds the Access code."
+        },
+        "slot": {
+          "name": "Ячейка",
+          "description": "Where on the Lock the code is stored, 1 to 250."
+        },
+        "code": {
+          "name": "Код",
+          "description": "The PIN. Needed only for a code with no PIN on record, such as one created in the Kwikset app."
+        },
+        "name": {
+          "name": "Название",
+          "description": "Replaces the recorded name."
+        },
+        "schedule_type": {
+          "name": "Тип расписания",
+          "description": "Replaces the recorded schedule; give its dates, times or days too."
+        },
+        "start_time": {
+          "name": "Время начала",
+          "description": "When the code starts working each day (weekly) or on the start date. Defaults to 00:00."
+        },
+        "end_time": {
+          "name": "Время окончания",
+          "description": "When the code stops working each day (weekly) or on the end date. Defaults to 23:59."
+        },
+        "start_date": {
+          "name": "Дата начала",
+          "description": "The first day of a date range, or the day a one-time 24-hour code starts. Needed for both."
+        },
+        "end_date": {
+          "name": "Дата окончания",
+          "description": "The last day of a date range. Needed for a date range."
+        },
+        "days_of_week": {
+          "name": "Дни недели",
+          "description": "The days a weekly code works. Needed for a weekly code."
+        }
+      }
+    },
+    "disable_access_code": {
+      "name": "Отключить код доступа",
+      "description": "Turns off the Access code in a Slot without deleting it, sending its recorded PIN, name and schedule unless the action gives them.",
+      "fields": {
+        "device_id": {
+          "name": "Замок",
+          "description": "The Lock that holds the Access code."
+        },
+        "slot": {
+          "name": "Ячейка",
+          "description": "Where on the Lock the code is stored, 1 to 250."
+        },
+        "code": {
+          "name": "Код",
+          "description": "The PIN. Needed only for a code with no PIN on record, such as one created in the Kwikset app."
+        },
+        "name": {
+          "name": "Название",
+          "description": "Replaces the recorded name."
+        },
+        "schedule_type": {
+          "name": "Тип расписания",
+          "description": "Replaces the recorded schedule; give its dates, times or days too."
+        },
+        "start_time": {
+          "name": "Время начала",
+          "description": "When the code starts working each day (weekly) or on the start date. Defaults to 00:00."
+        },
+        "end_time": {
+          "name": "Время окончания",
+          "description": "When the code stops working each day (weekly) or on the end date. Defaults to 23:59."
+        },
+        "start_date": {
+          "name": "Дата начала",
+          "description": "The first day of a date range, or the day a one-time 24-hour code starts. Needed for both."
+        },
+        "end_date": {
+          "name": "Дата окончания",
+          "description": "The last day of a date range. Needed for a date range."
+        },
+        "days_of_week": {
+          "name": "Дни недели",
+          "description": "The days a weekly code works. Needed for a weekly code."
+        }
+      }
+    },
+    "delete_access_code": {
+      "name": "Удалить код доступа",
+      "description": "Deletes the Access code in a Slot. A Lock always keeps at least one code.",
+      "fields": {
+        "device_id": {
+          "name": "Замок",
+          "description": "The Lock that holds the Access code."
+        },
+        "slot": {
+          "name": "Ячейка",
+          "description": "Where on the Lock the code is stored, 1 to 250."
+        }
+      }
+    },
+    "list_access_codes": {
+      "name": "Список кодов доступа",
+      "description": "Lists the Access codes recorded for a Lock, those created in Home Assistant and those found from the Kwikset app, without their PINs.",
+      "fields": {
+        "device_id": {
+          "name": "Замок",
+          "description": "The Lock that holds the Access code."
+        }
+      }
+    }
+  },
+  "selector": {
+    "schedule_type": {
+      "options": {
+        "all_day": "Всегда",
+        "date_range": "Диапазон дат",
+        "weekly": "Еженедельно",
+        "one_time_unlimited": "Однократно, без ограничения времени",
+        "one_time_24_hour": "Однократно, на 24 часа"
+      }
+    },
+    "days_of_week": {
+      "options": {
+        "sunday": "Воскресенье",
+        "monday": "Понедельник",
+        "tuesday": "Вторник",
+        "wednesday": "Среда",
+        "thursday": "Четверг",
+        "friday": "Пятница",
+        "saturday": "Суббота"
+      }
     }
   }
 }

@@ -8,8 +8,8 @@
 rules:
   # Bronze
   action-setup:
-    status: todo
-    comment: Slice 5 registers the actions in async_setup.
+    status: done
+    comment: async_setup registers every action once, for all Homes; those that change a Lock are admin-only.
   appropriate-polling:
     status: done
     comment: Live updates come first; the coordinator polls every 15 minutes while they are connected and at refresh_interval (30 to 900 s) while they reconnect.
@@ -70,8 +70,8 @@ rules:
 
   # Silver
   action-exceptions:
-    status: todo
-    comment: Slice 5.
+    status: done
+    comment: Bad input raises ServiceValidationError and a failure on the cloud's side HomeAssistantError, each with a translation key.
   config-entry-unloading:
     status: done
     comment: Unload stops the subscription, removes the state listener and closes the client and the auth, all registered with async_on_unload.
@@ -106,7 +106,7 @@ rules:
     comment: Each Lock is a device with manufacturer, model, model ID, serial number and firmware.
   diagnostics:
     status: done
-    comment: diagnostics.py dumps the entry, the user and each model's raw payload, with tokens, email addresses, names, phone numbers, serial numbers and IDs redacted.
+    comment: diagnostics.py dumps the entry, the user, each model's raw payload and each Lock's Access code records, with tokens, email addresses, names, phone numbers, serial numbers, IDs, PINs and code names redacted.
   discovery:
     status: exempt
     comment: Locks are reached only through the Kwikset cloud; they expose nothing to discover locally.

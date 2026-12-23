@@ -10,11 +10,13 @@ import json
 from pathlib import Path
 from typing import Any
 
+import probatio
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.kwikset.const import DOMAIN
 from homeassistant.components.sensor import ATTR_STATE_CLASS
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
 from .common import MOCK_DEVICE_ID, MOCK_HOME_ID
@@ -76,3 +78,130 @@ def test_every_frozen_key_is_recorded() -> None:
     line = next(row for row in spec.splitlines() if row.startswith("| Entity keys |"))
     frozen = {part.strip(" `") for part in line.split("|")[2].split(",")}
     assert {row["key"] for row in ROWS} == frozen
+
+
+# Any: each action's fields are the JSON the fixture holds
+ACTIONS: dict[str, dict[str, dict[str, Any]]] = json.loads(
+    (Path(__file__).parent / "fixtures" / "compat_0_8.json").read_text(encoding="utf-8")
+)["actions"]
+
+# Actions a later slice of the plan rebuilds; each leaves this set when it lands
+PENDING_ACTIONS = frozenset(
+    {"invite_user", "update_user", "delete_user", "list_users", "set_autolock"}
+)
+
+# What 0.8.0 took that 0.9.0 refuses, as (action, field or None, value) → the start of
+# the spec's Breaking changes row that records it
+ACCEPTED_BREAKS: dict[tuple[str, str | None, Any], str] = {
+    (
+        "delete_all_access_codes",
+        None,
+        None,
+    ): "`kwikset.delete_all_access_codes` removed",
+    ("create_access_code", "slot", 255): "Slots are 1–250",
+    **{
+        (action, "slot", slot): "Slots are 1–250"
+        for action in (
+            "edit_access_code",
+            "enable_access_code",
+            "disable_access_code",
+            "delete_access_code",
+        )
+        for slot in (0, 255)
+    },
+}
+
+
+def _breaking_rows() -> list[str]:
+    """Return the first cell of every row of the spec's Breaking changes table."""
+    spec = (
+        Path(__file__).parent.parent / "docs" / "specs" / "0.9.0-rewrite.md"
+    ).read_text(encoding="utf-8")
+    section = spec.split("## Breaking changes", 1)[1].split("\n## ", 1)[0]
+    return [
+        line.split("|")[1].strip()
+        for line in section.splitlines()
+        if line.startswith("| ") and not line.startswith("| Change |")
+    ]
+
+
+def _accepted(action: str, field: str | None, value: Any) -> bool:
+    """Return whether a refusal is listed, failing if its Breaking changes row is gone."""
+    row = ACCEPTED_BREAKS.get((action, field, value))
+    if row is None:
+        return False
+    assert any(cell.startswith(row) for cell in _breaking_rows()), (
+        f"no Breaking changes row starts {row!r}"
+    )
+    return True
+
+
+def _values(field: dict[str, Any]) -> list[Any]:
+    """Return the values 0.8.0's field offered: its ends, options, example and default."""
+    values: list[Any] = []
+    if field["selector"] == "number":
+        values += [field["min"], field["max"]]
+    if field["selector"] == "select":
+        options = field["options"]
+        values += [[option] for option in options] if field["multiple"] else options
+    values += [field[name] for name in ("example", "default") if name in field]
+    return values
+
+
+@pytest.mark.parametrize(
+    "action", sorted(set(ACTIONS) - PENDING_ACTIONS), ids=lambda action: action
+)
+async def test_action_takes_0_8_fields(
+    hass: HomeAssistant, init_integration: MockConfigEntry, action: str
+) -> None:
+    """Each field 0.8.0's action had still exists, no more strictly, taking its values.
+
+    Anything 0.9.0 refuses that 0.8.0 took is in ACCEPTED_BREAKS, which names its
+    Breaking changes row, so a script written for 0.8.0 fails only where the spec says.
+    """
+    service = hass.services.async_services_for_domain(DOMAIN).get(action)
+    if service is None:
+        assert _accepted(action, None, None), f"{action} is gone"
+        return
+    schema = service.schema
+    assert isinstance(schema, probatio.Schema)
+    keys = {str(key): key for key in schema.schema}
+
+    for name, field in ACTIONS[action].items():
+        assert name in keys, f"{action} lost {name}"
+        key = keys[name]
+        if not field["required"]:
+            assert not isinstance(key, probatio.Required), f"{action} requires {name}"
+        validator = schema.schema[key]
+        for value in _values(field):
+            try:
+                validator(value)
+            except probatio.Invalid:
+                assert _accepted(action, name, value), (
+                    f"{action} refuses {name}={value!r}"
+                )
+    added = [
+        str(key)
+        for key in schema.schema
+        if isinstance(key, probatio.Required) and str(key) not in ACTIONS[action]
+    ]
+    assert not added, f"{action} requires new fields {added}"
+
+
+def test_pending_actions_are_not_built_yet() -> None:
+    """An action leaves PENDING_ACTIONS when its slice lands, so the check above runs."""
+    services_yaml = (
+        Path(__file__).parent.parent / "custom_components" / "kwikset" / "services.yaml"
+    ).read_text(encoding="utf-8")
+    built = {
+        line.split(":")[0] for line in services_yaml.splitlines() if line[:1].isalpha()
+    }
+    assert not built & PENDING_ACTIONS
+
+
+def test_every_0_8_action_is_recorded() -> None:
+    """The fixture holds every action 0.8.0 registered, and the accepted breaks are real."""
+    assert len(ACTIONS) == 12
+    for action, field, _ in ACCEPTED_BREAKS:
+        assert action in ACTIONS
+        assert field is None or field in ACTIONS[action]

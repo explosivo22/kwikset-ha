@@ -16,6 +16,32 @@
     'last_update_success': True,
     'locks': list([
       dict({
+        'access_codes': list([
+          dict({
+            'code': '**REDACTED**',
+            'created_at': '2026-12-01T10:00:00+00:00',
+            'enabled': True,
+            'last_updated': '2026-12-01T10:00:00+00:00',
+            'name': '**REDACTED**',
+            'schedule': dict({
+              'days_of_week': 2,
+              'end_day': None,
+              'end_hour': 17,
+              'end_minute': 0,
+              'end_month': None,
+              'end_year': None,
+              'start_day': None,
+              'start_hour': 9,
+              'start_minute': 0,
+              'start_month': None,
+              'start_year': None,
+            }),
+            'schedule_type': 'weekly',
+            'slot': 3,
+            'source': 'ha',
+            'sync_token': '**REDACTED**',
+          }),
+        ]),
         'details': dict({
           'activationdate': 1650327335059,
           'alexahomelockstatus': '',

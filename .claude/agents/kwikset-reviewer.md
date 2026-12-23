@@ -23,6 +23,7 @@ Work through every changed file against each of these:
 - **Frozen keys.** A change to a frozen entity key's unique ID, unit, class, category or default changes `tests/fixtures/compat_0_8.json` and the Breaking changes table together.
 - **Standards.** Each documented rule the diff breaks, cited by section; skip what ruff, mypy and the tests already enforce.
 - **Behaviour under bad data.** For code fed by the cloud (history, live updates, lists), trace a stale, repeated, empty and out-of-order answer through it, and name any wrong state or repeated event it produces.
+- **Interleaving.** For each action or callback that reads shared state (the Access code Store, coordinator data) and writes it after an `await`, trace two calls running together, and a live update landing at that `await`. Name any lost write, double-used Slot or overwritten record.
 - **Plan.** Each ticked box has code and a test behind it; each box left open is named.
 
 Done when every changed file has been through every check.

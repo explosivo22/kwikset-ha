@@ -95,7 +95,11 @@
 # name: test_entities[sensor.lock_1_access_codes-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
+      'access_codes': list([
+      ]),
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Lock 1 Access codes',
+      'occupied_slots': list([
+      ]),
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
     }),
     'context': <ANY>,
@@ -103,7 +107,7 @@
     'last_changed': <ANY>,
     'last_reported': <ANY>,
     'last_updated': <ANY>,
-    'state': 'unknown',
+    'state': '0',
   })
 # ---
 # name: test_entities[sensor.lock_1_battery-entry]

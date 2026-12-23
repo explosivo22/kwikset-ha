@@ -60,5 +60,25 @@
         }
       }
     }
+  },
+  "services": {
+    "create_access_code": {
+      "service": "mdi:key-plus"
+    },
+    "edit_access_code": {
+      "service": "mdi:key-change"
+    },
+    "enable_access_code": {
+      "service": "mdi:key"
+    },
+    "disable_access_code": {
+      "service": "mdi:key-remove"
+    },
+    "delete_access_code": {
+      "service": "mdi:key-minus"
+    },
+    "list_access_codes": {
+      "service": "mdi:key-chain"
+    }
   }
 }

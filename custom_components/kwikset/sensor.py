@@ -78,6 +78,14 @@ def _detail_attrs(lock: KwiksetLockData) -> dict[str, Any]:
     }
 
 
+def _access_code_attrs(lock: KwiksetLockData) -> dict[str, Any]:
+    """Return the Access code records under 0.8's attribute names, PINs left out."""
+    return {
+        "occupied_slots": list(lock.access_codes),
+        "access_codes": [record.summary() for record in lock.access_codes.values()],
+    }
+
+
 SENSORS: Final = (
     KwiksetSensorEntityDescription(
         key="battery",
@@ -128,8 +136,8 @@ SENSORS: Final = (
         translation_key="access_code_count",
         state_class=SensorStateClass.MEASUREMENT,
         entity_category=EntityCategory.DIAGNOSTIC,
-        # Unknown until slice 5 keeps the Access code records it counts
-        value_fn=lambda lock: None,
+        value_fn=lambda lock: len(lock.access_codes),
+        attrs_fn=_access_code_attrs,
     ),
 )
 

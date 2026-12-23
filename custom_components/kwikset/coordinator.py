@@ -25,6 +25,8 @@ from aiokwikset import (
     KwiksetClient,
     KwiksetConnectionError,
     KwiksetError,
+    LockMqResponse,
+    MqttCommandType,
     ReauthRequiredError,
     SharedUser,
     SubscriptionError,
@@ -42,6 +44,7 @@ from homeassistant.helpers.update_coordinator import (
     UpdateFailedUnreachable,
 )
 
+from .access_codes import AccessCodeRecord, AccessCodeStore
 from .const import (
     CONF_HOME_ID,
     CONF_REFRESH_INTERVAL,
@@ -83,6 +86,8 @@ class KwiksetLockData:
     """The Lock's details and settings, as of the last poll."""
     history: HistoryPage | None
     """The Lock's latest history events, or None if they couldn't be read yet."""
+    access_codes: Mapping[int, AccessCodeRecord]
+    """The Lock's Access code records, by Slot."""
 
     @property
     def latest_event(self) -> HistoryEvent | None:
@@ -131,6 +136,26 @@ def _update_error(err: KwiksetError) -> HomeAssistantError:
     )
 
 
+def _found_slot(event: DeviceEvent) -> int | None:
+    """Return the Slot a sync event reports a code in, or None.
+
+    A sync that failed stored nothing, and the Lock's answer to a delete names the
+    Slot it just emptied.
+    """
+    crc = event.single_access_code_crc
+    response = event.lock_mq_response
+    if (
+        crc is None
+        or event.sync_succeeded is False
+        or (
+            response is not None
+            and response.command is MqttCommandType.DELETE_ACCESS_CODE
+        )
+    ):
+        return None
+    return crc.slot
+
+
 def _reconnecting_interval(entry: ConfigEntry) -> timedelta:
     """Return the entry's fallback poll interval, held to the limits the form allows.
 
@@ -148,7 +173,11 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
     config_entry: KwiksetConfigEntry
 
     def __init__(
-        self, hass: HomeAssistant, entry: KwiksetConfigEntry, client: KwiksetClient
+        self,
+        hass: HomeAssistant,
+        entry: KwiksetConfigEntry,
+        client: KwiksetClient,
+        access_codes: AccessCodeStore,
     ) -> None:
         """Create the coordinator; nothing is read until the first refresh."""
         super().__init__(
@@ -160,6 +189,7 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
             always_update=False,
         )
         self.client = client
+        self.access_codes = access_codes
         self.home_id: str = entry.data[CONF_HOME_ID]
         self._reconnecting_interval = _reconnecting_interval(entry)
         # Whether live updates dropped since they last connected
@@ -213,7 +243,10 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
                     device.device_id, old.history if old is not None else None
                 )
                 locks[device.device_id] = KwiksetLockData(
-                    device=device, details=details, history=history
+                    device=device,
+                    details=details,
+                    history=history,
+                    access_codes=self.access_codes.records(device.device_id),
                 )
             shared_users = await self._async_read_shared_users(
                 data.shared_users if data is not None else None
@@ -288,6 +321,19 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
         if event.operation is DeviceOperation.REMOVE_DEVICE:
             self._async_refresh_in_background()
             return
+        # The Lock's answer to a create names the Slot it stored the code in. Placed
+        # first, so a CRC in the same event finds that Slot taken
+        moved = (
+            (response := event.lock_mq_response) is not None
+            and event.sync_succeeded is not False
+            and self._async_slot_reported(event.device_id, response)
+        )
+        # A code created in the app arrives as the Slot the Lock reports for it
+        found = (
+            slot := _found_slot(event)
+        ) is not None and self.access_codes.async_discover(event.device_id, slot)
+        if moved or found:
+            self.async_update_access_codes(event.device_id)
         # Any: each value has its Device field's type, named at runtime
         changes: dict[str, Any] = {
             name: value
@@ -316,6 +362,36 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
             replace(
                 data,
                 locks={**data.locks, device.device_id: replace(lock, device=device)},
+            )
+        )
+
+    @callback
+    def _async_slot_reported(self, device_id: str, response: LockMqResponse) -> bool:
+        """Move a created code to the Slot the Lock answered with; return if it moved."""
+        if (
+            response.command is not MqttCommandType.SET_ACCESS_CODE
+            or response.slot is None
+            or not response.sync_token
+        ):
+            return False
+        return self.access_codes.async_slot_reported(
+            device_id, response.sync_token, response.slot
+        )
+
+    @callback
+    def async_update_access_codes(self, device_id: str) -> None:
+        """Take a Lock's Access code records from the store, and tell the entities."""
+        if (data := self.data_or_none) is None or (
+            lock := data.locks.get(device_id)
+        ) is None:
+            return
+        records = self.access_codes.records(device_id)
+        if records == lock.access_codes:
+            return
+        self.async_set_updated_data(
+            replace(
+                data,
+                locks={**data.locks, device_id: replace(lock, access_codes=records)},
             )
         )
 

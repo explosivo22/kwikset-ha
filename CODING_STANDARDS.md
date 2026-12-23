@@ -137,7 +137,7 @@ The rules come from Home Assistant core itself: its `pyproject.toml` and `mypy.i
 
 ## 11. Translations
 
-- Every user-facing string lives in `strings.json`: entity names and states, exceptions, config-flow text, actions and repair issues. All 15 files in `translations/` have the same keys. English is copied wherever a translation is missing: after changing `strings.json`, run `python script/sync_translations.py`, which does that copy and lists the keys left to translate.
+- Every user-facing string lives in `strings.json`: entity names and states, exceptions, config-flow text, actions and repair issues. All 15 files in `translations/` have the same keys. After changing `strings.json`, run `python script/sync_translations.py`: it copies English wherever a translation is missing and lists those keys. Translate the short text a user reads in place (entity names and states, selector options, field names, exception messages, config-flow titles, labels and errors) into all 14 languages; descriptions (of actions, fields, flow steps and repair issues) may stay English.
 - Placeholders are named (`{name}`). Values a user should not translate (URLs, codes) are passed as placeholders.
 
 ## 12. Async and I/O
@@ -156,7 +156,7 @@ The rules come from Home Assistant core itself: its `pyproject.toml` and `mypy.i
 - **Shape:** tests set up the integration through `MockConfigEntry.add_to_hass` and `hass.config_entries.async_setup`, and assert on states, the registries and action results. They don't reach into coordinator internals. Each test has a docstring.
 - **Coverage:** `pytest --cov=custom_components.kwikset --cov-branch` with `fail_under = 95` for every module (Silver `test-coverage`). coverage.py's `fail_under` checks only the total, so `script/check_coverage.py` holds each module to it from the JSON report. The config flow is covered 100%, including recovery from each error (Bronze `config-flow-test-coverage`).
 - **No deprecation sneaks in:** an autouse fixture fails any test that logs HA's "Detected that custom integration 'kwikset' …" usage report. `pytest.ini` no longer ignores `DeprecationWarning`.
-- **No setup fails unnoticed:** another autouse fixture fails any test in which a config entry fails to set up or migrate, since HA only logs it. A test that checks such a failure carries `@pytest.mark.expect_setup_error`. Conventions that are fixed patterns (log message style, `probatio.Secret` on password and code fields, background work tied to the entry, and identifiers free of GLOSSARY.md's Avoid words) are checked by `tests/test_conventions.py`.
+- **No setup fails unnoticed:** another autouse fixture fails any test in which a config entry fails to set up or migrate, since HA only logs it. A test that checks such a failure carries `@pytest.mark.expect_setup_error`. Conventions that are fixed patterns (log message style, `probatio.Secret` on password and code fields, `[0-9]` rather than `\d` in schema patterns, background work tied to the entry, identifiers free of GLOSSARY.md's Avoid words, and tests that never touch `.coordinator`) are checked by `tests/test_conventions.py`.
 - **Time:** `init_integration` takes `freezer`, so the clock is frozen before setup. A test that moves time takes `freezer` too; a timer scheduled before the clock froze reads as overdue and fires at once.
 - **Migrations:** each config entry version (v1–v6) and the Store version have a test.
 

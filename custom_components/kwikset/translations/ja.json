@@ -156,6 +156,274 @@
     },
     "command_failed": {
       "message": "ロックがコマンドを拒否しました: {reason}"
+    },
+    "device_not_found": {
+      "message": "{device_id} は Kwikset のホームのロックではありません。"
+    },
+    "config_entry_not_loaded": {
+      "message": "ホーム {title} は読み込まれていません。統合を確認してから再試行してください。"
+    },
+    "invalid_access_code_name": {
+      "message": "アクセスコードの名前は {min}～{max} 文字にしてください。"
+    },
+    "missing_schedule_dates": {
+      "message": "期間指定には開始日と終了日の両方が必要です。"
+    },
+    "missing_schedule_start_date": {
+      "message": "1回限りの24時間コードには開始日が必要です。"
+    },
+    "missing_schedule_days": {
+      "message": "毎週のコードには少なくとも1つの曜日が必要です。"
+    },
+    "schedule_ends_before_start": {
+      "message": "スケジュールの開始は終了より前にしてください。"
+    },
+    "schedule_year_out_of_range": {
+      "message": "スケジュールの日付は {first} 年から {last} 年の間にしてください。"
+    },
+    "no_free_slot": {
+      "message": "ロックのすべてのスロットにアクセスコードがあります。先に1つ削除してください。"
+    },
+    "slot_occupied": {
+      "message": "スロット {slot} にはすでにアクセスコードがあります。編集するか、別のスロットを選んでください。"
+    },
+    "access_code_not_recorded": {
+      "message": "スロット {slot} のアクセスコードの PIN は Home Assistant に記録されていません。コードを指定してください。"
+    },
+    "cannot_delete_last_access_code": {
+      "message": "ロックには少なくとも1つのアクセスコードが必要です。削除する前に別のコードを追加してください。"
+    }
+  },
+  "services": {
+    "create_access_code": {
+      "name": "アクセスコードを作成",
+      "description": "Stores a new Access code on a Lock and records it, PIN included, since the cloud can't read a code back.",
+      "fields": {
+        "device_id": {
+          "name": "ロック",
+          "description": "The Lock that holds the Access code."
+        },
+        "code": {
+          "name": "コード",
+          "description": "The PIN: 4 to 8 digits, not starting with 999999."
+        },
+        "name": {
+          "name": "名前",
+          "description": "2 to 14 characters, such as Dog walker."
+        },
+        "schedule_type": {
+          "name": "スケジュールの種類",
+          "description": "When the code works."
+        },
+        "slot": {
+          "name": "スロット",
+          "description": "Where on the Lock to store the code, 1 to 250. Leave it out, or give 0, for the lowest free Slot."
+        },
+        "start_time": {
+          "name": "開始時刻",
+          "description": "When the code starts working each day (weekly) or on the start date. Defaults to 00:00."
+        },
+        "end_time": {
+          "name": "終了時刻",
+          "description": "When the code stops working each day (weekly) or on the end date. Defaults to 23:59."
+        },
+        "start_date": {
+          "name": "開始日",
+          "description": "The first day of a date range, or the day a one-time 24-hour code starts. Needed for both."
+        },
+        "end_date": {
+          "name": "終了日",
+          "description": "The last day of a date range. Needed for a date range."
+        },
+        "days_of_week": {
+          "name": "曜日",
+          "description": "The days a weekly code works. Needed for a weekly code."
+        }
+      }
+    },
+    "edit_access_code": {
+      "name": "アクセスコードを編集",
+      "description": "Replaces the PIN, name and schedule of the Access code in a Slot, and turns it on.",
+      "fields": {
+        "device_id": {
+          "name": "ロック",
+          "description": "The Lock that holds the Access code."
+        },
+        "code": {
+          "name": "コード",
+          "description": "The PIN: 4 to 8 digits, not starting with 999999."
+        },
+        "name": {
+          "name": "名前",
+          "description": "2 to 14 characters, such as Dog walker."
+        },
+        "schedule_type": {
+          "name": "スケジュールの種類",
+          "description": "When the code works."
+        },
+        "slot": {
+          "name": "スロット",
+          "description": "Where on the Lock the code is stored, 1 to 250."
+        },
+        "start_time": {
+          "name": "開始時刻",
+          "description": "When the code starts working each day (weekly) or on the start date. Defaults to 00:00."
+        },
+        "end_time": {
+          "name": "終了時刻",
+          "description": "When the code stops working each day (weekly) or on the end date. Defaults to 23:59."
+        },
+        "start_date": {
+          "name": "開始日",
+          "description": "The first day of a date range, or the day a one-time 24-hour code starts. Needed for both."
+        },
+        "end_date": {
+          "name": "終了日",
+          "description": "The last day of a date range. Needed for a date range."
+        },
+        "days_of_week": {
+          "name": "曜日",
+          "description": "The days a weekly code works. Needed for a weekly code."
+        }
+      }
+    },
+    "enable_access_code": {
+      "name": "アクセスコードを有効化",
+      "description": "Turns on the Access code in a Slot, sending its recorded PIN, name and schedule unless the action gives them.",
+      "fields": {
+        "device_id": {
+          "name": "ロック",
+          "description": "The Lock that holds the Access code."
+        },
+        "slot": {
+          "name": "スロット",
+          "description": "Where on the Lock the code is stored, 1 to 250."
+        },
+        "code": {
+          "name": "コード",
+          "description": "The PIN. Needed only for a code with no PIN on record, such as one created in the Kwikset app."
+        },
+        "name": {
+          "name": "名前",
+          "description": "Replaces the recorded name."
+        },
+        "schedule_type": {
+          "name": "スケジュールの種類",
+          "description": "Replaces the recorded schedule; give its dates, times or days too."
+        },
+        "start_time": {
+          "name": "開始時刻",
+          "description": "When the code starts working each day (weekly) or on the start date. Defaults to 00:00."
+        },
+        "end_time": {
+          "name": "終了時刻",
+          "description": "When the code stops working each day (weekly) or on the end date. Defaults to 23:59."
+        },
+        "start_date": {
+          "name": "開始日",
+          "description": "The first day of a date range, or the day a one-time 24-hour code starts. Needed for both."
+        },
+        "end_date": {
+          "name": "終了日",
+          "description": "The last day of a date range. Needed for a date range."
+        },
+        "days_of_week": {
+          "name": "曜日",
+          "description": "The days a weekly code works. Needed for a weekly code."
+        }
+      }
+    },
+    "disable_access_code": {
+      "name": "アクセスコードを無効化",
+      "description": "Turns off the Access code in a Slot without deleting it, sending its recorded PIN, name and schedule unless the action gives them.",
+      "fields": {
+        "device_id": {
+          "name": "ロック",
+          "description": "The Lock that holds the Access code."
+        },
+        "slot": {
+          "name": "スロット",
+          "description": "Where on the Lock the code is stored, 1 to 250."
+        },
+        "code": {
+          "name": "コード",
+          "description": "The PIN. Needed only for a code with no PIN on record, such as one created in the Kwikset app."
+        },
+        "name": {
+          "name": "名前",
+          "description": "Replaces the recorded name."
+        },
+        "schedule_type": {
+          "name": "スケジュールの種類",
+          "description": "Replaces the recorded schedule; give its dates, times or days too."
+        },
+        "start_time": {
+          "name": "開始時刻",
+          "description": "When the code starts working each day (weekly) or on the start date. Defaults to 00:00."
+        },
+        "end_time": {
+          "name": "終了時刻",
+          "description": "When the code stops working each day (weekly) or on the end date. Defaults to 23:59."
+        },
+        "start_date": {
+          "name": "開始日",
+          "description": "The first day of a date range, or the day a one-time 24-hour code starts. Needed for both."
+        },
+        "end_date": {
+          "name": "終了日",
+          "description": "The last day of a date range. Needed for a date range."
+        },
+        "days_of_week": {
+          "name": "曜日",
+          "description": "The days a weekly code works. Needed for a weekly code."
+        }
+      }
+    },
+    "delete_access_code": {
+      "name": "アクセスコードを削除",
+      "description": "Deletes the Access code in a Slot. A Lock always keeps at least one code.",
+      "fields": {
+        "device_id": {
+          "name": "ロック",
+          "description": "The Lock that holds the Access code."
+        },
+        "slot": {
+          "name": "スロット",
+          "description": "Where on the Lock the code is stored, 1 to 250."
+        }
+      }
+    },
+    "list_access_codes": {
+      "name": "アクセスコードを一覧表示",
+      "description": "Lists the Access codes recorded for a Lock, those created in Home Assistant and those found from the Kwikset app, without their PINs.",
+      "fields": {
+        "device_id": {
+          "name": "ロック",
+          "description": "The Lock that holds the Access code."
+        }
+      }
+    }
+  },
+  "selector": {
+    "schedule_type": {
+      "options": {
+        "all_day": "常時",
+        "date_range": "期間指定",
+        "weekly": "毎週",
+        "one_time_unlimited": "1回のみ（時間制限なし）",
+        "one_time_24_hour": "1回のみ（24時間）"
+      }
+    },
+    "days_of_week": {
+      "options": {
+        "sunday": "日曜日",
+        "monday": "月曜日",
+        "tuesday": "火曜日",
+        "wednesday": "水曜日",
+        "thursday": "木曜日",
+        "friday": "金曜日",
+        "saturday": "土曜日"
+      }
     }
   }
 }

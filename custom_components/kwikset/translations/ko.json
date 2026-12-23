@@ -156,6 +156,274 @@
     },
     "command_failed": {
       "message": "잠금장치가 명령을 거부했습니다: {reason}"
+    },
+    "device_not_found": {
+      "message": "{device_id}은(는) Kwikset 홈의 잠금장치가 아닙니다."
+    },
+    "config_entry_not_loaded": {
+      "message": "홈 {title}이(가) 로드되지 않았습니다. 통합을 확인한 후 다시 시도하세요."
+    },
+    "invalid_access_code_name": {
+      "message": "출입 코드 이름은 {min}~{max}자여야 합니다."
+    },
+    "missing_schedule_dates": {
+      "message": "기간에는 시작 날짜와 종료 날짜가 모두 필요합니다."
+    },
+    "missing_schedule_start_date": {
+      "message": "1회용 24시간 코드에는 시작 날짜가 필요합니다."
+    },
+    "missing_schedule_days": {
+      "message": "매주 코드에는 요일이 하나 이상 필요합니다."
+    },
+    "schedule_ends_before_start": {
+      "message": "일정의 시작은 종료보다 앞서야 합니다."
+    },
+    "schedule_year_out_of_range": {
+      "message": "일정의 날짜는 {first}년에서 {last}년 사이여야 합니다."
+    },
+    "no_free_slot": {
+      "message": "잠금장치의 모든 슬롯에 출입 코드가 있습니다. 먼저 하나를 삭제하세요."
+    },
+    "slot_occupied": {
+      "message": "슬롯 {slot}에 이미 출입 코드가 있습니다. 편집하거나 다른 슬롯을 선택하세요."
+    },
+    "access_code_not_recorded": {
+      "message": "Home Assistant에 슬롯 {slot} 출입 코드의 PIN이 기록되어 있지 않습니다. 코드를 입력하세요."
+    },
+    "cannot_delete_last_access_code": {
+      "message": "잠금장치에는 출입 코드가 하나 이상 있어야 합니다. 삭제하기 전에 다른 코드를 추가하세요."
+    }
+  },
+  "services": {
+    "create_access_code": {
+      "name": "출입 코드 만들기",
+      "description": "Stores a new Access code on a Lock and records it, PIN included, since the cloud can't read a code back.",
+      "fields": {
+        "device_id": {
+          "name": "잠금장치",
+          "description": "The Lock that holds the Access code."
+        },
+        "code": {
+          "name": "코드",
+          "description": "The PIN: 4 to 8 digits, not starting with 999999."
+        },
+        "name": {
+          "name": "이름",
+          "description": "2 to 14 characters, such as Dog walker."
+        },
+        "schedule_type": {
+          "name": "일정 유형",
+          "description": "When the code works."
+        },
+        "slot": {
+          "name": "슬롯",
+          "description": "Where on the Lock to store the code, 1 to 250. Leave it out, or give 0, for the lowest free Slot."
+        },
+        "start_time": {
+          "name": "시작 시간",
+          "description": "When the code starts working each day (weekly) or on the start date. Defaults to 00:00."
+        },
+        "end_time": {
+          "name": "종료 시간",
+          "description": "When the code stops working each day (weekly) or on the end date. Defaults to 23:59."
+        },
+        "start_date": {
+          "name": "시작 날짜",
+          "description": "The first day of a date range, or the day a one-time 24-hour code starts. Needed for both."
+        },
+        "end_date": {
+          "name": "종료 날짜",
+          "description": "The last day of a date range. Needed for a date range."
+        },
+        "days_of_week": {
+          "name": "요일",
+          "description": "The days a weekly code works. Needed for a weekly code."
+        }
+      }
+    },
+    "edit_access_code": {
+      "name": "출입 코드 편집",
+      "description": "Replaces the PIN, name and schedule of the Access code in a Slot, and turns it on.",
+      "fields": {
+        "device_id": {
+          "name": "잠금장치",
+          "description": "The Lock that holds the Access code."
+        },
+        "code": {
+          "name": "코드",
+          "description": "The PIN: 4 to 8 digits, not starting with 999999."
+        },
+        "name": {
+          "name": "이름",
+          "description": "2 to 14 characters, such as Dog walker."
+        },
+        "schedule_type": {
+          "name": "일정 유형",
+          "description": "When the code works."
+        },
+        "slot": {
+          "name": "슬롯",
+          "description": "Where on the Lock the code is stored, 1 to 250."
+        },
+        "start_time": {
+          "name": "시작 시간",
+          "description": "When the code starts working each day (weekly) or on the start date. Defaults to 00:00."
+        },
+        "end_time": {
+          "name": "종료 시간",
+          "description": "When the code stops working each day (weekly) or on the end date. Defaults to 23:59."
+        },
+        "start_date": {
+          "name": "시작 날짜",
+          "description": "The first day of a date range, or the day a one-time 24-hour code starts. Needed for both."
+        },
+        "end_date": {
+          "name": "종료 날짜",
+          "description": "The last day of a date range. Needed for a date range."
+        },
+        "days_of_week": {
+          "name": "요일",
+          "description": "The days a weekly code works. Needed for a weekly code."
+        }
+      }
+    },
+    "enable_access_code": {
+      "name": "출입 코드 사용",
+      "description": "Turns on the Access code in a Slot, sending its recorded PIN, name and schedule unless the action gives them.",
+      "fields": {
+        "device_id": {
+          "name": "잠금장치",
+          "description": "The Lock that holds the Access code."
+        },
+        "slot": {
+          "name": "슬롯",
+          "description": "Where on the Lock the code is stored, 1 to 250."
+        },
+        "code": {
+          "name": "코드",
+          "description": "The PIN. Needed only for a code with no PIN on record, such as one created in the Kwikset app."
+        },
+        "name": {
+          "name": "이름",
+          "description": "Replaces the recorded name."
+        },
+        "schedule_type": {
+          "name": "일정 유형",
+          "description": "Replaces the recorded schedule; give its dates, times or days too."
+        },
+        "start_time": {
+          "name": "시작 시간",
+          "description": "When the code starts working each day (weekly) or on the start date. Defaults to 00:00."
+        },
+        "end_time": {
+          "name": "종료 시간",
+          "description": "When the code stops working each day (weekly) or on the end date. Defaults to 23:59."
+        },
+        "start_date": {
+          "name": "시작 날짜",
+          "description": "The first day of a date range, or the day a one-time 24-hour code starts. Needed for both."
+        },
+        "end_date": {
+          "name": "종료 날짜",
+          "description": "The last day of a date range. Needed for a date range."
+        },
+        "days_of_week": {
+          "name": "요일",
+          "description": "The days a weekly code works. Needed for a weekly code."
+        }
+      }
+    },
+    "disable_access_code": {
+      "name": "출입 코드 사용 안 함",
+      "description": "Turns off the Access code in a Slot without deleting it, sending its recorded PIN, name and schedule unless the action gives them.",
+      "fields": {
+        "device_id": {
+          "name": "잠금장치",
+          "description": "The Lock that holds the Access code."
+        },
+        "slot": {
+          "name": "슬롯",
+          "description": "Where on the Lock the code is stored, 1 to 250."
+        },
+        "code": {
+          "name": "코드",
+          "description": "The PIN. Needed only for a code with no PIN on record, such as one created in the Kwikset app."
+        },
+        "name": {
+          "name": "이름",
+          "description": "Replaces the recorded name."
+        },
+        "schedule_type": {
+          "name": "일정 유형",
+          "description": "Replaces the recorded schedule; give its dates, times or days too."
+        },
+        "start_time": {
+          "name": "시작 시간",
+          "description": "When the code starts working each day (weekly) or on the start date. Defaults to 00:00."
+        },
+        "end_time": {
+          "name": "종료 시간",
+          "description": "When the code stops working each day (weekly) or on the end date. Defaults to 23:59."
+        },
+        "start_date": {
+          "name": "시작 날짜",
+          "description": "The first day of a date range, or the day a one-time 24-hour code starts. Needed for both."
+        },
+        "end_date": {
+          "name": "종료 날짜",
+          "description": "The last day of a date range. Needed for a date range."
+        },
+        "days_of_week": {
+          "name": "요일",
+          "description": "The days a weekly code works. Needed for a weekly code."
+        }
+      }
+    },
+    "delete_access_code": {
+      "name": "출입 코드 삭제",
+      "description": "Deletes the Access code in a Slot. A Lock always keeps at least one code.",
+      "fields": {
+        "device_id": {
+          "name": "잠금장치",
+          "description": "The Lock that holds the Access code."
+        },
+        "slot": {
+          "name": "슬롯",
+          "description": "Where on the Lock the code is stored, 1 to 250."
+        }
+      }
+    },
+    "list_access_codes": {
+      "name": "출입 코드 목록",
+      "description": "Lists the Access codes recorded for a Lock, those created in Home Assistant and those found from the Kwikset app, without their PINs.",
+      "fields": {
+        "device_id": {
+          "name": "잠금장치",
+          "description": "The Lock that holds the Access code."
+        }
+      }
+    }
+  },
+  "selector": {
+    "schedule_type": {
+      "options": {
+        "all_day": "항상",
+        "date_range": "기간",
+        "weekly": "매주",
+        "one_time_unlimited": "한 번, 시간 제한 없음",
+        "one_time_24_hour": "한 번, 24시간 동안"
+      }
+    },
+    "days_of_week": {
+      "options": {
+        "sunday": "일요일",
+        "monday": "월요일",
+        "tuesday": "화요일",
+        "wednesday": "수요일",
+        "thursday": "목요일",
+        "friday": "금요일",
+        "saturday": "토요일"
+      }
     }
   }
 }
