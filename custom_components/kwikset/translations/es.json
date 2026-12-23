@@ -160,6 +160,9 @@
     "device_not_found": {
       "message": "{device_id} no es una cerradura de un hogar Kwikset."
     },
+    "config_entry_not_found": {
+      "message": "{config_entry_id} no es un hogar Kwikset."
+    },
     "config_entry_not_loaded": {
       "message": "El hogar {title} no está cargado. Revisa la integración y vuelve a intentarlo."
     },
@@ -174,6 +177,12 @@
     },
     "missing_schedule_days": {
       "message": "Un código semanal necesita al menos un día de la semana."
+    },
+    "missing_access_time_weekly": {
+      "message": "Un horario de acceso semanal necesita una hora de inicio, una hora de fin y al menos un día."
+    },
+    "access_time_ends_before_start": {
+      "message": "Un rango de fechas no puede terminar antes de empezar."
     },
     "schedule_ends_before_start": {
       "message": "El inicio de un horario debe ser anterior a su fin."
@@ -402,6 +411,126 @@
           "description": "The Lock that holds the Access code."
         }
       }
+    },
+    "invite_user": {
+      "name": "Invitar usuario",
+      "description": "Shares the home with someone, as an admin or as a member of the chosen locks.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Hogar",
+          "description": "The Kwikset home, by its config entry."
+        },
+        "email": {
+          "name": "Correo electrónico",
+          "description": "The email address of the Kwikset account to share the home with."
+        },
+        "access_level": {
+          "name": "Nivel de acceso",
+          "description": "An admin may use every lock at any time; a member only the allowed locks, within the access time."
+        },
+        "nickname": {
+          "name": "Apodo",
+          "description": "The name the home's users see for them."
+        },
+        "allowed_devices": {
+          "name": "Cerraduras permitidas",
+          "description": "The locks a member may use. An admin may use every lock, so this is ignored for one."
+        },
+        "access_time_type": {
+          "name": "Horario de acceso",
+          "description": "When a member may use the locks: a fixed date range, or the same hours on chosen days each week. Leave it empty for any time."
+        },
+        "start_date": {
+          "name": "Fecha de inicio",
+          "description": "For a date range: the first day of access."
+        },
+        "end_date": {
+          "name": "Fecha de fin",
+          "description": "For a date range: the day access ends."
+        },
+        "start_time": {
+          "name": "Hora de inicio",
+          "description": "For a weekly schedule: when access starts each day."
+        },
+        "end_time": {
+          "name": "Hora de fin",
+          "description": "For a weekly schedule: when access ends each day."
+        },
+        "days": {
+          "name": "Días",
+          "description": "For a weekly schedule: the days of the week with access."
+        }
+      }
+    },
+    "update_user": {
+      "name": "Actualizar usuario",
+      "description": "Changes the access level, locks and, if given, access time of someone the home is shared with.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Hogar",
+          "description": "The Kwikset home, by its config entry."
+        },
+        "email": {
+          "name": "Correo electrónico",
+          "description": "The email address of the shared user to change."
+        },
+        "access_level": {
+          "name": "Nivel de acceso",
+          "description": "An admin may use every lock at any time; a member only the allowed locks, within the access time."
+        },
+        "allowed_devices": {
+          "name": "Cerraduras permitidas",
+          "description": "The locks a member may use. An admin may use every lock, so this is ignored for one."
+        },
+        "access_time_type": {
+          "name": "Horario de acceso",
+          "description": "When a member may use the locks from now on: a fixed date range, or the same hours on chosen days each week. Leave it empty to keep the current one."
+        },
+        "start_date": {
+          "name": "Fecha de inicio",
+          "description": "For a date range: the first day of access."
+        },
+        "end_date": {
+          "name": "Fecha de fin",
+          "description": "For a date range: the day access ends."
+        },
+        "start_time": {
+          "name": "Hora de inicio",
+          "description": "For a weekly schedule: when access starts each day."
+        },
+        "end_time": {
+          "name": "Hora de fin",
+          "description": "For a weekly schedule: when access ends each day."
+        },
+        "days": {
+          "name": "Días",
+          "description": "For a weekly schedule: the days of the week with access."
+        }
+      }
+    },
+    "delete_user": {
+      "name": "Eliminar usuario",
+      "description": "Stops sharing the home with someone.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Hogar",
+          "description": "The Kwikset home, by its config entry."
+        },
+        "email": {
+          "name": "Correo electrónico",
+          "description": "The email address of the shared user to remove."
+        }
+      }
+    },
+    "list_users": {
+      "name": "Listar usuarios",
+      "description": "Lists everyone the home is shared with, with their access level.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Hogar",
+          "description": "The Kwikset home, by its config entry."
+        }
+      }
     }
   },
   "selector": {
@@ -423,6 +552,18 @@
         "thursday": "Jueves",
         "friday": "Viernes",
         "saturday": "Sábado"
+      }
+    },
+    "access_level": {
+      "options": {
+        "member": "Miembro",
+        "admin": "Administrador"
+      }
+    },
+    "access_time_type": {
+      "options": {
+        "date_range": "Rango de fechas",
+        "weekly": "Semanal"
       }
     }
   }

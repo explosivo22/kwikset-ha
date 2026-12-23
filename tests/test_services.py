@@ -1,6 +1,7 @@
-"""Tests for the Access code actions."""
+"""Tests for the Access code and Shared user actions."""
 
 import asyncio
+from dataclasses import replace
 from datetime import date
 from typing import Any
 from unittest.mock import AsyncMock
@@ -9,19 +10,29 @@ from aiokwikset import (
     AccessCodeMinimumError,
     AccessCodeResult,
     AccessCodeSchedule,
+    AccessLevel,
+    AccessTime,
+    AccessTimeType,
+    ApiError,
     CommandFailedError,
     DayOfWeek,
     KwiksetConnectionError,
     ReauthRequiredError,
     ScheduleType,
+    SharedUser,
 )
+from freezegun.api import FrozenDateTimeFactory
 import probatio
 import pytest
-from pytest_homeassistant.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry, MockUser
 
 from custom_components.kwikset.const import DOMAIN
-from homeassistant.core import HomeAssistant, ServiceResponse
-from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.core import Context, HomeAssistant, ServiceResponse
+from homeassistant.exceptions import (
+    HomeAssistantError,
+    ServiceValidationError,
+    Unauthorized,
+)
 from homeassistant.helpers import device_registry as dr
 
 from .common import (
@@ -29,8 +40,10 @@ from .common import (
     MOCK_HOME_ID,
     LiveUpdates,
     device_event,
+    home_event,
     load_models,
     reauth_flows,
+    shared_users,
 )
 
 ACCESS_CODES = "sensor.lock_1_access_codes"
@@ -866,3 +879,515 @@ async def test_unloaded_home_is_refused(
             return_response=True,
         )
     assert err.value.translation_key == "config_entry_not_loaded"
+
+
+async def _call_home(
+    hass: HomeAssistant, service: str, data: dict[str, Any]
+) -> ServiceResponse:
+    """Call a Shared user action on the Home's entry and return its response.
+
+    ``Any``: the call's data, as a script would give it.
+    """
+    [entry] = hass.config_entries.async_entries(DOMAIN)
+    return await hass.services.async_call(
+        DOMAIN,
+        service,
+        {"config_entry_id": entry.entry_id, **data},
+        blocking=True,
+        return_response=True,
+    )
+
+
+def _invited(mock_client: AsyncMock) -> None:
+    """Make the cloud list a sixth Shared user, as after an invite."""
+    users = load_models(SharedUser, "homes_sharedusers.json")
+    mock_client.homes.list_shared_users.return_value = [
+        *users,
+        replace(users[0], email="guest@example.com", shared_with_name="Guest"),
+    ]
+
+
+async def test_invite_member_updates_the_count(
+    hass: HomeAssistant, mock_client: AsyncMock
+) -> None:
+    """Inviting a member sends their Locks, and the count shows them without a poll."""
+    _invited(mock_client)
+
+    response = await _call_home(
+        hass,
+        "invite_user",
+        {
+            "email": "guest@example.com",
+            "access_level": "member",
+            "nickname": "Guest",
+            "allowed_devices": [_device_id(hass)],
+        },
+    )
+
+    assert response == {"email": "guest@example.com", "access_level": "Member"}
+    mock_client.homes.invite_user.assert_awaited_once_with(
+        MOCK_HOME_ID,
+        "guest@example.com",
+        AccessLevel.MEMBER,
+        "Guest",
+        [MOCK_DEVICE_ID],
+        access_time=None,
+    )
+    assert shared_users(hass) == "6"
+
+
+async def test_invite_admin_by_0_8s_level_name(
+    hass: HomeAssistant, mock_client: AsyncMock
+) -> None:
+    """0.8's "Admin" still invites an admin; the library leaves out their Locks."""
+    response = await _call_home(
+        hass,
+        "invite_user",
+        {
+            "email": "guest@example.com",
+            "access_level": "Admin",
+            "nickname": "Guest",
+            "allowed_devices": _device_id(hass),
+        },
+    )
+
+    assert response == {"email": "guest@example.com", "access_level": "Admin"}
+    assert mock_client.homes.invite_user.await_args is not None
+    assert mock_client.homes.invite_user.await_args.args[2] is AccessLevel.ADMIN
+
+
+@pytest.mark.parametrize(
+    ("data", "access_time"),
+    [
+        (
+            {
+                "access_time_type": "date_range",
+                "start_date": "2027-01-01",
+                "end_date": "2027-01-31",
+            },
+            AccessTime(
+                type=AccessTimeType.DATE_RANGE,
+                start_date="1798761600",
+                end_date="1801353600",
+            ),
+        ),
+        (
+            {
+                "access_time_type": "weekly",
+                "start_time": "09:00",
+                "end_time": "17:30",
+                "days": ["monday", "Fri", "Mon"],
+            },
+            AccessTime(
+                type=AccessTimeType.WEEKLY,
+                start_time="1803891600",
+                end_time="1803922200",
+                days=["Mon", "Fri"],
+            ),
+        ),
+    ],
+    ids=["date_range", "weekly"],
+)
+async def test_invite_with_an_access_time(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_client: AsyncMock,
+    data: dict[str, Any],
+    access_time: AccessTime,
+) -> None:
+    """A date range sends its dates, and a weekly schedule today's times and its days.
+
+    Dates at midnight UTC and times on today's date in UTC, as 0.8 sent them; days in
+    the selector's names or 0.8's short ones, each once.
+    """
+    freezer.move_to("2027-03-01 12:00:00+00:00")
+    await _call_home(
+        hass,
+        "invite_user",
+        {
+            "email": "guest@example.com",
+            "access_level": "member",
+            "nickname": "Guest",
+            "allowed_devices": [_device_id(hass)],
+            **data,
+        },
+    )
+
+    assert mock_client.homes.invite_user.await_args is not None
+    assert mock_client.homes.invite_user.await_args.kwargs == {
+        "access_time": access_time
+    }
+
+
+@pytest.mark.parametrize(
+    ("data", "translation_key"),
+    [
+        ({"access_time_type": "date_range"}, "missing_schedule_dates"),
+        (
+            {"access_time_type": "date_range", "start_date": "2027-01-01"},
+            "missing_schedule_dates",
+        ),
+        (
+            {
+                "access_time_type": "date_range",
+                "start_date": "2027-01-31",
+                "end_date": "2027-01-01",
+            },
+            "access_time_ends_before_start",
+        ),
+        (
+            {"access_time_type": "weekly", "start_time": "09:00", "end_time": "17:00"},
+            "missing_access_time_weekly",
+        ),
+        (
+            {"access_time_type": "weekly", "days": ["Mon"]},
+            "missing_access_time_weekly",
+        ),
+    ],
+    ids=[
+        "date_range_without_dates",
+        "date_range_without_end",
+        "date_range_ending_first",
+        "weekly_without_days",
+        "weekly_without_times",
+    ],
+)
+@pytest.mark.parametrize("service", ["invite_user", "update_user"])
+async def test_incomplete_access_time_is_refused(
+    hass: HomeAssistant,
+    mock_client: AsyncMock,
+    service: str,
+    data: dict[str, Any],
+    translation_key: str,
+) -> None:
+    """A schedule missing what its type needs is refused, and nothing is sent."""
+    with pytest.raises(ServiceValidationError) as err:
+        await _call_home(
+            hass,
+            service,
+            {
+                "email": "guest@example.com",
+                "access_level": "member",
+                "allowed_devices": [_device_id(hass)],
+                **({"nickname": "Guest"} if service == "invite_user" else {}),
+                **data,
+            },
+        )
+
+    assert err.value.translation_key == translation_key
+    mock_client.homes.invite_user.assert_not_awaited()
+    mock_client.homes.update_user.assert_not_awaited()
+
+
+async def test_update_user_sends_the_change(
+    hass: HomeAssistant, mock_client: AsyncMock
+) -> None:
+    """Updating sends the level, the Locks and the schedule, and reads the list again."""
+    mock_client.homes.list_shared_users.reset_mock()
+
+    response = await _call_home(
+        hass,
+        "update_user",
+        {
+            "email": "user3@example.com",
+            "access_level": "Admin",
+            "allowed_devices": [_device_id(hass)],
+        },
+    )
+
+    assert response == {"email": "user3@example.com", "access_level": "Admin"}
+    mock_client.homes.update_user.assert_awaited_once_with(
+        MOCK_HOME_ID,
+        "user3@example.com",
+        access_level=AccessLevel.ADMIN,
+        allowed_devices=[MOCK_DEVICE_ID],
+        access_time=None,
+    )
+    mock_client.homes.list_shared_users.assert_awaited_once_with(MOCK_HOME_ID)
+
+
+async def test_delete_user_updates_the_count(
+    hass: HomeAssistant, mock_client: AsyncMock
+) -> None:
+    """Removing someone stops sharing with them, and the count drops at once."""
+    users = load_models(SharedUser, "homes_sharedusers.json")
+    mock_client.homes.list_shared_users.return_value = users[1:]
+
+    response = await _call_home(hass, "delete_user", {"email": "user3@example.com"})
+
+    assert response == {"email": "user3@example.com"}
+    mock_client.homes.remove_user.assert_awaited_once_with(
+        MOCK_HOME_ID, "user3@example.com"
+    )
+    assert shared_users(hass) == "4"
+
+
+async def test_list_users_reads_the_cloud(
+    hass: HomeAssistant, mock_client: AsyncMock
+) -> None:
+    """Listing returns each Shared user's name, email and level, as 0.8 did.
+
+    It reads the cloud, so the count also follows what the list now holds.
+    """
+    _invited(mock_client)
+
+    response = await _call_home(hass, "list_users", {})
+
+    assert response is not None
+    assert response["total"] == 6
+    users = response["users"]
+    assert isinstance(users, list)
+    assert users[0] == {
+        "name": "Name3",
+        "email": "user3@example.com",
+        "access_level": "Member",
+    }
+    assert users[-1] == {
+        "name": "Guest",
+        "email": "guest@example.com",
+        "access_level": "Member",
+    }
+    assert shared_users(hass) == "6"
+
+
+async def test_list_users_without_a_level_or_name(
+    hass: HomeAssistant, mock_client: AsyncMock
+) -> None:
+    """A Shared user the cloud sends without a name or level lists them as empty."""
+    mock_client.homes.list_shared_users.return_value = [
+        SharedUser.from_api({"email": "guest@example.com"})
+    ]
+
+    response = await _call_home(hass, "list_users", {})
+
+    assert response == {
+        "users": [{"name": "", "email": "guest@example.com", "access_level": ""}],
+        "total": 1,
+    }
+
+
+async def test_list_users_returns_only_a_response(hass: HomeAssistant) -> None:
+    """list_users only returns data, as in 0.8, so a call must ask for the response."""
+    [entry] = hass.config_entries.async_entries(DOMAIN)
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            DOMAIN,
+            "list_users",
+            {"config_entry_id": entry.entry_id},
+            blocking=True,
+        )
+
+
+def _user_calls(hass: HomeAssistant) -> list[tuple[str, dict[str, Any]]]:
+    """Return a call of each Shared user action, as (action, data without the entry)."""
+    return [
+        (
+            "invite_user",
+            {
+                "email": "guest@example.com",
+                "access_level": "member",
+                "nickname": "Guest",
+                "allowed_devices": [_device_id(hass)],
+            },
+        ),
+        (
+            "update_user",
+            {
+                "email": "user3@example.com",
+                "access_level": "member",
+                "allowed_devices": [_device_id(hass)],
+            },
+        ),
+        ("delete_user", {"email": "user3@example.com"}),
+        ("list_users", {}),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("error", "translation_key", "reauth"),
+    [
+        (ApiError(403, None, "forbidden"), "api_error", 0),
+        (KwiksetConnectionError("down"), "cannot_connect", 0),
+        (ReauthRequiredError("refused"), "reauth_required", 1),
+    ],
+)
+async def test_user_action_refused_by_the_cloud(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    mock_client: AsyncMock,
+    error: Exception,
+    translation_key: str,
+    reauth: int,
+) -> None:
+    """Each Shared user action the cloud refuses fails with a translated error.
+
+    The count stays as it was; a refused sign-in also starts reauth.
+    """
+    homes = mock_client.homes
+    for method in (homes.invite_user, homes.update_user, homes.remove_user):
+        method.side_effect = error
+    for service, data in _user_calls(hass):
+        # The coordinator's read of the list fails the same way, and keeps the count
+        homes.list_shared_users.side_effect = error
+        with pytest.raises(HomeAssistantError) as err:
+            await _call_home(hass, service, data)
+        assert err.value.translation_key == translation_key, service
+    await hass.async_block_till_done()
+
+    assert shared_users(hass) == "5"
+    assert reauth_flows(hass, init_integration) == reauth
+
+
+async def test_change_kept_when_the_list_cannot_be_read_after(
+    hass: HomeAssistant, init_integration: MockConfigEntry, mock_client: AsyncMock
+) -> None:
+    """An invite the cloud took succeeds though the list can't be read after it.
+
+    A refused sign-in on that read starts reauth, which reads it again.
+    """
+    mock_client.homes.list_shared_users.side_effect = ReauthRequiredError("refused")
+    name, data = _user_calls(hass)[0]
+
+    response = await _call_home(hass, name, data)
+    await hass.async_block_till_done()
+
+    assert response == {"email": "guest@example.com", "access_level": "Member"}
+    assert reauth_flows(hass, init_integration) == 1
+
+
+@pytest.mark.parametrize("service", ["invite_user", "update_user", "delete_user"])
+async def test_user_changes_need_an_admin(
+    hass: HomeAssistant,
+    hass_read_only_user: MockUser,
+    mock_client: AsyncMock,
+    service: str,
+) -> None:
+    """Inviting, updating and removing Shared users is for admins only."""
+    [entry] = hass.config_entries.async_entries(DOMAIN)
+    data = dict(_user_calls(hass))[service]
+    with pytest.raises(Unauthorized):
+        await hass.services.async_call(
+            DOMAIN,
+            service,
+            {"config_entry_id": entry.entry_id, **data},
+            blocking=True,
+            context=Context(user_id=hass_read_only_user.id),
+        )
+    mock_client.homes.invite_user.assert_not_awaited()
+    mock_client.homes.update_user.assert_not_awaited()
+    mock_client.homes.remove_user.assert_not_awaited()
+
+
+async def test_unknown_home_is_refused(hass: HomeAssistant) -> None:
+    """A config entry ID that isn't a Kwikset Home's is refused."""
+    other = MockConfigEntry(domain="other")
+    other.add_to_hass(hass)
+    for entry_id in ("no-such-entry", other.entry_id):
+        with pytest.raises(ServiceValidationError) as err:
+            await hass.services.async_call(
+                DOMAIN,
+                "list_users",
+                {"config_entry_id": entry_id},
+                blocking=True,
+                return_response=True,
+            )
+        assert err.value.translation_key == "config_entry_not_found"
+
+
+async def test_unloaded_home_is_refused_for_users(
+    hass: HomeAssistant, init_integration: MockConfigEntry
+) -> None:
+    """A Shared user action on a Home that isn't loaded is refused."""
+    await hass.config_entries.async_unload(init_integration.entry_id)
+    with pytest.raises(ServiceValidationError) as err:
+        await _call_home(hass, "list_users", {})
+    assert err.value.translation_key == "config_entry_not_loaded"
+
+
+async def test_allowed_device_must_be_a_lock_of_the_home(
+    hass: HomeAssistant, mock_client: AsyncMock
+) -> None:
+    """Allowing a device that isn't one of the Home's Locks is refused; nothing is sent.
+
+    The Home's own device, and a device of another integration.
+    """
+    other = MockConfigEntry(domain="other")
+    other.add_to_hass(hass)
+    foreign = dr.async_get(hass).async_get_or_create(
+        config_entry_id=other.entry_id, identifiers={("other", "x")}
+    )
+    for device_id in (_device_id(hass, MOCK_HOME_ID), foreign.id, "no-such-device"):
+        with pytest.raises(ServiceValidationError) as err:
+            await _call_home(
+                hass,
+                "invite_user",
+                {
+                    "email": "guest@example.com",
+                    "access_level": "member",
+                    "nickname": "Guest",
+                    "allowed_devices": [device_id],
+                },
+            )
+        assert err.value.translation_key == "device_not_found"
+    mock_client.homes.invite_user.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"email": ""},
+        {"email": ".."},
+        {"email": "guest"},
+        {"email": "guest@example.com", "access_level": "owner"},
+        {"email": "guest@example.com", "access_time_type": "monthly"},
+        {"email": "guest@example.com", "days": ["Someday"]},
+    ],
+    ids=["empty_email", "dots", "no_at", "level", "access_time_type", "day"],
+)
+async def test_user_schema_refuses_bad_fields(
+    hass: HomeAssistant, mock_client: AsyncMock, data: dict[str, Any]
+) -> None:
+    """The schema refuses an email, level, schedule type or day the cloud can't take."""
+    with pytest.raises(probatio.Invalid):
+        await _call_home(
+            hass,
+            "invite_user",
+            {
+                "access_level": "member",
+                "nickname": "Guest",
+                "allowed_devices": [_device_id(hass)],
+                **data,
+            },
+        )
+    mock_client.homes.invite_user.assert_not_awaited()
+
+
+async def test_failed_read_after_a_live_change_keeps_a_newer_count(
+    hass: HomeAssistant, mock_client: AsyncMock, live_updates: LiveUpdates
+) -> None:
+    """A live change's read that fails after an invite's read leaves the invite's count.
+
+    The live change's read starts first and fails last; it has nothing newer to show.
+    """
+    release = asyncio.Event()
+    started = asyncio.Event()
+
+    async def _slow_failure(home_id: str) -> list[SharedUser]:
+        started.set()
+        await release.wait()
+        raise KwiksetConnectionError("down")
+
+    mock_client.homes.list_shared_users.side_effect = _slow_failure
+    live_updates.push_home(home_event(operationtype="ShareHome", homeid=MOCK_HOME_ID))
+    await started.wait()
+
+    mock_client.homes.list_shared_users.side_effect = None
+    _invited(mock_client)
+    name, data = _user_calls(hass)[0]
+    await _call_home(hass, name, data)
+    assert shared_users(hass) == "6"
+
+    release.set()
+    await hass.async_block_till_done()
+
+    assert shared_users(hass) == "6"

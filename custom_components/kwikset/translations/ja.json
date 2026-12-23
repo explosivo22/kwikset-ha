@@ -160,6 +160,9 @@
     "device_not_found": {
       "message": "{device_id} は Kwikset のホームのロックではありません。"
     },
+    "config_entry_not_found": {
+      "message": "{config_entry_id} は Kwikset のホームではありません。"
+    },
     "config_entry_not_loaded": {
       "message": "ホーム {title} は読み込まれていません。統合を確認してから再試行してください。"
     },
@@ -174,6 +177,12 @@
     },
     "missing_schedule_days": {
       "message": "毎週のコードには少なくとも1つの曜日が必要です。"
+    },
+    "missing_access_time_weekly": {
+      "message": "毎週のアクセス時間には開始時刻、終了時刻、少なくとも1つの曜日が必要です。"
+    },
+    "access_time_ends_before_start": {
+      "message": "期間指定は開始前に終了できません。"
     },
     "schedule_ends_before_start": {
       "message": "スケジュールの開始は終了より前にしてください。"
@@ -402,6 +411,126 @@
           "description": "The Lock that holds the Access code."
         }
       }
+    },
+    "invite_user": {
+      "name": "ユーザーを招待",
+      "description": "Shares the home with someone, as an admin or as a member of the chosen locks.",
+      "fields": {
+        "config_entry_id": {
+          "name": "ホーム",
+          "description": "The Kwikset home, by its config entry."
+        },
+        "email": {
+          "name": "メールアドレス",
+          "description": "The email address of the Kwikset account to share the home with."
+        },
+        "access_level": {
+          "name": "アクセスレベル",
+          "description": "An admin may use every lock at any time; a member only the allowed locks, within the access time."
+        },
+        "nickname": {
+          "name": "ニックネーム",
+          "description": "The name the home's users see for them."
+        },
+        "allowed_devices": {
+          "name": "許可するロック",
+          "description": "The locks a member may use. An admin may use every lock, so this is ignored for one."
+        },
+        "access_time_type": {
+          "name": "アクセス時間",
+          "description": "When a member may use the locks: a fixed date range, or the same hours on chosen days each week. Leave it empty for any time."
+        },
+        "start_date": {
+          "name": "開始日",
+          "description": "For a date range: the first day of access."
+        },
+        "end_date": {
+          "name": "終了日",
+          "description": "For a date range: the day access ends."
+        },
+        "start_time": {
+          "name": "開始時刻",
+          "description": "For a weekly schedule: when access starts each day."
+        },
+        "end_time": {
+          "name": "終了時刻",
+          "description": "For a weekly schedule: when access ends each day."
+        },
+        "days": {
+          "name": "曜日",
+          "description": "For a weekly schedule: the days of the week with access."
+        }
+      }
+    },
+    "update_user": {
+      "name": "ユーザーを更新",
+      "description": "Changes the access level, locks and, if given, access time of someone the home is shared with.",
+      "fields": {
+        "config_entry_id": {
+          "name": "ホーム",
+          "description": "The Kwikset home, by its config entry."
+        },
+        "email": {
+          "name": "メールアドレス",
+          "description": "The email address of the shared user to change."
+        },
+        "access_level": {
+          "name": "アクセスレベル",
+          "description": "An admin may use every lock at any time; a member only the allowed locks, within the access time."
+        },
+        "allowed_devices": {
+          "name": "許可するロック",
+          "description": "The locks a member may use. An admin may use every lock, so this is ignored for one."
+        },
+        "access_time_type": {
+          "name": "アクセス時間",
+          "description": "When a member may use the locks from now on: a fixed date range, or the same hours on chosen days each week. Leave it empty to keep the current one."
+        },
+        "start_date": {
+          "name": "開始日",
+          "description": "For a date range: the first day of access."
+        },
+        "end_date": {
+          "name": "終了日",
+          "description": "For a date range: the day access ends."
+        },
+        "start_time": {
+          "name": "開始時刻",
+          "description": "For a weekly schedule: when access starts each day."
+        },
+        "end_time": {
+          "name": "終了時刻",
+          "description": "For a weekly schedule: when access ends each day."
+        },
+        "days": {
+          "name": "曜日",
+          "description": "For a weekly schedule: the days of the week with access."
+        }
+      }
+    },
+    "delete_user": {
+      "name": "ユーザーを削除",
+      "description": "Stops sharing the home with someone.",
+      "fields": {
+        "config_entry_id": {
+          "name": "ホーム",
+          "description": "The Kwikset home, by its config entry."
+        },
+        "email": {
+          "name": "メールアドレス",
+          "description": "The email address of the shared user to remove."
+        }
+      }
+    },
+    "list_users": {
+      "name": "ユーザーを一覧表示",
+      "description": "Lists everyone the home is shared with, with their access level.",
+      "fields": {
+        "config_entry_id": {
+          "name": "ホーム",
+          "description": "The Kwikset home, by its config entry."
+        }
+      }
     }
   },
   "selector": {
@@ -423,6 +552,18 @@
         "thursday": "木曜日",
         "friday": "金曜日",
         "saturday": "土曜日"
+      }
+    },
+    "access_level": {
+      "options": {
+        "member": "メンバー",
+        "admin": "管理者"
+      }
+    },
+    "access_time_type": {
+      "options": {
+        "date_range": "期間指定",
+        "weekly": "毎週"
       }
     }
   }

@@ -6,7 +6,9 @@ schemas. Review is left with the rules that need judgement.
 
 import ast
 import itertools
+import json
 from pathlib import Path
+import re
 
 import probatio
 import pytest
@@ -221,6 +223,67 @@ def test_avoided_identifiers_are_found() -> None:
         "home_user_count",
         "door_status",
     }
+
+
+# Words GLOSSARY.md's Avoid lists rule out of user-facing text (strings.json's English,
+# services.yaml's examples). Only those no correct sentence needs: "account", "device",
+# "member" (an access level) and "PIN" have right uses and are left to review.
+AVOIDED_TEXT = (
+    "guest",
+    "passcode",
+    "user code",
+    "home user",
+    "door status",
+    "lock state",
+    "tracked code",
+)
+
+
+def _user_texts() -> list[tuple[str, str]]:
+    """Return each user-facing text with where it is: strings.json, then services.yaml."""
+    texts: list[tuple[str, str]] = []
+
+    def walk(where: str, node: object) -> None:
+        if isinstance(node, dict):
+            for key, value in node.items():
+                walk(f"{where}.{key}", value)
+        elif isinstance(node, str):
+            texts.append((where, node))
+
+    walk("strings", json.loads((PACKAGE / "strings.json").read_text(encoding="utf-8")))
+    services_yaml = (PACKAGE / "services.yaml").read_text(encoding="utf-8")
+    texts += [
+        (f"services.yaml:{number}", line)
+        for number, line in enumerate(services_yaml.splitlines(), 1)
+        if line.strip().startswith("example:")
+    ]
+    return texts
+
+
+def _avoided_in(text: str) -> list[str]:
+    """Return each avoided word or phrase in a text, matched as whole words."""
+    return [
+        word
+        for word in AVOIDED_TEXT
+        if re.search(rf"\b{re.escape(word)}\b", text, re.IGNORECASE)
+    ]
+
+
+def test_user_text_follows_the_glossary() -> None:
+    """Names, descriptions, messages and examples avoid GLOSSARY.md's Avoid words."""
+    texts = _user_texts()
+    assert any(where.startswith("services.yaml") for where, _ in texts)
+    found = [
+        f"{where}: {words}" for where, text in texts if (words := _avoided_in(text))
+    ]
+    assert not found
+
+
+def test_avoided_text_is_found() -> None:
+    """The text scan flags an avoided word, any case, but not one inside another."""
+    assert _avoided_in('example: "guest@example.com"') == ["guest"]
+    assert _avoided_in("The Lock State is shown") == ["lock state"]
+    assert _avoided_in("Guesthouse") == []
 
 
 def _patterns(validator: object) -> list[str]:

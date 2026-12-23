@@ -160,6 +160,9 @@
     "device_not_found": {
       "message": "{device_id}은(는) Kwikset 홈의 잠금장치가 아닙니다."
     },
+    "config_entry_not_found": {
+      "message": "{config_entry_id}은(는) Kwikset 집이 아닙니다."
+    },
     "config_entry_not_loaded": {
       "message": "홈 {title}이(가) 로드되지 않았습니다. 통합을 확인한 후 다시 시도하세요."
     },
@@ -174,6 +177,12 @@
     },
     "missing_schedule_days": {
       "message": "매주 코드에는 요일이 하나 이상 필요합니다."
+    },
+    "missing_access_time_weekly": {
+      "message": "매주 접근 시간에는 시작 시간, 종료 시간, 요일이 하나 이상 필요합니다."
+    },
+    "access_time_ends_before_start": {
+      "message": "기간은 시작하기 전에 끝날 수 없습니다."
     },
     "schedule_ends_before_start": {
       "message": "일정의 시작은 종료보다 앞서야 합니다."
@@ -402,6 +411,126 @@
           "description": "The Lock that holds the Access code."
         }
       }
+    },
+    "invite_user": {
+      "name": "사용자 초대",
+      "description": "Shares the home with someone, as an admin or as a member of the chosen locks.",
+      "fields": {
+        "config_entry_id": {
+          "name": "집",
+          "description": "The Kwikset home, by its config entry."
+        },
+        "email": {
+          "name": "이메일",
+          "description": "The email address of the Kwikset account to share the home with."
+        },
+        "access_level": {
+          "name": "접근 수준",
+          "description": "An admin may use every lock at any time; a member only the allowed locks, within the access time."
+        },
+        "nickname": {
+          "name": "별명",
+          "description": "The name the home's users see for them."
+        },
+        "allowed_devices": {
+          "name": "허용된 잠금장치",
+          "description": "The locks a member may use. An admin may use every lock, so this is ignored for one."
+        },
+        "access_time_type": {
+          "name": "접근 시간",
+          "description": "When a member may use the locks: a fixed date range, or the same hours on chosen days each week. Leave it empty for any time."
+        },
+        "start_date": {
+          "name": "시작 날짜",
+          "description": "For a date range: the first day of access."
+        },
+        "end_date": {
+          "name": "종료 날짜",
+          "description": "For a date range: the day access ends."
+        },
+        "start_time": {
+          "name": "시작 시간",
+          "description": "For a weekly schedule: when access starts each day."
+        },
+        "end_time": {
+          "name": "종료 시간",
+          "description": "For a weekly schedule: when access ends each day."
+        },
+        "days": {
+          "name": "요일",
+          "description": "For a weekly schedule: the days of the week with access."
+        }
+      }
+    },
+    "update_user": {
+      "name": "사용자 업데이트",
+      "description": "Changes the access level, locks and, if given, access time of someone the home is shared with.",
+      "fields": {
+        "config_entry_id": {
+          "name": "집",
+          "description": "The Kwikset home, by its config entry."
+        },
+        "email": {
+          "name": "이메일",
+          "description": "The email address of the shared user to change."
+        },
+        "access_level": {
+          "name": "접근 수준",
+          "description": "An admin may use every lock at any time; a member only the allowed locks, within the access time."
+        },
+        "allowed_devices": {
+          "name": "허용된 잠금장치",
+          "description": "The locks a member may use. An admin may use every lock, so this is ignored for one."
+        },
+        "access_time_type": {
+          "name": "접근 시간",
+          "description": "When a member may use the locks from now on: a fixed date range, or the same hours on chosen days each week. Leave it empty to keep the current one."
+        },
+        "start_date": {
+          "name": "시작 날짜",
+          "description": "For a date range: the first day of access."
+        },
+        "end_date": {
+          "name": "종료 날짜",
+          "description": "For a date range: the day access ends."
+        },
+        "start_time": {
+          "name": "시작 시간",
+          "description": "For a weekly schedule: when access starts each day."
+        },
+        "end_time": {
+          "name": "종료 시간",
+          "description": "For a weekly schedule: when access ends each day."
+        },
+        "days": {
+          "name": "요일",
+          "description": "For a weekly schedule: the days of the week with access."
+        }
+      }
+    },
+    "delete_user": {
+      "name": "사용자 삭제",
+      "description": "Stops sharing the home with someone.",
+      "fields": {
+        "config_entry_id": {
+          "name": "집",
+          "description": "The Kwikset home, by its config entry."
+        },
+        "email": {
+          "name": "이메일",
+          "description": "The email address of the shared user to remove."
+        }
+      }
+    },
+    "list_users": {
+      "name": "사용자 목록",
+      "description": "Lists everyone the home is shared with, with their access level.",
+      "fields": {
+        "config_entry_id": {
+          "name": "집",
+          "description": "The Kwikset home, by its config entry."
+        }
+      }
     }
   },
   "selector": {
@@ -423,6 +552,18 @@
         "thursday": "목요일",
         "friday": "금요일",
         "saturday": "토요일"
+      }
+    },
+    "access_level": {
+      "options": {
+        "member": "멤버",
+        "admin": "관리자"
+      }
+    },
+    "access_time_type": {
+      "options": {
+        "date_range": "기간",
+        "weekly": "매주"
       }
     }
   }

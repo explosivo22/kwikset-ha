@@ -21,6 +21,7 @@ from aiokwikset import (
     DeviceOperation,
     HistoryEvent,
     HistoryPage,
+    HomeEvent,
     KwiksetAuth,
     KwiksetClient,
     KwiksetConnectionError,
@@ -30,7 +31,9 @@ from aiokwikset import (
     ReauthRequiredError,
     SharedUser,
     SubscriptionError,
+    Unsubscribe,
     User,
+    UserEvent,
 )
 
 from homeassistant.config_entries import ConfigEntry
@@ -63,6 +66,9 @@ HISTORY_SIZE: Final = 10
 # Seconds to wait after a live Lock status change before reading history, so a burst
 # of events reads it once
 HISTORY_COOLDOWN: Final = 5.0
+# Seconds after reading the Shared users for a live sharing change before reading them
+# again, so a burst of changes reads them at most twice
+SHARED_USERS_COOLDOWN: Final = 2.0
 
 # The Device fields a DeviceEvent also carries, which a live update may change
 _EVENT_FIELDS: Final = tuple(
@@ -202,17 +208,42 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
             immediate=False,
             function=self._async_start_history_read,
         )
+        self._shared_users_debouncer = Debouncer(
+            hass,
+            _LOGGER,
+            cooldown=SHARED_USERS_COOLDOWN,
+            immediate=True,
+            function=self._async_start_shared_users_read,
+        )
 
     @override
     async def _async_setup(self) -> None:
-        """Start live updates, and follow their connection to set the poll interval."""
+        """Start live updates, and follow their connection to set the poll interval.
+
+        The Locks' updates, and the account's and Homes', which change the Shared users.
+        """
         entry = self.config_entry
         entry.async_on_unload(
             self.client.subscriptions.add_state_listener(self._async_connection_changed)
         )
+        subscriptions = self.client.subscriptions
+        on_error = self._async_subscription_error
         try:
-            unsubscribe = await self.client.subscriptions.subscribe_device(
-                self._async_device_event, on_error=self._async_subscription_error
+            # Each stops on unload as soon as it starts, also if a later one fails
+            self._async_stop_on_unload(
+                await subscriptions.subscribe_device(
+                    self._async_device_event, on_error=on_error
+                )
+            )
+            self._async_stop_on_unload(
+                await subscriptions.subscribe_user(
+                    self._async_user_event, on_error=on_error
+                )
+            )
+            self._async_stop_on_unload(
+                await subscriptions.subscribe_home(
+                    self._async_home_event, on_error=on_error
+                )
             )
         except (
             ApiError,
@@ -222,11 +253,15 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
         ) as err:
             raise _update_error(err) from err
 
+    @callback
+    def _async_stop_on_unload(self, unsubscribe: Unsubscribe) -> None:
+        """Stop a subscription when the entry unloads, or when its setup fails."""
+
         async def _async_unsubscribe() -> None:
             """Stop the subscription; the library's handle is not a coroutine type."""
             await unsubscribe()
 
-        entry.async_on_unload(_async_unsubscribe)
+        self.config_entry.async_on_unload(_async_unsubscribe)
 
     @override
     async def _async_update_data(self) -> KwiksetHomeData:
@@ -270,6 +305,52 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
         except (KwiksetConnectionError, ApiError) as err:
             _LOGGER.debug("Could not read the Shared users: %s", err)
             return previous
+
+    async def async_refresh_shared_users(self) -> None:
+        """Read the Home's Shared users again, and tell the entities if they changed.
+
+        After an action changed them, or a live update said they changed. A read that
+        fails changes nothing: another read may have shown a newer list meanwhile. A
+        refused sign-in starts reauth, which reloads the entry and reads them again.
+        """
+        try:
+            shared_users = await self.client.homes.list_shared_users(self.home_id)
+        except ReauthRequiredError:
+            self.config_entry.async_start_reauth(self.hass)
+            return
+        except (KwiksetConnectionError, ApiError) as err:
+            _LOGGER.debug("Could not read the Shared users: %s", err)
+            return
+        self.async_set_shared_users(shared_users)
+
+    @callback
+    def async_set_shared_users(self, shared_users: Sequence[SharedUser] | None) -> None:
+        """Replace the Home's Shared users, and tell the entities if they changed."""
+        if shared_users == self.data.shared_users:
+            return
+        self.async_set_updated_data(replace(self.data, shared_users=shared_users))
+
+    @callback
+    def _async_user_event(self, event: UserEvent) -> None:
+        """Read the Shared users again after a change on the account."""
+        self._shared_users_debouncer.async_schedule_call()
+
+    @callback
+    def _async_home_event(self, event: HomeEvent) -> None:
+        """Read the Shared users again after a change on this Home or its sharing.
+
+        The subscription covers every Home of the account; another Home's is ignored.
+        """
+        if event.home_id is not None and event.home_id != self.home_id:
+            return
+        self._shared_users_debouncer.async_schedule_call()
+
+    @callback
+    def _async_start_shared_users_read(self) -> None:
+        """Read the Shared users as entry work, which unloading cancels."""
+        self.config_entry.async_create_background_task(
+            self.hass, self.async_refresh_shared_users(), "kwikset shared users"
+        )
 
     async def _async_read_history(
         self, device_id: str, previous: HistoryPage | None
@@ -476,6 +557,7 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
 
     @override
     async def async_shutdown(self) -> None:
-        """Stop the history debouncer, then the coordinator."""
+        """Stop the debouncers, then the coordinator."""
         self._history_debouncer.async_shutdown()
+        self._shared_users_debouncer.async_shutdown()
         await super().async_shutdown()

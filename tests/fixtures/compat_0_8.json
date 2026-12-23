@@ -1,5 +1,5 @@
 {
-  "_comment": "Each frozen entity key of the spec's compatibility table, with the registry properties 0.8.0 gave it (read from tag 0.8.0's platform modules), and each action's fields as 0.8.0's services.yaml declared them. An upgrade in place keeps these, so automations, dashboards, scripts and long-term statistics carry on. Change a row only together with a row in the spec's Breaking changes table.",
+  "_comment": "Each frozen entity key of the spec's compatibility table, with the registry properties 0.8.0 gave it (read from tag 0.8.0's platform modules), and each action's fields as 0.8.0's services.yaml declared them. An upgrade in place keeps these, so automations, dashboards, scripts and long-term statistics carry on. Change a row only together with a row in the spec's Breaking changes table. admin_actions lists the actions 0.8.0 registered as admin-only: none, since its async_setup_services used hass.services.async_register for all of them.",
   "entities": [
     {
       "platform": "lock",
@@ -597,5 +597,6 @@
         "default": "30"
       }
     }
-  }
+  },
+  "admin_actions": []
 }

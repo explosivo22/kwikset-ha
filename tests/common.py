@@ -11,9 +11,11 @@ from unittest.mock import AsyncMock
 from aiokwikset import (
     ConnectionState,
     DeviceEvent,
+    HomeEvent,
     MFAChallenge,
     SubscriptionError,
     TokenSet,
+    UserEvent,
 )
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -29,6 +31,8 @@ MOCK_HOME_NAME = "Home 1"
 MOCK_EMAIL = "user1@example.com"
 # The Lock that homes_v2_devices.json lists, and devices_v2.json describes
 MOCK_DEVICE_ID = "device-0001"
+# The Home's Shared user count (key home_user_count)
+SHARED_USERS = "sensor.home_1_shared_users"
 
 MOCK_TOKENS = TokenSet(
     email=MOCK_EMAIL,
@@ -127,6 +131,22 @@ def device_event(device_id: str = MOCK_DEVICE_ID, **wire: Any) -> DeviceEvent:
     return DeviceEvent.from_api({"email": MOCK_EMAIL, "deviceid": device_id, **wire})
 
 
+def home_event(**wire: Any) -> HomeEvent:
+    """Return a live update for a Home or its sharing, from ``onManageHome`` wire keys.
+
+    ``Any``: the keys carry whatever JSON the cloud sends.
+    """
+    return HomeEvent.from_api({"email": MOCK_EMAIL, **wire})
+
+
+def user_event(**wire: Any) -> UserEvent:
+    """Return a live update for the account, from ``onManageUser`` wire keys.
+
+    ``Any``: the keys carry whatever JSON the cloud sends.
+    """
+    return UserEvent.from_api({"email": MOCK_EMAIL, **wire})
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class LiveUpdates:
     """Drives the callbacks the integration gave the mocked subscription manager."""
@@ -136,6 +156,14 @@ class LiveUpdates:
     def push(self, event: DeviceEvent) -> None:
         """Deliver a live update, as the library does on the event loop."""
         self.client.subscriptions.subscribe_device.call_args.args[0](event)
+
+    def push_home(self, event: HomeEvent) -> None:
+        """Deliver a live update for a Home or its sharing."""
+        self.client.subscriptions.subscribe_home.call_args.args[0](event)
+
+    def push_user(self, event: UserEvent) -> None:
+        """Deliver a live update for the account."""
+        self.client.subscriptions.subscribe_user.call_args.args[0](event)
 
     def set_state(self, state: ConnectionState) -> None:
         """Report a new connection state to the state listener."""
@@ -154,3 +182,10 @@ def reauth_flows(hass: HomeAssistant, entry: MockConfigEntry) -> int:
         if flow["context"]["source"] == SOURCE_REAUTH
         and flow["context"].get("entry_id") == entry.entry_id
     )
+
+
+def shared_users(hass: HomeAssistant) -> str:
+    """Return the Shared user count's state."""
+    state = hass.states.get(SHARED_USERS)
+    assert state is not None
+    return state.state
