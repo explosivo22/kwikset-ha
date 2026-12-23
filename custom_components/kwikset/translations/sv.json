@@ -243,6 +243,9 @@
     },
     "autolock_state_unknown": {
       "message": "Låset har inte rapporterat om autolås är på, så fördröjningen skickades inte. Försök igen när det rapporterar."
+    },
+    "access_code_too_similar": {
+      "message": "Den här PIN-koden är samma som åtkomstkoden på plats {slot} eller börjar med samma 4 siffror. Välj en annan PIN-kod."
     }
   },
   "services": {

@@ -6,6 +6,7 @@ from typing import Final, override
 from aiokwikset import (
     ApiError,
     CommandFailedError,
+    CommandsApi,
     Device,
     HistoryEvent,
     KwiksetConnectionError,
@@ -106,13 +107,28 @@ class KwiksetEntity(CoordinatorEntity[KwiksetCoordinator]):
             self._async_update_attrs(lock)
         super()._handle_coordinator_update()
 
-    async def async_send_command(
-        self, command: Callable[[str], Awaitable[None]]
-    ) -> None:
+    async def async_send_command[T](self, command: Awaitable[T]) -> T:
         """Send a command to the Lock, turning a library error into one HA shows."""
-        await async_run_command(
-            self.hass, self.coordinator.config_entry, command(self.device_id)
+        return await async_run_command(
+            self.hass, self.coordinator.config_entry, command
         )
+
+    async def async_send_setting[V](
+        self,
+        set_fn: Callable[[CommandsApi, Device, V], Awaitable[None]],
+        apply_fn: Callable[[Device, V], Device],
+        value: V,
+    ) -> None:
+        """Send a setting to the Lock, then show it until the Lock reports one.
+
+        ``set_fn`` sends ``value`` and ``apply_fn`` returns the device as it leaves it.
+        """
+        # Available, so the Home lists the Lock
+        device = self.coordinator.data.locks[self.device_id].device
+        await self.async_send_command(
+            set_fn(self.coordinator.client.commands, device, value)
+        )
+        self.coordinator.async_apply_command(device, apply_fn(device, value))
 
 
 async def async_run_command[T](

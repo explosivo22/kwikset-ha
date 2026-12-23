@@ -243,6 +243,9 @@
     },
     "autolock_state_unknown": {
       "message": "门锁未报告自动上锁是否开启，因此未发送延迟。请在其报告后重试。"
+    },
+    "access_code_too_similar": {
+      "message": "此 PIN 与槽位 {slot} 的访问码相同，或前 4 位数字相同。请选择其他 PIN。"
     }
   },
   "services": {

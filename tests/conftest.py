@@ -13,6 +13,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from aiokwikset import (
     AccessCodesApi,
     CommandsApi,
+    ConnectionState,
     DeviceDetails,
     DevicesApi,
     HistoryApi,
@@ -156,6 +157,7 @@ def mock_client() -> AsyncMock:
     client.commands = AsyncMock(spec=CommandsApi)
     client.access_codes = AsyncMock(spec=AccessCodesApi)
     client.subscriptions = AsyncMock(spec=SubscriptionManager)
+    client.subscriptions.state = ConnectionState.CONNECTED
     # The handles that stop each subscription
     client.subscriptions.subscribe_device.return_value = AsyncMock()
     client.subscriptions.subscribe_home.return_value = AsyncMock()

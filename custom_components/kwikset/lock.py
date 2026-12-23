@@ -1,5 +1,6 @@
 """The lock entity of each Lock."""
 
+import asyncio
 from collections.abc import Awaitable, Callable
 from datetime import datetime
 from typing import Any, Final, override
@@ -53,6 +54,8 @@ class KwiksetLock(KwiksetEntity, LockEntity):
         """Create the lock entity of the Lock ``device_id``."""
         self._expected: LockStatus | None = None
         self._cancel_confirm: CALLBACK_TYPE | None = None
+        # The read that follows an unconfirmed command, while it runs
+        self._confirm_read: asyncio.Task[None] | None = None
         super().__init__(coordinator, device_id, "lock")
 
     @callback
@@ -101,7 +104,7 @@ class KwiksetLock(KwiksetEntity, LockEntity):
         self._attr_is_unlocking = not locking
         self.async_write_ha_state()
         try:
-            await self.async_send_command(command)
+            await self.async_send_command(command(self.device_id))
         except HomeAssistantError:
             self._attr_is_locking = self._attr_is_unlocking = False
             self.async_write_ha_state()
@@ -120,12 +123,23 @@ class KwiksetLock(KwiksetEntity, LockEntity):
             )
         self.async_write_ha_state()
 
-    async def _async_confirm_timed_out(self, _now: datetime) -> None:
-        """Read the Home again; what it reports replaces the expected Lock status."""
+    @callback
+    def _async_confirm_timed_out(self, _now: datetime) -> None:
+        """Stop waiting, and read the Home again as entry work, which unloading cancels."""
         self._cancel_confirm = None
         self._expected = None
+        self._confirm_read = self.coordinator.config_entry.async_create_background_task(
+            self.hass, self._async_read_unconfirmed(), "kwikset lock confirmation"
+        )
+
+    async def _async_read_unconfirmed(self) -> None:
+        """Read the Home; what it reports replaces the expected Lock status."""
         # Not async_request_refresh: its cooldown could skip this one read
         await self.coordinator.async_refresh()
+        self._confirm_read = None
+        if self._expected is not None:
+            # A newer command is waiting for its own confirmation
+            return
         # Unchanged data doesn't reach the entity, so show it here
         if (lock := self.lock_data) is not None:
             self._async_show(lock.device.lock_status)
@@ -143,4 +157,7 @@ class KwiksetLock(KwiksetEntity, LockEntity):
     async def async_will_remove_from_hass(self) -> None:
         """Stop waiting for a confirmation that no longer matters."""
         self._async_stop_waiting()
+        if self._confirm_read is not None:
+            self._confirm_read.cancel()
+            self._confirm_read = None
         await super().async_will_remove_from_hass()

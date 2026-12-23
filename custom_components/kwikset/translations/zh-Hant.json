@@ -243,6 +243,9 @@
     },
     "autolock_state_unknown": {
       "message": "門鎖未回報自動上鎖是否開啟，因此未傳送延遲。請在其回報後重試。"
+    },
+    "access_code_too_similar": {
+      "message": "此 PIN 與槽位 {slot} 的存取碼相同，或前 4 位數字相同。請選擇其他 PIN。"
     }
   },
   "services": {

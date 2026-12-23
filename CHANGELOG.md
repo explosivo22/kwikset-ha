@@ -16,7 +16,7 @@ A ground-up rewrite on aiokwikset 0.9. Upgrade in place: entity IDs, automations
 - **`kwikset.delete_all_access_codes` removed.** It always failed: a lock must keep at least one access code.
 - **Admin only:** the actions that change a lock, its access codes or the home's shared users (`create_access_code`, `edit_access_code`, `enable_access_code`, `disable_access_code`, `delete_access_code`, `invite_user`, `update_user`, `delete_user`, `set_autolock`) run only for a Home Assistant administrator.
 - **Slots are 1–250.** Edit, enable, disable and delete refuse slot 0, and every action refuses slots above 250. `create_access_code` still reads 0 as the lowest free slot.
-- **Access code names** must be 2–14 characters, and a new PIN may not start with `999999`.
+- **Access code names** must be 2–14 characters, and a new PIN may not start with `999999` or with the same 4 digits as a PIN Home Assistant already sent to that lock.
 - **One-time 24-hour codes need `start_date`**, also when enabling or disabling one 0.8 created.
 - **`create_access_code` refuses a slot that already has a record.** Use `edit_access_code` for it.
 - **Enabling or disabling a slot with no record**, with its code given, now records it, so the Access codes sensor counts it.
@@ -40,23 +40,29 @@ A ground-up rewrite on aiokwikset 0.9. Upgrade in place: entity IDs, automations
 - **Door** binary sensor, for locks that report a door position.
 - **Refresh lock status** button (disabled by default), which asks the lock to report now; Kwikset allows it once per 15 minutes per lock.
 - **A device for each home**, holding the Shared users sensor, which now updates within seconds of a change to who the home is shared with.
+- **`kwikset.list_users`** also returns each user's state (such as pending), their locks and their schedule type, alongside 0.8's name, email and access level.
 - **Codes created in the Kwikset app** are recorded as soon as the lock reports them, and a code the lock stores in another slot than the one asked for is followed there.
+- **Access codes the lock fails to store or delete** are noticed: the lock's failure report logs a warning, a code it never stored is no longer counted, and a code it failed to delete is recorded again.
 
 ### Changed
 
 - **aiokwikset 0.9.0**: one sign-in with tokens it refreshes itself, typed models and one live-update connection.
 - **Lock status after a command** shows the expected status at once, confirmed by a live update or, after 30 seconds, by one refresh.
 - **New and removed locks** follow the home's device list on every refresh, without the 5-minute discovery timer.
+- **Lock commands name Home Assistant**: they tell Kwikset they come from `HomeAsst`, in place of the library's `apikwik`.
 - **Commands are never retried**, since one that may have reached the lock must not be sent twice. A refused command fails at once with the reason the cloud gave.
 - **Setup and reauthentication** have one verification-code step with a "Send a new code" option, in place of the SMS or email choice.
 - **Live updates** now also carry the door position and the new settings. Polling stays the backup it was in 0.8: every 15 minutes while live updates are connected, at the refresh interval while they reconnect.
-- **Diagnostics** dump each model's raw payload, with tokens, email addresses, names, phone numbers, serial numbers, IDs, PINs and code names redacted.
+- **Diagnostics** dump each model's raw payload, with tokens, email addresses, names, phone numbers, serial numbers, IDs, PINs and code names redacted, and say whether live updates are connected.
 
 ### Fixed
 
 - **Connectivity sensor**: 0.8 read a key the cloud never sent over polling, so only live updates moved it; polling now reads it too.
 - **The lock event's type**: `locked`, `unlocked` and `jammed` now show in the event type attribute, which 0.8's method attribute hid.
 - **The Shared users sensor** no longer leaves with a lock that leaves the home.
+- **Deleting an access code** no longer counts codes the lock hasn't confirmed yet, so the lock's last stored code can't be deleted while a new one is still being sent.
+- **A renamed lock or new firmware** now shows on the lock's device without a restart.
+- **A lock whose details can't be read** no longer makes the whole home unavailable; only diagnostics use them.
 
 ### Removed
 

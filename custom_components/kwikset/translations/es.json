@@ -243,6 +243,9 @@
     },
     "autolock_state_unknown": {
       "message": "La cerradura no informó si el bloqueo automático está activado, así que no se envió el retardo. Inténtalo de nuevo cuando lo informe."
+    },
+    "access_code_too_similar": {
+      "message": "Este PIN es igual al código de acceso de la posición {slot} o empieza por los mismos 4 dígitos. Elige otro PIN."
     }
   },
   "services": {

@@ -243,6 +243,9 @@
     },
     "autolock_state_unknown": {
       "message": "A fechadura não indicou se o trancamento automático está ativado, por isso o atraso não foi enviado. Tente novamente quando o indicar."
+    },
+    "access_code_too_similar": {
+      "message": "Este PIN é igual ao código de acesso da posição {slot} ou começa pelos mesmos 4 dígitos. Escolha outro PIN."
     }
   },
   "services": {

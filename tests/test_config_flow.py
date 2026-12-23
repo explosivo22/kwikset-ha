@@ -36,6 +36,7 @@ from .common import (
     MOCK_HOME_NAME,
     MOCK_TOKENS,
 )
+from .conftest import PatchedLibrary
 
 pytestmark = pytest.mark.usefixtures("mock_flow_library")
 
@@ -54,7 +55,7 @@ def _suggested(result: ConfigFlowResult, field: str) -> Any:
 
 @pytest.mark.usefixtures("mock_setup_library")
 async def test_user_signs_in_without_mfa(
-    hass: HomeAssistant, mock_auth: AsyncMock
+    hass: HomeAssistant, mock_auth: AsyncMock, mock_flow_library: PatchedLibrary
 ) -> None:
     """Signing in and choosing a Home creates an entry holding its token set."""
     result = await hass.config_entries.flow.async_init(
@@ -82,6 +83,8 @@ async def test_user_signs_in_without_mfa(
     }
     assert result["options"] == {CONF_REFRESH_INTERVAL: DEFAULT_REFRESH_INTERVAL}
     mock_auth.login.assert_awaited_once_with(MOCK_EMAIL, "test-password")
+    kwargs = mock_flow_library.client_class.call_args.kwargs
+    assert kwargs["client_device_name"] == "HomeAsst"
     await hass.async_block_till_done()
     assert result["result"].state is ConfigEntryState.LOADED
 

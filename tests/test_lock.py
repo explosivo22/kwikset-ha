@@ -1,5 +1,6 @@
 """Tests for the lock entity: state, commands and the optimistic confirmation."""
 
+import asyncio
 from collections.abc import Generator
 from datetime import timedelta
 from unittest.mock import AsyncMock, patch
@@ -258,6 +259,59 @@ async def test_unload_while_waiting(
     await hass.async_block_till_done()
 
     mock_client.homes.get_devices.assert_awaited_once()
+
+
+async def _hold_second_read(mock_client: AsyncMock) -> asyncio.Event:
+    """Make the next read of the Home wait until the returned event is set."""
+    release = asyncio.Event()
+    devices = mock_client.homes.get_devices.return_value
+
+    async def _held(home_id: str) -> object:
+        await release.wait()
+        return devices
+
+    mock_client.homes.get_devices.side_effect = _held
+    return release
+
+
+async def test_unload_during_the_read_cancels_it(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    init_integration: MockConfigEntry,
+    mock_client: AsyncMock,
+) -> None:
+    """The read after an unconfirmed command is the entry's work: unloading ends it."""
+    await _call(hass, SERVICE_UNLOCK)
+    await _hold_second_read(mock_client)
+    freezer.tick(timedelta(seconds=CONFIRM_TIMEOUT + 1))
+    async_fire_time_changed(hass)
+    await asyncio.sleep(0)
+    assert mock_client.homes.get_devices.await_count == 2
+
+    await hass.config_entries.async_unload(init_integration.entry_id)
+    # Nothing is left running that would keep this waiting
+    await hass.async_block_till_done()
+
+
+async def test_command_during_the_read_keeps_its_own_wait(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    init_integration: MockConfigEntry,
+    mock_client: AsyncMock,
+) -> None:
+    """A command sent while the read is out shows its Lock status, not the read's."""
+    await _call(hass, SERVICE_UNLOCK)
+    release = await _hold_second_read(mock_client)
+    freezer.tick(timedelta(seconds=CONFIRM_TIMEOUT + 1))
+    async_fire_time_changed(hass)
+    await asyncio.sleep(0)
+
+    await _call(hass, SERVICE_UNLOCK)
+    release.set()
+    await hass.async_block_till_done()
+
+    # The cloud still reports the fixture's Locked; the unlock waits for its confirmation
+    assert _state(hass) == LockState.UNLOCKED
 
 
 @pytest.mark.usefixtures("init_integration")

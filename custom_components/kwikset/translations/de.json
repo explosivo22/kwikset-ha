@@ -243,6 +243,9 @@
     },
     "autolock_state_unknown": {
       "message": "Das Schloss hat nicht gemeldet, ob die automatische Verriegelung aktiv ist, daher wurde die Verzögerung nicht gesendet. Versuche es erneut, sobald es sie meldet."
+    },
+    "access_code_too_similar": {
+      "message": "Diese PIN entspricht dem Zugangscode auf Platz {slot} oder beginnt mit denselben 4 Ziffern. Wähle eine andere PIN."
     }
   },
   "services": {

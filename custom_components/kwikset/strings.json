@@ -243,6 +243,9 @@
     },
     "autolock_state_unknown": {
       "message": "The lock did not report whether auto-lock is on, so the delay was not sent. Try again once it reports."
+    },
+    "access_code_too_similar": {
+      "message": "This PIN is the same as the access code in slot {slot}, or starts with the same 4 digits. Choose another PIN."
     }
   },
   "services": {

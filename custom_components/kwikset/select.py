@@ -139,12 +139,4 @@ class KwiksetSelect(KwiksetEntity, SelectEntity):
     async def async_select_option(self, option: str) -> None:
         """Send the chosen setting to the Lock, then show it."""
         description = self.entity_description
-        commands = self.coordinator.client.commands
-        # Available, so the Home lists the Lock
-        device = self.coordinator.data.locks[self.device_id].device
-        await self.async_send_command(
-            lambda _device_id: description.set_fn(commands, device, option)
-        )
-        self.coordinator.async_apply_command(
-            device, description.apply_fn(device, option)
-        )
+        await self.async_send_setting(description.set_fn, description.apply_fn, option)

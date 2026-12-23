@@ -18,9 +18,8 @@ from aiokwikset import AccessCodeSchedule, DayOfWeek, ScheduleType
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
-from homeassistant.util.hass_dict import HassKey
 
-from .const import DOMAIN
+from .const import DOMAIN, FIRST_SLOT, LAST_SLOT
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -30,13 +29,7 @@ STORAGE_VERSION: Final = 2
 # Seconds to gather discovered codes into one write
 _SAVE_DELAY: Final = 10
 # How many of a Lock's answers to keep for creates not yet recorded
-_EARLY_ANSWERS: Final = 16
-
-# The app's Slots (aiokwikset refuses any other)
-FIRST_SLOT: Final = 1
-LAST_SLOT: Final = 250
-
-ACCESS_CODES: HassKey[AccessCodeStore] = HassKey(f"{DOMAIN}_access_codes")
+_MAX_EARLY_ANSWERS: Final = 16
 
 # Any: the stored JSON, by device ID, then Slot, then field; read with care, since
 # nothing checked it
@@ -253,10 +246,16 @@ class AccessCodeStore:
     def codes_on_lock(self, device_id: str, slot: int) -> int:
         """Return how many codes the Lock holds, counting ``slot`` as one of them.
 
-        Deleting ``slot`` means the Lock holds a code there, recorded or not.
+        Deleting ``slot`` means the Lock holds a code there, recorded or not. A create
+        still waiting for the Lock's answer isn't counted otherwise, as the app counts:
+        the Lock may never store it.
         """
-        taken = self._records.get(device_id, {})
-        return len(taken) + (slot not in taken)
+        stored = {
+            held
+            for held, record in self._records.get(device_id, {}).items()
+            if record.sync_token is None
+        }
+        return len(stored) + (slot not in stored)
 
     async def async_save_record(
         self, device_id: str, record: AccessCodeRecord
@@ -314,12 +313,33 @@ class AccessCodeStore:
         if record is None:
             early = self._early_answers.setdefault(device_id, {})
             early[sync_token] = slot
-            while len(early) > _EARLY_ANSWERS:
+            while len(early) > _MAX_EARLY_ANSWERS:
                 del early[next(iter(early))]
             return False
         del self._records[device_id][record.slot]
         self._place(device_id, record, slot, vacated=record.slot)
         # Written at once: the Lock never sends its answer again
+        self._store.async_delay_save(self._data, 0)
+        return True
+
+    @callback
+    def async_create_failed(self, device_id: str, sync_token: str) -> bool:
+        """Drop the record of a create the Lock failed to apply; return if one was held.
+
+        Written at once, as an answered create is.
+        """
+        records = self._records.get(device_id, {})
+        slot = next(
+            (
+                held
+                for held, record in records.items()
+                if record.sync_token == sync_token
+            ),
+            None,
+        )
+        if slot is None:
+            return False
+        del records[slot]
         self._store.async_delay_save(self._data, 0)
         return True
 
