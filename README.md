@@ -8,651 +8,408 @@
 
 <a href="https://www.buymeacoffee.com/Explosivo22" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-blue.png" alt="Buy Me A Coffee" style="height: 60px !important;width: 217px !important;" ></a>
 
-A custom Home Assistant integration for [Kwikset Smart Locks](https://www.kwikset.com/products/electronic/electronic-smart-locks) using the unofficial Kwikset cloud API. Control and monitor your Kwikset smart locks directly from Home Assistant.
+Brings the smart locks of a Kwikset or Weiser account into Home Assistant: lock and unlock them, see each lock's lock status within seconds of a change at the door, keep track of the battery, change the lock's settings, and manage access codes and the people a home is shared with. It talks to the Kwikset cloud through [aiokwikset](https://github.com/explosivo22/aiokwikset), the same service the official apps use.
 
----
+> **Upgrading from 0.8?** 0.9.0 is a rewrite. Entity IDs, automations and your sign-in carry over, but some things changed. Read [MIGRATION.md](MIGRATION.md) first.
 
-## 🚨 Breaking Change Notice (v0.4.0)
+## Contents
 
-> **⚠️ IMPORTANT: If you are upgrading from v0.3.x to v0.4.0, manual steps are required!**
->
-> The integration folder has been renamed from `kwikset-ha` to `kwikset` to follow Home Assistant's domain naming conventions. **HACS cannot automatically upgrade** due to this change.
->
-> **📖 [Read the Migration Guide](MIGRATION.md) before upgrading!**
->
-> ### Quick Summary:
-> 1. Remove the integration from Settings → Devices & Services
-> 2. Uninstall via HACS
-> 3. **Delete the old folder**: `custom_components/kwikset-ha`
-> 4. Restart Home Assistant
-> 5. Re-add the repository in HACS and download v0.4.0
-> 6. Restart Home Assistant and re-configure the integration
->
-> Your automations and entity IDs will continue to work after migration.
+- [Requirements](#requirements)
+- [Supported locks](#supported-locks)
+- [Installation](#installation)
+- [Configuration](#configuration)
+- [Entities](#entities)
+- [Actions](#actions)
+- [How data updates](#how-data-updates)
+- [Examples](#examples)
+- [Known limitations](#known-limitations)
+- [Troubleshooting](#troubleshooting)
+- [Removal](#removal)
+- [Contributing](#contributing)
 
----
+## Requirements
 
-## 📋 Table of Contents
+- **Home Assistant 2026.12.3** or newer.
+- **A Kwikset or Weiser account** with at least one home in the app, created by you or shared with you. Locks that are not in a home don't appear. Weiser (Canada) accounts sign in with the same email and password as the Weiser app; there is no region or brand to choose.
+- **A Home Assistant administrator user** to run the actions that change locks, access codes or shared users (see [Actions](#actions)).
 
-- [Breaking Change Notice (v0.4.0)](#-breaking-change-notice-v040)
-- [Features](#-features)
-- [Supported Devices](#-supported-devices)
-- [Data Updates](#-data-updates)
-- [Known Limitations](#️-known-limitations)
-- [Requirements](#-requirements)
-- [Installation](#-installation)
-- [Configuration](#-configuration)
-- [Entities](#-entities)
-- [Use Cases & Automations](#-use-cases--automations)
-- [Troubleshooting](#-troubleshooting)
-- [Quality Scale Compliance](#-quality-scale-compliance)
-- [Contributing](#-contributing)
-- [Support](#-support)
+> Kwikset publishes no official API. The cloud can change without notice and break the integration until it is updated.
 
----
+## Supported locks
 
-## ✨ Features
+Any lock the Kwikset or Weiser app controls through the cloud: Wi-Fi locks directly, Bluetooth locks through a Wi-Fi bridge. Reported working:
 
-### Lock Control
-- **Lock/Unlock**: Control your Kwikset smart locks remotely
-- **Real-time Status**: View lock state (locked/unlocked) with automatic polling
-- **Battery Monitoring**: Track battery percentage with low battery alerts
-- **Offline Detection**: A lock that loses power or connectivity (for example dead batteries) is shown as unavailable instead of its last known state
+- Kwikset Halo Touch (Wi-Fi, fingerprint)
+- Kwikset Halo (Wi-Fi)
+- Kwikset Aura (Bluetooth, through a Wi-Fi bridge)
 
-### Device Settings
-- **LED Indicator**: Toggle the LED status light on/off
-- **Audio Feedback**: Enable/disable keypad sounds
-- **Secure Screen**: Control the secure screen display mode
+Not every lock reports every feature. For a feature a lock doesn't report, the door sensor is not created, a switch shows off, and other entities show `unknown`.
 
-### Smart Features
-- **Multi-Home Support**: Configure multiple Kwikset homes in a single HA instance
-- **Dynamic Device Discovery**: New locks are automatically detected every 5 minutes
-- **Stale Device Removal**: Devices removed from your account are automatically cleaned up
-- **MFA Support**: Full multi-factor authentication support (SMS and authenticator apps)
-- **Proactive Token Refresh**: Authentication tokens are refreshed before expiry
+## Installation
 
-### Connection Modes
-
-| Mode | Description | Polling Interval |
-|------|-------------|------------------|
-| Cloud Polling | Connects via Kwikset cloud API | 15-60 seconds (configurable) |
-
-> **Note**: This integration uses cloud polling only. Local/Bluetooth control is not supported as Kwikset does not provide a local API.
-
----
-
-## 🔐 Supported Devices
-
-This integration supports Kwikset smart locks that are compatible with the Kwikset app:
-
-| Product Line | Models | Features |
-|--------------|--------|----------|
-| **Halo Series** | Halo, Halo Touch | WiFi, Fingerprint (Touch) |
-| **Aura Series** | Aura | Bluetooth + WiFi Bridge |
-| **Obsidian** | Obsidian | Bluetooth + WiFi Bridge |
-| **Premis** | Premis | HomeKit, Bluetooth |
-| **SmartCode** | 916, 914, 913 | Z-Wave/Zigbee (via Kwikset app) |
-
-> **Compatibility**: Any lock that can be controlled via the [Kwikset iOS/Android app](https://www.kwikset.com/smart-locks/app) should work with this integration.
-
-### Verified Working Models
-- Kwikset Halo Touch (WiFi + Fingerprint)
-- Kwikset Halo (WiFi)
-- Kwikset Aura (Bluetooth + WiFi Bridge)
-
----
-
-## 📡 Data Updates
-
-This integration uses **cloud polling** to fetch device status from the Kwikset cloud API.
-
-### Polling Behavior
-
-| Aspect | Details |
-|--------|---------|
-| **Default Interval** | 30 seconds |
-| **Configurable Range** | 15-60 seconds |
-| **Update Method** | Cloud polling via Kwikset API |
-| **Device Discovery** | Every 5 minutes (automatic) |
-
-### How It Works
-
-1. **State Polling**: The integration polls the Kwikset cloud API at your configured interval (default: 30 seconds) to fetch the current lock state, battery level, and settings. The lock state is the same `lockstatus` the Kwikset app shows, read from one request per home that all its locks share.
-
-2. **Command Execution**: When you lock/unlock via Home Assistant, the command is sent to the Kwikset cloud, which then relays it to your lock over WiFi. The UI immediately shows "Locking" or "Unlocking" state for instant feedback.
-
-3. **Device Discovery**: Every 5 minutes, the integration checks for new or removed devices and updates automatically.
-
-4. **Token Refresh**: Authentication tokens are automatically refreshed before expiry (5 minutes buffer) to prevent authentication failures.
-
-### Optimistic State Updates
-
-When you issue a lock or unlock command, the integration uses **optimistic state updates** to provide immediate feedback:
-
-1. **Instant Feedback**: The lock shows "Locking" or "Unlocking" state immediately after you click the button
-2. **API Confirmation**: The actual command is sent to the Kwikset cloud and executed on the lock
-3. **State Verification**: The integration polls the API to confirm the final state
-4. **Timeout Protection**: If the API doesn't respond within 30 seconds, the optimistic state resets
-
-This provides a responsive user experience while maintaining accurate state representation.
-
-### Latency Considerations
-
-- **State Updates**: Lock state changes made locally (keypad, fingerprint, physical key) may take up to your polling interval to appear in Home Assistant.
-- **Command Latency**: Lock/unlock commands typically execute within 2-5 seconds, depending on your lock's WiFi connection.
-- **No Push Updates**: The Kwikset API does not support push notifications, so all updates rely on polling.
-
-> **Tip**: If you need faster status updates, reduce the polling interval to 15 seconds. This increases API requests but provides more responsive state updates.
-
----
-
-## ⚠️ Known Limitations
-
-This section describes known limitations of the integration (not bugs).
-
-### API Limitations
-
-| Limitation | Description |
-|------------|-------------|
-| **Cloud-Only** | No local control available. All communication goes through Kwikset's cloud servers. |
-| **Unofficial API** | This integration uses an undocumented API that Kwikset may change without notice. |
-| **No Push Updates** | The API doesn't support real-time push notifications. All updates rely on polling. |
-| **Rate Limiting** | Excessive API calls may be rate-limited by Kwikset. Keep polling interval ≥15 seconds. |
-
-### Feature Limitations
-
-| Limitation | Description |
-|------------|-------------|
-| **No User Codes** | Managing user access codes is not supported. Use the Kwikset app for this. |
-| **No Access Logs** | Access history/event logs are not available through the API. |
-| **No Scheduling** | Built-in lock schedules cannot be managed. Use Home Assistant automations instead. |
-| **No Bluetooth** | Direct Bluetooth communication is not supported; WiFi bridge is required. |
-| **No HomeKit Sync** | HomeKit-paired locks must still use cloud API; HomeKit state is not synced. |
-
-### Device Limitations
-
-| Limitation | Description |
-|------------|-------------|
-| **Offline Detection** | Offline status relies on the connectivity flag the Kwikset cloud reports for the lock. If the cloud does not report it, the lock is treated as online. |
-| **WiFi Required** | Locks must be connected to WiFi (directly or via bridge) for remote control. |
-| **Home Required** | Locks must be assigned to a "Home" in the Kwikset app before they appear in this integration. |
-| **Single Account** | Each Home Assistant instance should use one Kwikset account per home to avoid token conflicts. |
-
-### Secure Screen Switch
-
-The **Secure Screen** switch is disabled by default because:
-- It's a less commonly used feature
-- Reduces resource usage for users who don't need it
-- Can be enabled manually in entity settings if needed
-
-To enable: **Settings** → **Devices & Services** → **Kwikset** → Select your lock → **Entities** → Enable "Secure Screen"
-
----
-
-## 📌 Requirements
-
-### Prerequisites
-
-1. **Kwikset Account**: A valid Kwikset account with your locks registered
-   - Weiser (Canada) accounts are supported: sign in with the same email and password you use in the Weiser app. No region or brand selection is needed.
-2. **Kwikset Home**: You must create a "Home" in the Kwikset app and add your locks to it
-3. **Home Assistant**: Version 2026.12.0 or newer
-4. **HACS**: For easy installation (optional but recommended)
-
-### Important Notes
-
-> ⚠️ **KWIKSET DOESN'T PROVIDE AN OFFICIALLY SUPPORTED API**
-> 
-> This integration uses an unofficial API. Kwikset may change their API at any time, which could temporarily break this integration.
-
-> ⚠️ **HOME SETUP REQUIRED**
-> 
-> This integration only works if you have created a Home in the Kwikset app or have been invited to a Home. Locks must be assigned to a Home.
-
----
-
-## 📦 Installation
-
-> ⚠️ **Upgrading from v0.3.x?** See the [Migration Guide](MIGRATION.md) for required steps.
-
-### Option 1: HACS (Recommended)
+### HACS (recommended)
 
 [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=explosivo22&repository=kwikset-ha&category=integration)
 
-1. Click the button above, or:
-   - Open HACS in Home Assistant
-   - Click "Integrations"
-   - Click the three dots menu → "Custom repositories"
-   - Add `https://github.com/explosivo22/kwikset-ha` as an Integration
-2. Search for "Kwikset Smart Locks" and install
-3. Restart Home Assistant
-4. Continue to [Configuration](#-configuration)
+1. Select the button above, or in HACS open the menu → **Custom repositories** and add `https://github.com/explosivo22/kwikset-ha` as an **Integration**.
+2. Download **Kwikset Smart Locks**.
+3. Restart Home Assistant.
 
-### Option 2: Manual Installation
+### Manual
 
-1. Download the latest release from [GitHub Releases](https://github.com/explosivo22/kwikset-ha/releases)
-2. Extract and copy the `kwikset` folder to your `custom_components` directory:
-   ```
-   config/
-   └── custom_components/
-       └── kwikset/
-           ├── __init__.py
-           ├── config_flow.py
-           ├── const.py
-           └── ...
-   ```
-3. Restart Home Assistant
-4. Continue to [Configuration](#-configuration)
+1. Download the latest release from [GitHub Releases](https://github.com/explosivo22/kwikset-ha/releases).
+2. Copy its `custom_components/kwikset` folder into your Home Assistant `config/custom_components/` folder.
+3. Restart Home Assistant.
 
-> ⚠️ **Manual Installation Warning**: You won't receive automatic update notifications. Subscribe to repository releases for update alerts.
+A manual install gets no update notices; watch the repository's releases instead.
 
----
+## Configuration
 
-## ⚙️ Configuration
-
-### Initial Setup
+### Adding a home
 
 [![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=kwikset)
 
-1. Click the button above, or:
-   - Go to **Settings** → **Devices & Services**
-   - Click **+ Add Integration**
-   - Search for "Kwikset Smart Locks"
-2. Enter your Kwikset account credentials (email and password)
-3. If MFA is enabled, enter the verification code
-4. Select the Kwikset Home to configure
-5. Done! Your locks will appear as devices
+Go to **Settings** → **Devices & services** → **Add integration** and choose **Kwikset Smart Locks**. Setup asks for:
 
-### Installation Parameters
+| Field | Description |
+|---|---|
+| **Email** | The email address of your Kwikset or Weiser account. |
+| **Password** | The account's password. It is used to sign in and then discarded: Home Assistant keeps only the sign-in tokens, which it renews by itself. |
+| **Verification code** | Asked for only when the account uses multi-factor authentication. Kwikset sends it by text message or email; tick **Send a new code** to get another one. |
+| **Home** | The home to add. Each home is its own entry, so to add a second home, add the integration again. Homes already added are not offered. |
 
-The following parameters are required during the integration setup:
+Each lock in the home becomes a device. The home itself is a device too, holding the shared user count.
 
-| Parameter | Required | Description |
-|-----------|----------|-------------|
-| **Email** | Yes | The email address associated with your Kwikset account. This is the same email you use to log into the Kwikset mobile app. |
-| **Password** | Yes | Your Kwikset account password. This is stored securely and used to authenticate with the Kwikset cloud API. |
-| **Verification Code** | Conditional | A 6-digit code required if you have Multi-Factor Authentication (MFA) enabled on your Kwikset account. The code is sent via SMS or generated by your authenticator app, depending on your MFA configuration. |
-| **Home** | Yes | Select which Kwikset home to configure. Each home is set up as a separate integration entry. Only homes that haven't been configured yet will be shown. |
+### Options
 
-> **Note**: Your credentials are used to authenticate with the Kwikset cloud API. Access and refresh tokens are stored locally and automatically renewed. Your password is only used during initial setup and reauthentication.
+**Settings** → **Devices & services** → **Kwikset Smart Locks** → **Configure**:
 
-### Configuration Options
+| Option | Default | Range | Description |
+|---|---|---|---|
+| **Refresh interval** | 30 s | 30–900 s | How often to ask the cloud for updates **while live updates are reconnecting**. While they are connected, the integration polls every 15 minutes whatever this says. See [How data updates](#how-data-updates). |
 
-After setup, you can configure the integration options by going to **Settings** → **Devices & Services**, finding the Kwikset integration, and clicking **Configure**.
+Changing it reloads the entry.
 
-| Option | Description | Default | Range |
-|--------|-------------|---------|-------|
-| **Polling interval** | How often to poll the Kwikset cloud for device status updates. Lower values provide faster status updates but increase API requests. Higher values reduce API load but status updates will be less frequent. | 30 seconds | 15-60 seconds |
+### Signing in again, or with another account
 
-> **Tip**: A 30-second polling interval is recommended for most users. Reduce to 15 seconds if you need faster feedback, or increase to 60 seconds if you rarely check lock status remotely.
+- **Reauthentication:** if Kwikset stops accepting the saved sign-in, Home Assistant shows a repair asking you to sign in again. Any account with access to the home works.
+- **Reconfigure:** the entry's menu → **Reconfigure** signs in with this or another account that has access to the same home.
 
-### Multiple Homes
+## Entities
 
-To add additional Kwikset homes:
-1. Go to **Settings** → **Devices & Services**
-2. Click **+ Add Integration**
-3. Search for "Kwikset Smart Locks"
-4. Enter credentials and select the next home
+Entity IDs below assume a lock named "Front Door" and a home named "Home". An install upgraded from 0.8 keeps the entity IDs it already had.
 
-Each home creates a separate integration entry.
+### On each lock
 
----
+| Entity | Example ID | Enabled | Category | Description |
+|---|---|---|---|---|
+| Lock | `lock.front_door` | yes | | Locks and unlocks. Shows locking and unlocking while a command runs, and jammed when the lock reports a jam. |
+| Lock event | `event.front_door_lock_event` | yes | diagnostic | Fires `locked`, `unlocked` or `jammed` for each lock event, with attributes `user`, `method` (how the lock was used, as the cloud names it), `timestamp`, `event_category` and `device_name`. |
+| Door | `binary_sensor.front_door_door` | yes | | Open or closed. Created only for locks that report a door position. |
+| Connectivity | `binary_sensor.front_door_connectivity` | yes | diagnostic | Whether the lock is online. Stays available when the lock is offline, so it can show why the others are not. |
+| Battery | `sensor.front_door_battery` | yes | diagnostic | Battery level in %. |
+| Last lock event | `sensor.front_door_last_lock_event` | yes | diagnostic | The latest event as text, such as `Locked by Alex via Keypad`. |
+| Last lock user | `sensor.front_door_last_lock_user` | no | diagnostic | Who did it. |
+| Last lock method | `sensor.front_door_last_lock_method` | no | diagnostic | How it was done. |
+| Last lock category | `sensor.front_door_last_lock_category` | no | diagnostic | The cloud's category for the event. |
+| Access codes | `sensor.front_door_access_codes` | yes | diagnostic | How many access codes the integration has a record of on this lock. Its `access_codes` attribute lists their slot, name, source, whether each is enabled, and its schedule type; never the PIN. |
+| LED | `switch.front_door_led` | yes | config | The status light. |
+| Audio | `switch.front_door_audio` | yes | config | Keypad sounds. |
+| Auto-lock | `switch.front_door_auto_lock` | yes | config | Whether the lock locks itself after the auto-lock delay. |
+| Secure mode | `switch.front_door_secure_mode` | yes | config | The lock's secure mode. |
+| Secure screen | `switch.front_door_secure_screen` | no | config | The lock's secure screen setting. |
+| Double-tap | `switch.front_door_double_tap` | no | config | The lock's double-tap setting. |
+| Auto-lock delay | `select.front_door_auto_lock_delay` | yes | config | 15 s, 30 s, 1, 3, 5, 10 or 25 minutes. Can be changed while auto-lock is off: the lock keeps the delay for when auto-lock is turned on. Refused if the lock hasn't reported whether auto-lock is on. |
+| Keypad brightness | `select.front_door_keypad_brightness` | no | config | Dim, normal or bright. |
+| Refresh lock status | `button.front_door_refresh_lock_status` | no | config | Asks the lock to report its status now. Kwikset allows this once per 15 minutes per lock; a press within that time is refused with a message saying so. |
 
-## 🗑️ Removal
+A switch whose setting the lock didn't report shows off, never on.
 
-### Removing the Integration
+When the cloud reports a lock offline, all its entities except Connectivity become unavailable, and Home Assistant skips commands to them. They come back by themselves when it reconnects.
 
-To remove the Kwikset integration from Home Assistant:
+Entities that start disabled can be turned on under the entity's settings → **Enabled**.
 
-1. Go to **Settings** → **Devices & Services**
-2. Find the **Kwikset Smart Locks** integration
-3. Click the three dots menu (⋮) on the integration card
-4. Select **Delete**
-5. Confirm the removal
+### On the home
 
-This will remove all Kwikset devices and entities from Home Assistant. Your Kwikset account and locks are not affected.
+| Entity | Example ID | Enabled | Category | Description |
+|---|---|---|---|---|
+| Shared users | `sensor.home_shared_users` | yes | diagnostic | How many people the home is shared with. |
 
-### Uninstalling via HACS
+## Actions
 
-To completely uninstall the integration:
+Besides the standard `lock.*`, `switch.*`, `select.*` and `button.press` actions on the entities above, the integration adds these. The ones marked **admin** run only for a Home Assistant administrator.
 
-1. First, remove the integration (steps above)
-2. Open **HACS** → **Integrations**
-3. Find "Kwikset Smart Locks"
-4. Click the three dots menu (⋮)
-5. Select **Remove** → **Remove**
-6. Restart Home Assistant
+### Access codes
 
-### Manual Uninstallation
+Kwikset never sends a PIN back, so the integration keeps its own **record** of each access code: slot, name, PIN, schedule and whether it is enabled. Codes created in the Kwikset app are recorded too, as soon as the lock reports them, but without their PIN. Each action takes the lock as `device_id`.
 
-If you installed manually:
+| Action | Admin | Description |
+|---|---|---|
+| `kwikset.create_access_code` | admin | Stores a new code. Fields: `code` (4–8 digits, not starting with `999999`), `name` (2–14 characters; an emoji counts as two), `schedule_type`, optional `slot` (1–250; leave it out or give 0 for the lowest free slot), and the schedule fields below. Refuses a slot that already has a record. Returns the slot. |
+| `kwikset.edit_access_code` | admin | Replaces the PIN, name and schedule of the code in `slot`, and turns it on. |
+| `kwikset.enable_access_code` | admin | Turns on the code in `slot`, sending its recorded PIN, name and schedule unless the call gives them. A code with no PIN on record (one made in the app) needs `code`. |
+| `kwikset.disable_access_code` | admin | Turns off the code in `slot` without deleting it; same fields as enable. |
+| `kwikset.delete_access_code` | admin | Deletes the code in `slot`. A lock always keeps at least one code, so deleting the last one is refused. |
+| `kwikset.list_access_codes` | | Returns the recorded codes (`slot`, `name`, `source`, `enabled`, `schedule_type`, `created_at`, `last_updated`) and `total`, without PINs. |
 
-1. First, remove the integration from Settings (steps above)
-2. Delete the `custom_components/kwikset` folder
-3. Restart Home Assistant
+`schedule_type` is one of:
 
----
+| Value | Works | Needs |
+|---|---|---|
+| `all_day` | always | |
+| `date_range` | from `start_date` `start_time` to `end_date` `end_time` | `start_date`, `end_date` |
+| `weekly` | between `start_time` and `end_time` on `days_of_week` | `days_of_week` |
+| `one_time_unlimited` | once, at any time | |
+| `one_time_24_hour` | once, within 24 hours of `start_date` `start_time` | `start_date` |
 
-## 🎛️ Entities
+Times default to 00:00 and 23:59. The lock may store a new code in a different slot from the one asked for; the record then moves with it, so `list_access_codes` always shows where a code is.
 
-Each Kwikset lock creates the following entities:
+### Shared users
 
-### Lock Entity
-| Entity | Type | Description |
-|--------|------|-------------|
-| `lock.<device_name>_lock` | Lock | Lock/unlock control and state |
+Each action takes the home as `config_entry_id`, and the person by the `email` of their Kwikset account.
 
-### Sensor Entities
-| Entity | Type | Category | Description |
-|--------|------|----------|-------------|
-| `sensor.<device_name>_battery` | Sensor | Diagnostic | Battery percentage (0-100%) |
+| Action | Admin | Description |
+|---|---|---|
+| `kwikset.invite_user` | admin | Shares the home. Fields: `email`, `nickname`, `access_level` (`admin` or `member`), `allowed_devices` (the locks a member may use; ignored for an admin), and an optional access time for a member: `access_time_type` `date_range` (`start_date`, `end_date`) or `weekly` (`start_time`, `end_time`, `days`). No access time means any time. |
+| `kwikset.update_user` | admin | Changes a shared user's access level, locks and, if given, access time. |
+| `kwikset.delete_user` | admin | Stops sharing the home with them. |
+| `kwikset.list_users` | | Returns `users` (`name`, `email`, `access_level`) and `total`. |
 
-### Binary Sensor Entities
-| Entity | Type | Category | Description |
-|--------|------|----------|-------------|
-| `binary_sensor.<device_name>_connectivity` | Binary sensor | Diagnostic | Whether the lock is connected. Turns off when the lock is offline, while it stays available so you can automate on it |
+### Deprecated: `kwikset.set_autolock`
 
-> **Offline locks**: when the lock reports itself offline, all of its other entities become `unavailable` and lock/unlock requests are rejected. They recover automatically when the lock reconnects.
-
-### Switch Entities
-| Entity | Type | Category | Description |
-|--------|------|----------|-------------|
-| `switch.<device_name>_led` | Switch | Config | LED indicator on/off |
-| `switch.<device_name>_audio` | Switch | Config | Audio feedback on/off |
-| `switch.<device_name>_secure_screen` | Switch | Config | Secure screen mode on/off |
-
-### Service Actions
-
-This integration uses standard Home Assistant service actions:
-
-#### Lock Actions
-| Action | Description | Example |
-|--------|-------------|---------|
-| `lock.lock` | Lock the door | `service: lock.lock`<br>`target: entity_id: lock.front_door_lock` |
-| `lock.unlock` | Unlock the door | `service: lock.unlock`<br>`target: entity_id: lock.front_door_lock` |
-
-#### Switch Actions
-| Action | Description | Example |
-|--------|-------------|---------|
-| `switch.turn_on` | Enable a setting | `service: switch.turn_on`<br>`target: entity_id: switch.front_door_led` |
-| `switch.turn_off` | Disable a setting | `service: switch.turn_off`<br>`target: entity_id: switch.front_door_led` |
-| `switch.toggle` | Toggle a setting | `service: switch.toggle`<br>`target: entity_id: switch.front_door_audio` |
-
-> **Note**: This integration does not provide custom service actions. All functionality uses standard Home Assistant lock and switch services.
-
----
-
-## 🏠 Use Cases & Automations
-
-### Example 1: Auto-Lock at Night
+**admin.** Turns auto-lock on or off on a lock (`device_id`, `enabled`, optional `delay` in seconds). It still works in 0.9.0, but each call logs a warning and raises a repair. **It will be removed in 0.10.0.** Use the lock's **Auto-lock** switch and **Auto-lock delay** select instead:
 
 ```yaml
-automation:
-  - alias: "Auto-lock front door at night"
-    trigger:
-      - platform: time
-        at: "22:00:00"
-    condition:
-      - condition: state
-        entity_id: lock.front_door_lock
-        state: "unlocked"
-    action:
-      - service: lock.lock
-        target:
-          entity_id: lock.front_door_lock
-      - service: notify.mobile_app
-        data:
-          message: "Front door has been auto-locked for the night"
+actions:
+  - action: switch.turn_on
+    target:
+      entity_id: switch.front_door_auto_lock
+  - action: select.select_option
+    target:
+      entity_id: select.front_door_auto_lock_delay
+    data:
+      option: "60"
 ```
 
-### Example 2: Low Battery Alert
+### Errors
+
+Bad input or a request the integration can't send (a missing schedule date, a name that is too long, a slot with no record, a refresh pressed too soon, a delay for a lock that hasn't reported whether auto-lock is on) is refused with a message before anything is sent. A command the cloud or the lock refuses fails with the reason it gave. Nothing is retried, since a command that may have reached the lock must not be sent twice.
+
+## How data updates
+
+The integration is **push first, polling as backup**.
+
+- **Live updates.** The integration keeps a live connection to the Kwikset cloud. A lock or unlock at the door, on the keypad or in the app shows in Home Assistant within seconds, and so do changes to the lock's settings, battery level, door position and connectivity. So do changes to who the home is shared with.
+- **Polling as backup.** While live updates are connected, the integration also polls every 15 minutes, to catch anything missed. While they are reconnecting, it polls at your **Refresh interval** (default 30 s), and it refreshes once as soon as they are back.
+- **Lock history** (the lock event entity and the last lock sensors) is read at startup, on each poll, and shortly after a live update changes a lock's lock status. It holds the latest 10 events.
+- **Commands.** After lock or unlock, the lock shows the expected status at once. If no live update confirms it within 30 seconds, the integration asks the cloud once more.
+- **New and removed locks.** A lock added to the home in the app appears with its entities without a restart. A lock removed from the home is removed from Home Assistant; one that lingers can be deleted from its device page.
+- **Sign-in.** Tokens renew by themselves. If Kwikset refuses them, Home Assistant asks you to sign in again.
+
+## Examples
+
+### Lock up at night
 
 ```yaml
 automation:
-  - alias: "Kwikset low battery alert"
-    trigger:
-      - platform: numeric_state
+  - alias: "Lock the front door at night"
+    triggers:
+      - trigger: time
+        at: "22:00:00"
+    conditions:
+      - condition: state
+        entity_id: lock.front_door
+        state: "unlocked"
+    actions:
+      - action: lock.lock
+        target:
+          entity_id: lock.front_door
+```
+
+### Know who came in
+
+```yaml
+automation:
+  - alias: "Tell me who unlocked the front door"
+    triggers:
+      - trigger: state
+        entity_id: event.front_door_lock_event
+    conditions:
+      - condition: state
+        entity_id: event.front_door_lock_event
+        attribute: event_type
+        state: "unlocked"
+    actions:
+      - action: notify.mobile_app_phone
+        data:
+          message: >
+            Front door unlocked by {{ state_attr('event.front_door_lock_event', 'user') }}
+            ({{ state_attr('event.front_door_lock_event', 'method') }})
+```
+
+### Warn about a jam or a dead battery
+
+```yaml
+automation:
+  - alias: "Front door needs attention"
+    triggers:
+      - trigger: state
+        entity_id: lock.front_door
+        to: "jammed"
+      - trigger: numeric_state
         entity_id: sensor.front_door_battery
         below: 20
-    action:
-      - service: notify.mobile_app
+      - trigger: state
+        entity_id: binary_sensor.front_door_connectivity
+        to: "off"
+        for: "00:10:00"
+    actions:
+      - action: notify.mobile_app_phone
         data:
-          title: "🔋 Low Battery Alert"
-          message: "Front door lock battery is at {{ states('sensor.front_door_battery') }}%"
+          message: "The front door lock needs attention: {{ trigger.to_state.name }} is {{ trigger.to_state.state }}"
 ```
 
-### Example 3: Welcome Home Unlock
+### A code for the dog walker on weekdays
 
 ```yaml
-automation:
-  - alias: "Unlock when arriving home"
-    trigger:
-      - platform: zone
-        entity_id: person.john
-        zone: zone.home
-        event: enter
-    condition:
-      - condition: state
-        entity_id: lock.front_door_lock
-        state: "locked"
-      - condition: time
-        after: "06:00:00"
-        before: "23:00:00"
-    action:
-      - service: lock.unlock
-        target:
-          entity_id: lock.front_door_lock
+action: kwikset.create_access_code
+data:
+  device_id: 0123456789abcdef0123456789abcdef
+  code: "482913"
+  name: "Dog walker"
+  schedule_type: weekly
+  start_time: "11:00"
+  end_time: "14:00"
+  days_of_week: [monday, tuesday, wednesday, thursday, friday]
+response_variable: created
 ```
 
-### Example 4: Lock Status Dashboard Card
+Pick the lock in the action editor's device field to fill in `device_id`. Turn the code off for a holiday with `kwikset.disable_access_code` and the slot `created.slot`, and back on with `kwikset.enable_access_code`.
+
+### A visitor for one weekend
 
 ```yaml
-type: entities
-title: Front Door Lock
-entities:
-  - entity: lock.front_door_lock
-  - entity: sensor.front_door_battery
-  - entity: switch.front_door_led
-  - entity: switch.front_door_audio
+action: kwikset.invite_user
+data:
+  config_entry_id: 01JABCDEFGHJKMNPQRSTVWXYZ0
+  email: visitor@example.com
+  nickname: "Sam"
+  access_level: member
+  allowed_devices: [0123456789abcdef0123456789abcdef]
+  access_time_type: date_range
+  start_date: "2027-01-08"
+  end_date: "2027-01-10"
 ```
 
-### Example 5: Guest Access Notification
+## Known limitations
+
+- **Cloud only.** Every command and update goes through the Kwikset cloud; there is no local or Bluetooth control. Without internet, or when the cloud is down, the locks can't be reached from Home Assistant.
+- **Unofficial API.** Kwikset may change it at any time.
+- **PINs can't be read back.** The integration knows a PIN only if Home Assistant set it. Codes made in the app are listed and counted, but enabling or disabling one needs its PIN once. Codes changed in the app after Home Assistant recorded them keep the old details in the record.
+- **Access code rules are the lock's:** slots 1–250, names of 2–14 characters, PINs of 4–8 digits not starting with `999999`, and at least one code on each lock.
+- **Refresh lock status** works once per 15 minutes per lock; Kwikset sets that limit.
+- **Auto-lock delay** may show `unknown` while auto-lock is off on a lock that never had a delay set; turning auto-lock on sets 30 s. It can't be changed while the lock hasn't reported whether auto-lock is on.
+- **Door sensor** exists only for locks that report a door position.
+- **One home per entry.** Add the integration once for each home.
+- **Garage doors** in the Kwikset app are not supported.
+- **Offline detection** relies on the cloud's report of the lock's connectivity.
+
+## Troubleshooting
+
+### "Could not reach the Kwikset cloud" during setup
+
+Check Home Assistant's internet connection and that the Kwikset app works, then try again. If it keeps happening, the cloud may be down.
+
+### "The email or password is wrong"
+
+Sign in to the Kwikset (or Weiser) app with the same details to confirm them, and reset the password there if needed.
+
+### The verification code is refused
+
+Codes expire quickly. Enter the latest one, or tick **Send a new code**.
+
+### "The Kwikset cloud returned an unexpected error"
+
+The cloud answered with something the integration didn't expect. Try again later; if it persists, turn on debug logging (below) and open an issue.
+
+### "This home is already added"
+
+The home you chose already has an entry. Use that entry, or its **Reconfigure** to change the account.
+
+### "This account has no access to the home of this entry"
+
+During reauthentication or reconfigure you signed in with an account the home isn't shared with. Sign in with the owner's account or one the home is shared with.
+
+### "Every home in this account is already added"
+
+Each home can be added once. To add a different home, create it in the app or ask its owner to share it with you.
+
+### Home Assistant asks me to sign in again
+
+Kwikset stopped accepting the saved tokens, or the entry is an old one whose tokens 0.9 can't carry over (see [MIGRATION.md](MIGRATION.md)). Open the repair or the entry's **Reconfigure** and sign in.
+
+### A lock is unavailable
+
+The cloud reports it offline, or can't be reached. Look at its **Connectivity** sensor, then at the lock in the app: Wi-Fi signal, bridge, batteries. It comes back by itself when it reconnects.
+
+### An access code or shared user action is refused as unauthorized
+
+The actions that change locks, codes or users run only for Home Assistant administrators. Run them from an admin user's script or automation.
+
+### An action says the code needs a start date, or a slot has no record
+
+A one-time 24-hour code needs `start_date`, including when enabling or disabling one 0.8 created. A slot with no record (a code made in the app before it was ever reported) needs `code` with enable or disable. Use `kwikset.list_access_codes` to see what is recorded.
+
+### Refresh lock status says "try again later"
+
+Kwikset allows one request per lock every 15 minutes.
+
+### Halo Touch shows locking or unlocking but the lock doesn't move
+
+Halo Touch locks on firmware `02.09.00.10` accept commands from the cloud but don't act on them ([#124](https://github.com/explosivo22/kwikset-ha/issues/124)). Update the lock to `02.09.10.10` or later in the app.
+
+### A repair says `kwikset.set_autolock` is deprecated
+
+Move your scripts and automations to the Auto-lock switch and Auto-lock delay select ([example](#deprecated-kwiksetset_autolock)), then restart Home Assistant to clear it.
+
+### Debug logs and diagnostics
+
+Turn on debug logging from the entry's menu → **Enable debug logging**, or in `configuration.yaml`:
 
 ```yaml
-automation:
-  - alias: "Notify when lock state changes"
-    trigger:
-      - platform: state
-        entity_id: lock.front_door_lock
-    action:
-      - service: notify.mobile_app
-        data:
-          title: "🔐 Lock Status Changed"
-          message: >
-            Front door was {{ trigger.to_state.state }} at 
-            {{ now().strftime('%I:%M %p') }}
-```
-
----
-
-## 🔧 Troubleshooting
-
-### Common Issues
-
-#### "Cannot connect" error during setup
-
-**Cause**: Network issue or Kwikset API unavailable
-
-**Solutions**:
-1. Check your internet connection
-2. Verify Kwikset app works on your phone
-3. Try again in a few minutes (API may be temporarily down)
-4. Check Kwikset server status
-
-#### "Invalid authentication" error
-
-**Cause**: Incorrect credentials or expired session
-
-**Solutions**:
-1. Verify email and password are correct
-2. Try logging into the Kwikset app to confirm credentials
-3. Reset your Kwikset password if needed
-
-#### MFA verification code not working
-
-**Cause**: Code expired or incorrect MFA type
-
-**Solutions**:
-1. Ensure you're using the most recent code
-2. Check the correct MFA method (SMS vs authenticator app)
-3. Codes expire quickly - enter within 30 seconds
-
-#### "No available homes" error
-
-**Cause**: No homes configured in Kwikset account
-
-**Solutions**:
-1. Open the Kwikset app
-2. Create a new Home
-3. Add your locks to the Home
-4. Retry the integration setup
-
-#### Locks not appearing after setup
-
-**Cause**: Locks not assigned to the selected home
-
-**Solutions**:
-1. Open the Kwikset app
-2. Verify locks are in the selected home
-3. Wait 5 minutes for dynamic discovery
-4. Use the "Reconfigure" option to trigger discovery
-
-#### Lock shows "unavailable"
-
-**Cause**: Communication issue with Kwikset cloud
-
-**Solutions**:
-1. Check if the lock is online in the Kwikset app
-2. Verify the lock has good WiFi signal
-3. Check lock battery level
-4. Restart the integration
-
-#### Halo Touch Screen shows "Locking"/"Unlocking" but the lock does not move
-
-**Cause**: Halo Touch Screen locks on firmware `02.09.00.10` accept commands from the Kwikset cloud but do not act on them. The Kwikset app still works, and nothing is logged in Home Assistant ([#124](https://github.com/explosivo22/kwikset-ha/issues/124)).
-
-**Solutions**:
-1. Open the Kwikset (or Weiser) app and update the lock to firmware `02.09.10.10` or later
-2. After the update, lock/unlock from Home Assistant works again, with no integration change needed
-
-#### Actions fail with "Failed to lock/unlock"
-
-**Cause**: API error or lock offline
-
-**Solutions**:
-1. Try the action in the Kwikset app
-2. Check lock battery level
-3. Verify lock WiFi connection
-4. Check Home Assistant logs for details
-
-### Debug Logging
-
-Enable debug logging to troubleshoot issues:
-
-```yaml
-# configuration.yaml
 logger:
-  default: info
   logs:
     custom_components.kwikset: debug
     aiokwikset: debug
 ```
 
-### Getting Help
+**Download diagnostics** from the entry's menu. Tokens, email addresses, names, PINs, serial numbers and IDs are removed from the file. Attach it to a [GitHub issue](https://github.com/explosivo22/kwikset-ha/issues).
 
-1. Check the [GitHub Issues](https://github.com/explosivo22/kwikset-ha/issues) for known problems
-2. Review Home Assistant logs for error details
-3. Use the Diagnostics feature: **Settings** → **Devices & Services** → **Kwikset** → **Download Diagnostics**
-4. Open a new issue with diagnostics file attached (sensitive data is automatically redacted)
+## Removal
 
----
+1. **Settings** → **Devices & services** → **Kwikset Smart Locks** → the entry's menu → **Delete**. Repeat for each home. This removes the devices and entities; the locks, their codes and the Kwikset account are untouched. The access code records, PINs included, stay in `config/.storage/kwikset_access_codes` so they are there if the home is added again; delete that file after uninstalling if you don't want them kept.
+2. To uninstall: in HACS, open **Kwikset Smart Locks** → menu → **Remove**, or for a manual install delete `config/custom_components/kwikset`.
+3. Restart Home Assistant.
 
-## 📊 Quality Scale Compliance
+## Contributing
 
-This integration meets the [Home Assistant Integration Quality Scale](https://developers.home-assistant.io/docs/core/integration-quality-scale) **Platinum tier**.
-
-### Current Status: Platinum ✅
-
-| Tier | Status | Requirements Met |
-|------|--------|------------------|
-| **Bronze** | ✅ Complete | 18/18 |
-| **Silver** | ✅ Complete | 10/10 |
-| **Gold** | ✅ Complete | 18/18 |
-| **Platinum** | ✅ Complete | 3/3 |
-
-### Key Quality Features
-
-- **Config Flow**: Full UI-based setup with MFA support
-- **Reauthentication**: Automatic token refresh with reauth flow
-- **Dynamic Discovery**: Automatic detection of new/removed devices
-- **Stale Device Removal**: Cleanup of devices removed from account
-- **Diagnostics**: Full diagnostic data with sensitive info redaction
-- **Test Coverage**: Comprehensive pytest test suite with 95%+ coverage
-- **Type Safety**: Full type annotations with `py.typed` marker
-- **Strict Typing**: All modules pass mypy strict type checking
-- **Async Dependency**: Uses fully async `aiokwikset` library
-- **Inject WebSession**: Passes Home Assistant's aiohttp session to API client
-- **Error Handling**: Proper exception handling with user-friendly messages
-
-See [INTEGRATION_QUALITY_SCALE.md](INTEGRATION_QUALITY_SCALE.md) for detailed compliance tracking.
-
----
-
-## 🤝 Contributing
-
-Contributions are welcome! Please:
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Make your changes
-4. Run tests (`pytest tests/`)
-5. Commit your changes (`git commit -m 'Add amazing feature'`)
-6. Push to the branch (`git push origin feature/amazing-feature`)
-7. Open a Pull Request
-
-### Development Setup
+Contributions are welcome. Read [CODING_STANDARDS.md](CODING_STANDARDS.md) and [GLOSSARY.md](GLOSSARY.md) first.
 
 ```bash
-# Clone the repository
 git clone https://github.com/explosivo22/kwikset-ha.git
 cd kwikset-ha
-
-# Install dependencies
-pip install -r requirements_dev.txt
-
-# Run tests
-pytest tests/
-
-# Run linting
-ruff check custom_components/
+script/setup.sh   # create .venv with what CI installs
+script/gate.sh    # ruff, ruff format, mypy --strict, pytest with coverage
 ```
 
----
+## Support
 
-## 💬 Support
+- [GitHub Issues](https://github.com/explosivo22/kwikset-ha/issues)
+- [GitHub Discussions](https://github.com/explosivo22/kwikset-ha/discussions)
+- [Buy Me a Coffee](https://www.buymeacoffee.com/Explosivo22)
 
-- **Issues**: [GitHub Issues](https://github.com/explosivo22/kwikset-ha/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/explosivo22/kwikset-ha/discussions)
-- **Buy Me a Coffee**: [Support Development](https://www.buymeacoffee.com/Explosivo22)
+## License
 
----
+Apache 2.0. See [LICENSE](LICENSE).
 
-## 📄 License
-
-This project is licensed under the Apache 2.0 License - see the [LICENSE](LICENSE) file for details.
-
----
-
-## ⚠️ Disclaimer
-
-This integration is not affiliated with, endorsed by, or connected to Kwikset or Spectrum Brands. Kwikset is a trademark of Spectrum Brands, Inc. This is an unofficial integration using an undocumented API that may change at any time
+This integration is not affiliated with, endorsed by or connected to Kwikset or Spectrum Brands. Kwikset is a trademark of Spectrum Brands, Inc.

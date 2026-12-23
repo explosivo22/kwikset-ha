@@ -3,7 +3,68 @@
 All notable changes to the Kwikset Smart Locks integration for Home Assistant are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+and this project uses [SimVer](https://simversion.github.io/) from 0.9.0: until 1.0.0 the middle number moves for a breaking change and the last for everything else. Older releases are left as they were numbered.
+
+## [0.9.0] - Unreleased
+
+A ground-up rewrite on aiokwikset 0.9. Upgrade in place: entity IDs, automations and, for nearly everyone, the sign-in carry over. Read [MIGRATION.md](MIGRATION.md) before upgrading.
+
+### Breaking changes
+
+- **"Save password" and silent re-login removed.** The stored password is deleted from the entry. Tokens renew by themselves, and reauthentication covers the rest.
+- **Some entries sign in again once:** those still at entry version 1–4 (created by 0.3.x or older and never run on 0.4.0 or later since), and any whose stored tokens are incomplete.
+- **`kwikset.delete_all_access_codes` removed.** It always failed: a lock must keep at least one access code.
+- **Admin only:** the actions that change a lock, its access codes or the home's shared users (`create_access_code`, `edit_access_code`, `enable_access_code`, `disable_access_code`, `delete_access_code`, `invite_user`, `update_user`, `delete_user`, `set_autolock`) run only for a Home Assistant administrator.
+- **Slots are 1–250.** Edit, enable, disable and delete refuse slot 0, and every action refuses slots above 250. `create_access_code` still reads 0 as the lowest free slot.
+- **Access code names** must be 2–14 characters, and a new PIN may not start with `999999`.
+- **One-time 24-hour codes need `start_date`**, also when enabling or disabling one 0.8 created.
+- **`create_access_code` refuses a slot that already has a record.** Use `edit_access_code` for it.
+- **Enabling or disabling a slot with no record**, with its code given, now records it, so the Access codes sensor counts it.
+- **The custom "authentication expired" repair issue** is removed; Home Assistant's own reauthentication issue replaces it.
+- **The lock event's method attribute is `method`**, no longer `event_type`, which now holds `locked`, `unlocked` or `jammed`.
+- **The Shared users sensor** moves from one lock's device to a new device for the home. Its entity ID stays.
+- **The `kwikset_new_device` bus event** is no longer fired.
+- **Entity names** are in sentence case and follow the glossary: Home user count is now Shared users, Access Code Count Access codes, Auto Lock Auto-lock, and Secure Screen, Lock Event and the Last Lock … sensors lose their capitals. Entity IDs stay.
+- **The lock event fires only for a lock, unlock or jam.** 0.8 fired `locked` for any history event it didn't recognise.
+- **Minimum Home Assistant 2026.12.3.**
+
+### Deprecated
+
+- **`kwikset.set_autolock`** still works, but each call logs a warning and raises a repair issue. Use each lock's Auto-lock switch and Auto-lock delay select. It will be removed in 0.10.0.
+
+### Added
+
+- **Secure mode** switch (enabled) and **Double-tap** switch (disabled by default).
+- **Auto-lock delay** select (15 s to 25 minutes), which also works while auto-lock is off.
+- **Keypad brightness** select (disabled by default).
+- **Door** binary sensor, for locks that report a door position.
+- **Refresh lock status** button (disabled by default), which asks the lock to report now; Kwikset allows it once per 15 minutes per lock.
+- **A device for each home**, holding the Shared users sensor, which now updates within seconds of a change to who the home is shared with.
+- **Codes created in the Kwikset app** are recorded as soon as the lock reports them, and a code the lock stores in another slot than the one asked for is followed there.
+
+### Changed
+
+- **aiokwikset 0.9.0**: one sign-in with tokens it refreshes itself, typed models and one live-update connection.
+- **Lock status after a command** shows the expected status at once, confirmed by a live update or, after 30 seconds, by one refresh.
+- **New and removed locks** follow the home's device list on every refresh, without the 5-minute discovery timer.
+- **Commands are never retried**, since one that may have reached the lock must not be sent twice. A refused command fails at once with the reason the cloud gave.
+- **Setup and reauthentication** have one verification-code step with a "Send a new code" option, in place of the SMS or email choice.
+- **Live updates** now also carry the door position and the new settings. Polling stays the backup it was in 0.8: every 15 minutes while live updates are connected, at the refresh interval while they reconnect.
+- **Diagnostics** dump each model's raw payload, with tokens, email addresses, names, phone numbers, serial numbers, IDs, PINs and code names redacted.
+
+### Fixed
+
+- **Connectivity sensor**: 0.8 read a key the cloud never sent over polling, so only live updates moved it; polling now reads it too.
+- **The lock event's type**: `locked`, `unlocked` and `jammed` now show in the event type attribute, which 0.8's method attribute hid.
+- **The Shared users sensor** no longer leaves with a lock that leaves the home.
+
+### Removed
+
+- The "Save password" option, `kwikset.delete_all_access_codes`, the `kwikset_new_device` event and the custom authentication repair issue (see Breaking changes).
+- The 5-minute device discovery timer, the retry wrapper around library calls, and the parsers that guessed at codes created in the app.
+- `IMPLEMENTATION_SUMMARY.md`, `INTEGRATION_QUALITY_SCALE.md`, `DYNAMIC_DEVICE_DISCOVERY.md`, `QUICK_START.md` and `RELEASE_NOTES.md`, which described the 0.8 code. README covers what is still true.
+
+---
 
 ## [0.8.0] - 2026-12-22
 
@@ -230,7 +291,7 @@ This integration was originally created by [@explosivo22](https://github.com/exp
 
 ---
 
-[Unreleased]: https://github.com/explosivo22/kwikset-ha/compare/v0.4.0...HEAD
+[0.9.0]: https://github.com/explosivo22/kwikset-ha/compare/0.8.0...0.9.0
 [0.4.0]: https://github.com/explosivo22/kwikset-ha/compare/v0.3.5...v0.4.0
 [0.3.5]: https://github.com/explosivo22/kwikset-ha/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/explosivo22/kwikset-ha/compare/v0.3.3...v0.3.4

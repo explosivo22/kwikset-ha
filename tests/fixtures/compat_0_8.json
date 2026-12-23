@@ -1,5 +1,5 @@
 {
-  "_comment": "Each frozen entity key of the spec's compatibility table, with the registry properties 0.8.0 gave it (read from tag 0.8.0's platform modules), and each action's fields as 0.8.0's services.yaml declared them. An upgrade in place keeps these, so automations, dashboards, scripts and long-term statistics carry on. Change a row only together with a row in the spec's Breaking changes table. admin_actions lists the actions 0.8.0 registered as admin-only: none, since its async_setup_services used hass.services.async_register for all of them.",
+  "_comment": "Each frozen entity key of the spec's compatibility table, with the registry properties and English name 0.8.0 gave it (null for the lock, which takes its device's name; renamed_to where 0.9 changed the name, each with a spec Breaking changes row) (read from tag 0.8.0's platform modules), and each action's fields as 0.8.0's services.yaml declared them. An upgrade in place keeps these, so automations, dashboards, scripts and long-term statistics carry on. Change a row only together with a row in the spec's Breaking changes table. admin_actions lists the actions 0.8.0 registered as admin-only: none, since its async_setup_services used hass.services.async_register for all of them.",
   "entities": [
     {
       "platform": "lock",
@@ -9,7 +9,8 @@
       "state_class": null,
       "unit": null,
       "entity_category": null,
-      "enabled": true
+      "enabled": true,
+      "name": null
     },
     {
       "platform": "event",
@@ -19,7 +20,9 @@
       "state_class": null,
       "unit": null,
       "entity_category": "diagnostic",
-      "enabled": true
+      "enabled": true,
+      "name": "Lock Event",
+      "renamed_to": "Lock event"
     },
     {
       "platform": "binary_sensor",
@@ -29,7 +32,8 @@
       "state_class": null,
       "unit": null,
       "entity_category": "diagnostic",
-      "enabled": true
+      "enabled": true,
+      "name": "Connectivity"
     },
     {
       "platform": "sensor",
@@ -39,7 +43,8 @@
       "state_class": "measurement",
       "unit": "%",
       "entity_category": "diagnostic",
-      "enabled": true
+      "enabled": true,
+      "name": "Battery"
     },
     {
       "platform": "sensor",
@@ -49,7 +54,9 @@
       "state_class": null,
       "unit": null,
       "entity_category": "diagnostic",
-      "enabled": true
+      "enabled": true,
+      "name": "Last Lock Event",
+      "renamed_to": "Last lock event"
     },
     {
       "platform": "sensor",
@@ -59,7 +66,9 @@
       "state_class": null,
       "unit": null,
       "entity_category": "diagnostic",
-      "enabled": false
+      "enabled": false,
+      "name": "Last Lock User",
+      "renamed_to": "Last lock user"
     },
     {
       "platform": "sensor",
@@ -69,7 +78,9 @@
       "state_class": null,
       "unit": null,
       "entity_category": "diagnostic",
-      "enabled": false
+      "enabled": false,
+      "name": "Last Lock Method",
+      "renamed_to": "Last lock method"
     },
     {
       "platform": "sensor",
@@ -79,7 +90,9 @@
       "state_class": null,
       "unit": null,
       "entity_category": "diagnostic",
-      "enabled": false
+      "enabled": false,
+      "name": "Last Lock Category",
+      "renamed_to": "Last lock category"
     },
     {
       "platform": "sensor",
@@ -89,7 +102,9 @@
       "state_class": "measurement",
       "unit": null,
       "entity_category": "diagnostic",
-      "enabled": true
+      "enabled": true,
+      "name": "Access Code Count",
+      "renamed_to": "Access codes"
     },
     {
       "platform": "sensor",
@@ -99,7 +114,9 @@
       "state_class": "measurement",
       "unit": "users",
       "entity_category": "diagnostic",
-      "enabled": true
+      "enabled": true,
+      "name": "Home user count",
+      "renamed_to": "Shared users"
     },
     {
       "platform": "switch",
@@ -109,7 +126,8 @@
       "state_class": null,
       "unit": null,
       "entity_category": "config",
-      "enabled": true
+      "enabled": true,
+      "name": "LED"
     },
     {
       "platform": "switch",
@@ -119,7 +137,8 @@
       "state_class": null,
       "unit": null,
       "entity_category": "config",
-      "enabled": true
+      "enabled": true,
+      "name": "Audio"
     },
     {
       "platform": "switch",
@@ -129,7 +148,9 @@
       "state_class": null,
       "unit": null,
       "entity_category": "config",
-      "enabled": false
+      "enabled": false,
+      "name": "Secure Screen",
+      "renamed_to": "Secure screen"
     },
     {
       "platform": "switch",
@@ -139,7 +160,9 @@
       "state_class": null,
       "unit": null,
       "entity_category": "config",
-      "enabled": true
+      "enabled": true,
+      "name": "Auto Lock",
+      "renamed_to": "Auto-lock"
     }
   ],
   "actions": {

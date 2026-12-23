@@ -54,6 +54,29 @@ async def test_entity_matches_0_8(
 
 
 @pytest.mark.parametrize("row", ROWS, ids=lambda row: row["key"])
+async def test_entity_keeps_0_8_name(
+    init_integration: MockConfigEntry,
+    entity_registry: er.EntityRegistry,
+    row: dict[str, Any],
+) -> None:
+    """The key has 0.8.0's English name, or the ``renamed_to`` its Breaking changes row names.
+
+    A renamed entity keeps its ID, but its friendly name changes on every install, so
+    a rename is recorded in the fixture, never made unnoticed.
+    """
+    owner = MOCK_HOME_ID if row["scope"] == "home" else MOCK_DEVICE_ID
+    entity_id = entity_registry.async_get_entity_id(
+        row["platform"], DOMAIN, f"{owner}_{row['key']}"
+    )
+    assert entity_id is not None
+    entry = entity_registry.async_get(entity_id)
+    assert entry is not None
+
+    assert entry.original_name == row.get("renamed_to", row["name"])
+    assert row.get("renamed_to", object()) != row["name"]
+
+
+@pytest.mark.parametrize("row", ROWS, ids=lambda row: row["key"])
 def test_unit_is_not_translated(row: dict[str, Any]) -> None:
     """No frozen key takes its unit from the translations.
 

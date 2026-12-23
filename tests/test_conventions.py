@@ -226,7 +226,8 @@ def test_avoided_identifiers_are_found() -> None:
 
 
 # Words GLOSSARY.md's Avoid lists rule out of user-facing text (strings.json's English,
-# services.yaml's examples). Only those no correct sentence needs: "account", "device",
+# services.yaml's examples, README.md). MIGRATION.md and CHANGELOG.md are left out: they
+# quote 0.8's names, such as "Home user count". Only those no correct sentence needs: "account", "device",
 # "member" (an access level) and "PIN" have right uses and are left to review.
 AVOIDED_TEXT = (
     "guest",
@@ -240,7 +241,7 @@ AVOIDED_TEXT = (
 
 
 def _user_texts() -> list[tuple[str, str]]:
-    """Return each user-facing text with where it is: strings.json, then services.yaml."""
+    """Return each user-facing text with where it is: strings.json, services.yaml, README."""
     texts: list[tuple[str, str]] = []
 
     def walk(where: str, node: object) -> None:
@@ -256,6 +257,11 @@ def _user_texts() -> list[tuple[str, str]]:
         (f"services.yaml:{number}", line)
         for number, line in enumerate(services_yaml.splitlines(), 1)
         if line.strip().startswith("example:")
+    ]
+    readme = (PACKAGE.parent.parent / "README.md").read_text(encoding="utf-8")
+    texts += [
+        (f"README.md:{number}", line)
+        for number, line in enumerate(readme.splitlines(), 1)
     ]
     return texts
 
@@ -273,6 +279,7 @@ def test_user_text_follows_the_glossary() -> None:
     """Names, descriptions, messages and examples avoid GLOSSARY.md's Avoid words."""
     texts = _user_texts()
     assert any(where.startswith("services.yaml") for where, _ in texts)
+    assert any(where.startswith("README.md") for where, _ in texts)
     found = [
         f"{where}: {words}" for where, text in texts if (words := _avoided_in(text))
     ]
