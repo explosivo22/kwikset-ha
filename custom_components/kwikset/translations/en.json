@@ -90,6 +90,14 @@
     "binary_sensor": {
       "connectivity": {
         "name": "Connectivity"
+      },
+      "door": {
+        "name": "Door"
+      }
+    },
+    "button": {
+      "refresh_lock_status": {
+        "name": "Refresh lock status"
       }
     },
     "event": {
@@ -103,6 +111,28 @@
               "jammed": "Jammed"
             }
           }
+        }
+      }
+    },
+    "select": {
+      "autolock_delay": {
+        "name": "Auto-lock delay",
+        "state": {
+          "15": "15 seconds",
+          "30": "30 seconds",
+          "60": "1 minute",
+          "180": "3 minutes",
+          "300": "5 minutes",
+          "600": "10 minutes",
+          "1500": "25 minutes"
+        }
+      },
+      "keypad_brightness": {
+        "name": "Keypad brightness",
+        "state": {
+          "dim": "Dim",
+          "normal": "Normal",
+          "bright": "Bright"
         }
       }
     },
@@ -141,6 +171,12 @@
       },
       "autolock_switch": {
         "name": "Auto-lock"
+      },
+      "secure_mode_switch": {
+        "name": "Secure mode"
+      },
+      "double_tap_switch": {
+        "name": "Double-tap"
       }
     }
   },
@@ -201,6 +237,12 @@
     },
     "cannot_delete_last_access_code": {
       "message": "A lock must keep at least one access code. Add another before deleting this one."
+    },
+    "lock_status_refresh_skipped": {
+      "message": "The lock status was requested less than {minutes} minutes ago; try again later."
+    },
+    "autolock_state_unknown": {
+      "message": "The lock did not report whether auto-lock is on, so the delay was not sent. Try again once it reports."
     }
   },
   "services": {
@@ -531,6 +573,24 @@
           "description": "The Kwikset home, by its config entry."
         }
       }
+    },
+    "set_autolock": {
+      "name": "Set auto-lock",
+      "description": "Deprecated: use the lock's Auto-lock switch and Auto-lock delay select instead. Turns auto-lock on or off on a lock, and sets how long it waits before locking itself.",
+      "fields": {
+        "device_id": {
+          "name": "Lock",
+          "description": "The lock to change."
+        },
+        "enabled": {
+          "name": "Enabled",
+          "description": "Turn auto-lock on or off."
+        },
+        "delay": {
+          "name": "Delay",
+          "description": "How long the lock waits before locking itself. Turning on: 30 seconds if not given. Turning off: the lock keeps its own delay if not given."
+        }
+      }
     }
   },
   "selector": {
@@ -565,6 +625,23 @@
         "date_range": "Date range",
         "weekly": "Weekly"
       }
+    },
+    "autolock_delay": {
+      "options": {
+        "15": "15 seconds",
+        "30": "30 seconds",
+        "60": "1 minute",
+        "180": "3 minutes",
+        "300": "5 minutes",
+        "600": "10 minutes",
+        "1500": "25 minutes"
+      }
+    }
+  },
+  "issues": {
+    "deprecated_set_autolock": {
+      "title": "The set auto-lock action is deprecated",
+      "description": "The `kwikset.set_autolock` action will be removed in {version}. Update your scripts and automations to use each lock's Auto-lock switch (`switch.turn_on` / `switch.turn_off`) and Auto-lock delay select (`select.select_option`) instead, then restart Home Assistant to clear this issue."
     }
   }
 }

@@ -90,6 +90,14 @@
     "binary_sensor": {
       "connectivity": {
         "name": "接続性"
+      },
+      "door": {
+        "name": "ドア"
+      }
+    },
+    "button": {
+      "refresh_lock_status": {
+        "name": "ロック状態を更新"
       }
     },
     "event": {
@@ -103,6 +111,28 @@
               "jammed": "ジャム"
             }
           }
+        }
+      }
+    },
+    "select": {
+      "autolock_delay": {
+        "name": "オートロックの遅延",
+        "state": {
+          "15": "15秒",
+          "30": "30秒",
+          "60": "1分",
+          "180": "3分",
+          "300": "5分",
+          "600": "10分",
+          "1500": "25分"
+        }
+      },
+      "keypad_brightness": {
+        "name": "キーパッドの明るさ",
+        "state": {
+          "dim": "暗い",
+          "normal": "標準",
+          "bright": "明るい"
         }
       }
     },
@@ -141,6 +171,12 @@
       },
       "autolock_switch": {
         "name": "オートロック"
+      },
+      "secure_mode_switch": {
+        "name": "セキュアモード"
+      },
+      "double_tap_switch": {
+        "name": "ダブルタップ"
       }
     }
   },
@@ -201,6 +237,12 @@
     },
     "cannot_delete_last_access_code": {
       "message": "ロックには少なくとも1つのアクセスコードが必要です。削除する前に別のコードを追加してください。"
+    },
+    "lock_status_refresh_skipped": {
+      "message": "ロック状態は{minutes}分以内に要求済みです。しばらくしてから再試行してください。"
+    },
+    "autolock_state_unknown": {
+      "message": "オートロックが有効かどうかをロックが報告していないため、遅延は送信されませんでした。報告後にもう一度お試しください。"
     }
   },
   "services": {
@@ -531,6 +573,24 @@
           "description": "The Kwikset home, by its config entry."
         }
       }
+    },
+    "set_autolock": {
+      "name": "オートロックを設定",
+      "description": "Deprecated: use the lock's Auto-lock switch and Auto-lock delay select instead. Turns auto-lock on or off on a lock, and sets how long it waits before locking itself.",
+      "fields": {
+        "device_id": {
+          "name": "ロック",
+          "description": "The lock to change."
+        },
+        "enabled": {
+          "name": "有効",
+          "description": "Turn auto-lock on or off."
+        },
+        "delay": {
+          "name": "遅延",
+          "description": "How long the lock waits before locking itself. Turning on: 30 seconds if not given. Turning off: the lock keeps its own delay if not given."
+        }
+      }
     }
   },
   "selector": {
@@ -565,6 +625,23 @@
         "date_range": "期間指定",
         "weekly": "毎週"
       }
+    },
+    "autolock_delay": {
+      "options": {
+        "15": "15秒",
+        "30": "30秒",
+        "60": "1分",
+        "180": "3分",
+        "300": "5分",
+        "600": "10分",
+        "1500": "25分"
+      }
+    }
+  },
+  "issues": {
+    "deprecated_set_autolock": {
+      "title": "オートロック設定アクションは非推奨です",
+      "description": "The `kwikset.set_autolock` action will be removed in {version}. Update your scripts and automations to use each lock's Auto-lock switch (`switch.turn_on` / `switch.turn_off`) and Auto-lock delay select (`select.select_option`) instead, then restart Home Assistant to clear this issue."
     }
   }
 }

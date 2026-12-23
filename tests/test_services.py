@@ -1,8 +1,9 @@
-"""Tests for the Access code and Shared user actions."""
+"""Tests for the Access code and Shared user actions, and the deprecated set_autolock."""
 
 import asyncio
 from dataclasses import replace
 from datetime import date
+import logging
 from typing import Any
 from unittest.mock import AsyncMock
 
@@ -33,7 +34,7 @@ from homeassistant.exceptions import (
     ServiceValidationError,
     Unauthorized,
 )
-from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import device_registry as dr, issue_registry as ir
 
 from .common import (
     MOCK_DEVICE_ID,
@@ -1391,3 +1392,146 @@ async def test_failed_read_after_a_live_change_keeps_a_newer_count(
     await hass.async_block_till_done()
 
     assert shared_users(hass) == "6"
+
+
+async def _set_autolock(hass: HomeAssistant, **data: Any) -> ServiceResponse:
+    """Call the deprecated ``set_autolock`` on the Lock.
+
+    ``Any``: the call's data, as a script would give it.
+    """
+    return await _call(hass, "set_autolock", data)
+
+
+@pytest.mark.parametrize(
+    ("data", "delay"),
+    [
+        ({"enabled": True, "delay": "60"}, 60),
+        # 0.8's default
+        ({"enabled": True}, 30),
+    ],
+)
+async def test_set_autolock_turns_it_on(
+    hass: HomeAssistant, mock_client: AsyncMock, data: dict[str, Any], delay: int
+) -> None:
+    """Turning auto-lock on sends the delay, and the switch and select show it at once."""
+    response = await _set_autolock(hass, **data)
+
+    mock_client.commands.set_autolock.assert_awaited_once_with(
+        MOCK_DEVICE_ID, True, delay
+    )
+    assert response == {"enabled": True, "delay": delay}
+    switch = hass.states.get("switch.lock_1_auto_lock")
+    select = hass.states.get("select.lock_1_auto_lock_delay")
+    assert switch is not None
+    assert switch.state == "on"
+    assert select is not None
+    assert select.state == str(delay)
+
+
+@pytest.mark.parametrize(("data", "delay"), [({}, 300), ({"delay": 15}, 15)])
+async def test_set_autolock_turns_it_off(
+    hass: HomeAssistant,
+    mock_client: AsyncMock,
+    live_updates: LiveUpdates,
+    data: dict[str, Any],
+    delay: int,
+) -> None:
+    """Turning auto-lock off keeps the Lock's delay, or the one given, as the switch does.
+
+    The response says 0, as 0.8's did.
+    """
+    live_updates.push(device_event(autolockstate="true", autolockdelay="300"))
+    await hass.async_block_till_done()
+
+    response = await _set_autolock(hass, enabled=False, **data)
+
+    mock_client.commands.set_autolock.assert_awaited_once_with(
+        MOCK_DEVICE_ID, False, delay
+    )
+    assert response == {"enabled": False, "delay": 0}
+
+
+async def test_set_autolock_is_deprecated(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    issue_registry: ir.IssueRegistry,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Each call logs one warning and raises a warning issue for the Home's entry."""
+    await _set_autolock(hass, enabled=True)
+    await _set_autolock(hass, enabled=False)
+
+    warnings = [
+        record
+        for record in caplog.records
+        if record.levelno == logging.WARNING and "set_autolock" in record.getMessage()
+    ]
+    assert len(warnings) == 2
+    issue = issue_registry.async_get_issue(
+        DOMAIN, f"deprecated_set_autolock_{init_integration.entry_id}"
+    )
+    assert issue is not None
+    assert issue.config_entry_id == init_integration.entry_id
+    assert issue.severity is ir.IssueSeverity.WARNING
+    assert not issue.is_fixable
+    assert issue.breaks_in_ha_version is None
+    assert issue.translation_key == "deprecated_set_autolock"
+    assert issue.translation_placeholders == {"version": "0.10.0"}
+    assert len(issue_registry.issues) == 1
+
+
+async def test_set_autolock_refused_by_the_cloud(
+    hass: HomeAssistant, mock_client: AsyncMock, issue_registry: ir.IssueRegistry
+) -> None:
+    """A refused command raises a translated error; the call still raises the issue."""
+    mock_client.commands.set_autolock.side_effect = CommandFailedError(
+        MOCK_DEVICE_ID, "set_autolock", "Lock is offline"
+    )
+
+    with pytest.raises(HomeAssistantError) as raised:
+        await _set_autolock(hass, enabled=True)
+
+    assert raised.value.translation_key == "command_failed"
+    switch = hass.states.get("switch.lock_1_auto_lock")
+    assert switch is not None
+    assert switch.state == "off"
+    assert len(issue_registry.issues) == 1
+
+
+async def test_set_autolock_refuses_a_delay_the_picker_lacks(
+    hass: HomeAssistant, mock_client: AsyncMock
+) -> None:
+    """Only the app picker's delays are taken, as in 0.8."""
+    with pytest.raises(probatio.Invalid):
+        await _set_autolock(hass, enabled=True, delay=45)
+    mock_client.commands.set_autolock.assert_not_awaited()
+
+
+async def test_set_autolock_needs_an_admin(
+    hass: HomeAssistant, hass_read_only_user: MockUser, mock_client: AsyncMock
+) -> None:
+    """Changing a Lock's auto-lock is for admins only."""
+    with pytest.raises(Unauthorized):
+        await hass.services.async_call(
+            DOMAIN,
+            "set_autolock",
+            {"device_id": _device_id(hass), "enabled": True},
+            blocking=True,
+            context=Context(user_id=hass_read_only_user.id),
+        )
+    mock_client.commands.set_autolock.assert_not_awaited()
+
+
+async def test_set_autolock_refuses_an_unknown_device(
+    hass: HomeAssistant, mock_client: AsyncMock
+) -> None:
+    """A device that isn't a Lock of a loaded Home is refused."""
+    with pytest.raises(ServiceValidationError) as raised:
+        await hass.services.async_call(
+            DOMAIN,
+            "set_autolock",
+            {"device_id": "no-such-device", "enabled": True},
+            blocking=True,
+        )
+    assert raised.value.translation_key == "device_not_found"
+    mock_client.commands.set_autolock.assert_not_awaited()

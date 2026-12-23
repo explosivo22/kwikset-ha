@@ -90,6 +90,14 @@
     "binary_sensor": {
       "connectivity": {
         "name": "Łączność"
+      },
+      "door": {
+        "name": "Drzwi"
+      }
+    },
+    "button": {
+      "refresh_lock_status": {
+        "name": "Odśwież stan zamka"
       }
     },
     "event": {
@@ -103,6 +111,28 @@
               "jammed": "Zacięty"
             }
           }
+        }
+      }
+    },
+    "select": {
+      "autolock_delay": {
+        "name": "Opóźnienie automatycznego blokowania",
+        "state": {
+          "15": "15 sekund",
+          "30": "30 sekund",
+          "60": "1 minuta",
+          "180": "3 minuty",
+          "300": "5 minut",
+          "600": "10 minut",
+          "1500": "25 minut"
+        }
+      },
+      "keypad_brightness": {
+        "name": "Jasność klawiatury",
+        "state": {
+          "dim": "Przyciemniona",
+          "normal": "Normalna",
+          "bright": "Jasna"
         }
       }
     },
@@ -141,6 +171,12 @@
       },
       "autolock_switch": {
         "name": "Automatyczne blokowanie"
+      },
+      "secure_mode_switch": {
+        "name": "Tryb bezpieczny"
+      },
+      "double_tap_switch": {
+        "name": "Podwójne dotknięcie"
       }
     }
   },
@@ -201,6 +237,12 @@
     },
     "cannot_delete_last_access_code": {
       "message": "Zamek musi zachować co najmniej jeden kod dostępu. Dodaj inny, zanim usuniesz ten."
+    },
+    "lock_status_refresh_skipped": {
+      "message": "Stan zamka był żądany mniej niż {minutes} minut temu; spróbuj ponownie później."
+    },
+    "autolock_state_unknown": {
+      "message": "Zamek nie zgłosił, czy automatyczne blokowanie jest włączone, więc opóźnienie nie zostało wysłane. Spróbuj ponownie, gdy to zgłosi."
     }
   },
   "services": {
@@ -531,6 +573,24 @@
           "description": "The Kwikset home, by its config entry."
         }
       }
+    },
+    "set_autolock": {
+      "name": "Ustaw automatyczne blokowanie",
+      "description": "Deprecated: use the lock's Auto-lock switch and Auto-lock delay select instead. Turns auto-lock on or off on a lock, and sets how long it waits before locking itself.",
+      "fields": {
+        "device_id": {
+          "name": "Zamek",
+          "description": "The lock to change."
+        },
+        "enabled": {
+          "name": "Włączone",
+          "description": "Turn auto-lock on or off."
+        },
+        "delay": {
+          "name": "Opóźnienie",
+          "description": "How long the lock waits before locking itself. Turning on: 30 seconds if not given. Turning off: the lock keeps its own delay if not given."
+        }
+      }
     }
   },
   "selector": {
@@ -565,6 +625,23 @@
         "date_range": "Zakres dat",
         "weekly": "Co tydzień"
       }
+    },
+    "autolock_delay": {
+      "options": {
+        "15": "15 sekund",
+        "30": "30 sekund",
+        "60": "1 minuta",
+        "180": "3 minuty",
+        "300": "5 minut",
+        "600": "10 minut",
+        "1500": "25 minut"
+      }
+    }
+  },
+  "issues": {
+    "deprecated_set_autolock": {
+      "title": "Akcja ustawiania automatycznego blokowania jest przestarzała",
+      "description": "The `kwikset.set_autolock` action will be removed in {version}. Update your scripts and automations to use each lock's Auto-lock switch (`switch.turn_on` / `switch.turn_off`) and Auto-lock delay select (`select.select_option`) instead, then restart Home Assistant to clear this issue."
     }
   }
 }

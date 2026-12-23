@@ -2,6 +2,8 @@
 
 from typing import Final
 
+from aiokwikset import AutoLockDelay
+
 DOMAIN: Final = "kwikset"
 
 # Config entry data keys. The Home ID key keeps its 0.8 name, so entries carry over.
@@ -14,3 +16,10 @@ CONF_REFRESH_INTERVAL: Final = "refresh_interval"
 DEFAULT_REFRESH_INTERVAL: Final = 30
 MIN_REFRESH_INTERVAL: Final = 30
 MAX_REFRESH_INTERVAL: Final = 900
+
+# The auto-lock delays the app's picker offers, in seconds: the only ones the cloud
+# takes with auto-lock on. The library keeps its own copy private
+# (aiokwikset/api/commands.py)
+PICKER_DELAYS: Final = tuple(
+    int(delay) for delay in AutoLockDelay if delay is not AutoLockDelay.UNKNOWN
+)

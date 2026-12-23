@@ -4,13 +4,15 @@ They are registered once, in ``async_setup``, for every Home. Each Access code a
 takes a Lock's device (its device registry ID) and keeps the Lock's Access code records
 in step with what it sends, since the cloud can't read a code back. Each Shared user
 action takes a Home's config entry, and reads the Home's Shared users again after a
-change, so the count shows it without waiting for a poll.
+change, so the count shows it without waiting for a poll. ``set_autolock`` is kept from
+0.8 but deprecated: the Auto-lock switch and Auto-lock delay select replace it.
 """
 
 from collections.abc import Awaitable, Mapping
 from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
 from functools import reduce
+import logging
 from operator import or_
 from typing import Any, Final
 
@@ -21,6 +23,7 @@ from aiokwikset import (
     AccessLevel,
     AccessTime,
     AccessTimeType,
+    AutoLockDelay,
     DayOfWeek,
     ScheduleType,
 )
@@ -35,7 +38,11 @@ from homeassistant.core import (
     callback,
 )
 from homeassistant.exceptions import ServiceValidationError
-from homeassistant.helpers import config_validation as cv, device_registry as dr
+from homeassistant.helpers import (
+    config_validation as cv,
+    device_registry as dr,
+    issue_registry as ir,
+)
 from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.util import dt as dt_util
 
@@ -47,7 +54,7 @@ from .access_codes import (
     iso,
     schedule_type_name,
 )
-from .const import DOMAIN
+from .const import DOMAIN, PICKER_DELAYS
 from .coordinator import KwiksetConfigEntry, KwiksetCoordinator
 from .entity import async_run_command
 
@@ -61,6 +68,12 @@ SERVICE_INVITE_USER: Final = "invite_user"
 SERVICE_UPDATE_USER: Final = "update_user"
 SERVICE_DELETE_USER: Final = "delete_user"
 SERVICE_LIST_USERS: Final = "list_users"
+SERVICE_SET_AUTOLOCK: Final = "set_autolock"
+
+_LOGGER = logging.getLogger(__name__)
+
+# The release that removes set_autolock, as a breaking change
+SET_AUTOLOCK_REMOVED_IN: Final = "0.10.0"
 
 ATTR_DEVICE_ID: Final = "device_id"
 ATTR_CODE: Final = "code"
@@ -79,6 +92,8 @@ ATTR_NICKNAME: Final = "nickname"
 ATTR_ALLOWED_DEVICES: Final = "allowed_devices"
 ATTR_ACCESS_TIME_TYPE: Final = "access_time_type"
 ATTR_DAYS: Final = "days"
+ATTR_ENABLED: Final = "enabled"
+ATTR_DELAY: Final = "delay"
 
 # The schedule types a Lock takes, by the names 0.8's actions used
 SCHEDULE_TYPES: Final = {
@@ -226,6 +241,16 @@ DELETE_USER_SCHEMA: Final = probatio.Schema(
 )
 LIST_USERS_SCHEMA: Final = probatio.Schema(
     {probatio.Required(ATTR_CONFIG_ENTRY_ID): cv.string}
+)
+# 0.8's fields: the delay is one the app's picker offers, sent as text by its selector
+SET_AUTOLOCK_SCHEMA: Final = probatio.Schema(
+    {
+        probatio.Required(ATTR_DEVICE_ID): cv.string,
+        probatio.Required(ATTR_ENABLED): cv.boolean,
+        probatio.Optional(ATTR_DELAY): probatio.All(
+            probatio.Coerce(int), probatio.In(PICKER_DELAYS)
+        ),
+    }
 )
 
 
@@ -781,6 +806,53 @@ async def _async_list_users(call: ServiceCall) -> ServiceResponse:
 
 
 @callback
+def _async_warn_set_autolock(hass: HomeAssistant, entry: KwiksetConfigEntry) -> None:
+    """Log that set_autolock is deprecated, and raise the Home's repair issue for it."""
+    _LOGGER.warning(
+        "The set_autolock action is deprecated and will be removed in %s; use each "
+        "Lock's Auto-lock switch and Auto-lock delay select instead",
+        SET_AUTOLOCK_REMOVED_IN,
+    )
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        f"deprecated_set_autolock_{entry.entry_id}",
+        config_entry_id=entry.entry_id,
+        is_fixable=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key="deprecated_set_autolock",
+        translation_placeholders={"version": SET_AUTOLOCK_REMOVED_IN},
+    )
+
+
+async def _async_set_autolock(call: ServiceCall) -> ServiceResponse:
+    """Turn a Lock's auto-lock on or off (deprecated), and show it at once.
+
+    On, with the delay given or 0.8's 30 seconds. Off, with the delay given or the
+    Lock's own, as the Auto-lock switch sends it, so the Lock keeps it.
+    """
+    hass, data = call.hass, call.data
+    target = _resolve_lock(hass, data[ATTR_DEVICE_ID])
+    _async_warn_set_autolock(hass, target.entry)
+    enabled: bool = data[ATTR_ENABLED]
+    coordinator = target.coordinator
+    device = coordinator.data.locks[target.device_id].device
+    delay: int | None = data.get(
+        ATTR_DELAY, int(AutoLockDelay.S30) if enabled else device.autolock_delay
+    )
+    await async_run_command(
+        hass,
+        target.entry,
+        coordinator.client.commands.set_autolock(target.device_id, enabled, delay),
+    )
+    coordinator.async_apply_command(
+        device, replace(device, autolock_enabled=enabled, autolock_delay=delay)
+    )
+    # As 0.8 answered: the delay is 0 while auto-lock is off
+    return {ATTR_ENABLED: enabled, ATTR_DELAY: delay if enabled else 0}
+
+
+@callback
 def async_setup_services(hass: HomeAssistant) -> None:
     """Register the actions; those that change a Lock or its users need an admin."""
     for service, handler, schema in (
@@ -808,6 +880,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
         (SERVICE_INVITE_USER, _async_invite_user, INVITE_USER_SCHEMA),
         (SERVICE_UPDATE_USER, _async_update_user, UPDATE_USER_SCHEMA),
         (SERVICE_DELETE_USER, _async_delete_user, DELETE_USER_SCHEMA),
+        (SERVICE_SET_AUTOLOCK, _async_set_autolock, SET_AUTOLOCK_SCHEMA),
     ):
         async_register_admin_service(
             hass, DOMAIN, service, handler, schema, SupportsResponse.OPTIONAL

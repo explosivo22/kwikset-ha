@@ -4,7 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Final, override
 
-from aiokwikset import Device
+from aiokwikset import Device, DoorPosition
 
 from homeassistant.components.binary_sensor import (
     BinarySensorDeviceClass,
@@ -27,7 +27,20 @@ class KwiksetBinarySensorEntityDescription(BinarySensorEntityDescription):
     """Describes a binary sensor of a Lock."""
 
     value_fn: Callable[[Device], bool | None]
+    exists_fn: Callable[[Device], bool] = lambda _device: True
+    """Return whether the Lock has the sensor, when its entities are first added."""
     available_while_offline: bool = False
+
+
+def _door_open(device: Device) -> bool | None:
+    """Return whether the door is open, or None if its sensor can't tell."""
+    match device.door_position:
+        case DoorPosition.OPENED:
+            return True
+        case DoorPosition.CLOSED:
+            return False
+        case _:
+            return None
 
 
 BINARY_SENSORS: Final = (
@@ -38,6 +51,14 @@ BINARY_SENSORS: Final = (
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=is_connected,
         available_while_offline=True,
+    ),
+    KwiksetBinarySensorEntityDescription(
+        key="door",
+        translation_key="door",
+        device_class=BinarySensorDeviceClass.DOOR,
+        value_fn=_door_open,
+        # Only a Lock with a door-position sensor reports one
+        exists_fn=lambda device: device.door_position is not None,
     ),
 )
 
@@ -55,6 +76,7 @@ async def async_setup_entry(
         lambda device_id: [
             KwiksetBinarySensor(coordinator, device_id, description)
             for description in BINARY_SENSORS
+            if description.exists_fn(coordinator.data.locks[device_id].device)
         ],
     )
 

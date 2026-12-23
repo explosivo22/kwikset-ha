@@ -90,6 +90,14 @@
     "binary_sensor": {
       "connectivity": {
         "name": "Connectiviteit"
+      },
+      "door": {
+        "name": "Deur"
+      }
+    },
+    "button": {
+      "refresh_lock_status": {
+        "name": "Slotstatus vernieuwen"
       }
     },
     "event": {
@@ -103,6 +111,28 @@
               "jammed": "Vastgelopen"
             }
           }
+        }
+      }
+    },
+    "select": {
+      "autolock_delay": {
+        "name": "Vertraging automatisch vergrendelen",
+        "state": {
+          "15": "15 seconden",
+          "30": "30 seconden",
+          "60": "1 minuut",
+          "180": "3 minuten",
+          "300": "5 minuten",
+          "600": "10 minuten",
+          "1500": "25 minuten"
+        }
+      },
+      "keypad_brightness": {
+        "name": "Helderheid toetsenblok",
+        "state": {
+          "dim": "Gedimd",
+          "normal": "Normaal",
+          "bright": "Helder"
         }
       }
     },
@@ -141,6 +171,12 @@
       },
       "autolock_switch": {
         "name": "Automatisch vergrendelen"
+      },
+      "secure_mode_switch": {
+        "name": "Beveiligde modus"
+      },
+      "double_tap_switch": {
+        "name": "Dubbeltikken"
       }
     }
   },
@@ -201,6 +237,12 @@
     },
     "cannot_delete_last_access_code": {
       "message": "Een slot moet minstens één toegangscode houden. Voeg er eerst een toe voordat je deze verwijdert."
+    },
+    "lock_status_refresh_skipped": {
+      "message": "De slotstatus is minder dan {minutes} minuten geleden opgevraagd; probeer het later opnieuw."
+    },
+    "autolock_state_unknown": {
+      "message": "Het slot heeft niet gemeld of automatisch vergrendelen aan staat, dus de vertraging is niet verzonden. Probeer het opnieuw zodra het dit meldt."
     }
   },
   "services": {
@@ -531,6 +573,24 @@
           "description": "The Kwikset home, by its config entry."
         }
       }
+    },
+    "set_autolock": {
+      "name": "Automatisch vergrendelen instellen",
+      "description": "Deprecated: use the lock's Auto-lock switch and Auto-lock delay select instead. Turns auto-lock on or off on a lock, and sets how long it waits before locking itself.",
+      "fields": {
+        "device_id": {
+          "name": "Slot",
+          "description": "The lock to change."
+        },
+        "enabled": {
+          "name": "Ingeschakeld",
+          "description": "Turn auto-lock on or off."
+        },
+        "delay": {
+          "name": "Vertraging",
+          "description": "How long the lock waits before locking itself. Turning on: 30 seconds if not given. Turning off: the lock keeps its own delay if not given."
+        }
+      }
     }
   },
   "selector": {
@@ -565,6 +625,23 @@
         "date_range": "Datumbereik",
         "weekly": "Wekelijks"
       }
+    },
+    "autolock_delay": {
+      "options": {
+        "15": "15 seconden",
+        "30": "30 seconden",
+        "60": "1 minuut",
+        "180": "3 minuten",
+        "300": "5 minuten",
+        "600": "10 minuten",
+        "1500": "25 minuten"
+      }
+    }
+  },
+  "issues": {
+    "deprecated_set_autolock": {
+      "title": "De actie Automatisch vergrendelen instellen is verouderd",
+      "description": "The `kwikset.set_autolock` action will be removed in {version}. Update your scripts and automations to use each lock's Auto-lock switch (`switch.turn_on` / `switch.turn_off`) and Auto-lock delay select (`select.select_option`) instead, then restart Home Assistant to clear this issue."
     }
   }
 }

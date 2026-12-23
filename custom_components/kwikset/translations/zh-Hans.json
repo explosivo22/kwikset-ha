@@ -90,6 +90,14 @@
     "binary_sensor": {
       "connectivity": {
         "name": "连接状态"
+      },
+      "door": {
+        "name": "门"
+      }
+    },
+    "button": {
+      "refresh_lock_status": {
+        "name": "刷新门锁状态"
       }
     },
     "event": {
@@ -103,6 +111,28 @@
               "jammed": "卡住"
             }
           }
+        }
+      }
+    },
+    "select": {
+      "autolock_delay": {
+        "name": "自动上锁延迟",
+        "state": {
+          "15": "15 秒",
+          "30": "30 秒",
+          "60": "1 分钟",
+          "180": "3 分钟",
+          "300": "5 分钟",
+          "600": "10 分钟",
+          "1500": "25 分钟"
+        }
+      },
+      "keypad_brightness": {
+        "name": "键盘亮度",
+        "state": {
+          "dim": "暗",
+          "normal": "正常",
+          "bright": "亮"
         }
       }
     },
@@ -141,6 +171,12 @@
       },
       "autolock_switch": {
         "name": "自动上锁"
+      },
+      "secure_mode_switch": {
+        "name": "安全模式"
+      },
+      "double_tap_switch": {
+        "name": "双击"
       }
     }
   },
@@ -201,6 +237,12 @@
     },
     "cannot_delete_last_access_code": {
       "message": "门锁必须保留至少一个访问码。请先添加另一个再删除此访问码。"
+    },
+    "lock_status_refresh_skipped": {
+      "message": "门锁状态在 {minutes} 分钟内已请求过，请稍后再试。"
+    },
+    "autolock_state_unknown": {
+      "message": "门锁未报告自动上锁是否开启，因此未发送延迟。请在其报告后重试。"
     }
   },
   "services": {
@@ -531,6 +573,24 @@
           "description": "The Kwikset home, by its config entry."
         }
       }
+    },
+    "set_autolock": {
+      "name": "设置自动上锁",
+      "description": "Deprecated: use the lock's Auto-lock switch and Auto-lock delay select instead. Turns auto-lock on or off on a lock, and sets how long it waits before locking itself.",
+      "fields": {
+        "device_id": {
+          "name": "门锁",
+          "description": "The lock to change."
+        },
+        "enabled": {
+          "name": "启用",
+          "description": "Turn auto-lock on or off."
+        },
+        "delay": {
+          "name": "延迟",
+          "description": "How long the lock waits before locking itself. Turning on: 30 seconds if not given. Turning off: the lock keeps its own delay if not given."
+        }
+      }
     }
   },
   "selector": {
@@ -565,6 +625,23 @@
         "date_range": "日期范围",
         "weekly": "每周"
       }
+    },
+    "autolock_delay": {
+      "options": {
+        "15": "15 秒",
+        "30": "30 秒",
+        "60": "1 分钟",
+        "180": "3 分钟",
+        "300": "5 分钟",
+        "600": "10 分钟",
+        "1500": "25 分钟"
+      }
+    }
+  },
+  "issues": {
+    "deprecated_set_autolock": {
+      "title": "设置自动上锁操作已弃用",
+      "description": "The `kwikset.set_autolock` action will be removed in {version}. Update your scripts and automations to use each lock's Auto-lock switch (`switch.turn_on` / `switch.turn_off`) and Auto-lock delay select (`select.select_option`) instead, then restart Home Assistant to clear this issue."
     }
   }
 }

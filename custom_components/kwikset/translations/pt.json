@@ -90,6 +90,14 @@
     "binary_sensor": {
       "connectivity": {
         "name": "Conectividade"
+      },
+      "door": {
+        "name": "Porta"
+      }
+    },
+    "button": {
+      "refresh_lock_status": {
+        "name": "Atualizar estado da fechadura"
       }
     },
     "event": {
@@ -103,6 +111,28 @@
               "jammed": "Encravada"
             }
           }
+        }
+      }
+    },
+    "select": {
+      "autolock_delay": {
+        "name": "Atraso do trancamento automático",
+        "state": {
+          "15": "15 segundos",
+          "30": "30 segundos",
+          "60": "1 minuto",
+          "180": "3 minutos",
+          "300": "5 minutos",
+          "600": "10 minutos",
+          "1500": "25 minutos"
+        }
+      },
+      "keypad_brightness": {
+        "name": "Brilho do teclado",
+        "state": {
+          "dim": "Fraco",
+          "normal": "Normal",
+          "bright": "Forte"
         }
       }
     },
@@ -141,6 +171,12 @@
       },
       "autolock_switch": {
         "name": "Trancamento automático"
+      },
+      "secure_mode_switch": {
+        "name": "Modo seguro"
+      },
+      "double_tap_switch": {
+        "name": "Toque duplo"
       }
     }
   },
@@ -201,6 +237,12 @@
     },
     "cannot_delete_last_access_code": {
       "message": "Uma fechadura tem de manter pelo menos um código de acesso. Adicione outro antes de eliminar este."
+    },
+    "lock_status_refresh_skipped": {
+      "message": "O estado da fechadura foi pedido há menos de {minutes} minutos; tente novamente mais tarde."
+    },
+    "autolock_state_unknown": {
+      "message": "A fechadura não indicou se o trancamento automático está ativado, por isso o atraso não foi enviado. Tente novamente quando o indicar."
     }
   },
   "services": {
@@ -531,6 +573,24 @@
           "description": "The Kwikset home, by its config entry."
         }
       }
+    },
+    "set_autolock": {
+      "name": "Definir trancamento automático",
+      "description": "Deprecated: use the lock's Auto-lock switch and Auto-lock delay select instead. Turns auto-lock on or off on a lock, and sets how long it waits before locking itself.",
+      "fields": {
+        "device_id": {
+          "name": "Fechadura",
+          "description": "The lock to change."
+        },
+        "enabled": {
+          "name": "Ativado",
+          "description": "Turn auto-lock on or off."
+        },
+        "delay": {
+          "name": "Atraso",
+          "description": "How long the lock waits before locking itself. Turning on: 30 seconds if not given. Turning off: the lock keeps its own delay if not given."
+        }
+      }
     }
   },
   "selector": {
@@ -565,6 +625,23 @@
         "date_range": "Intervalo de datas",
         "weekly": "Semanal"
       }
+    },
+    "autolock_delay": {
+      "options": {
+        "15": "15 segundos",
+        "30": "30 segundos",
+        "60": "1 minuto",
+        "180": "3 minutos",
+        "300": "5 minutos",
+        "600": "10 minutos",
+        "1500": "25 minutos"
+      }
+    }
+  },
+  "issues": {
+    "deprecated_set_autolock": {
+      "title": "A ação de definir o trancamento automático está obsoleta",
+      "description": "The `kwikset.set_autolock` action will be removed in {version}. Update your scripts and automations to use each lock's Auto-lock switch (`switch.turn_on` / `switch.turn_off`) and Auto-lock delay select (`select.select_option`) instead, then restart Home Assistant to clear this issue."
     }
   }
 }

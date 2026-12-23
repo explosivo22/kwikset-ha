@@ -73,6 +73,8 @@ async def test_entities(
         ("audio_switch", True),
         ("secure_screen_switch", False),
         ("autolock_switch", True),
+        ("secure_mode_switch", True),
+        ("double_tap_switch", False),
     ],
 )
 @pytest.mark.usefixtures("init_integration")
@@ -95,6 +97,8 @@ async def test_switch_ids(
         ("switch.lock_1_led", SERVICE_TURN_OFF, "set_led", False),
         ("switch.lock_1_audio", SERVICE_TURN_OFF, "set_audio", False),
         ("switch.lock_1_secure_screen", SERVICE_TURN_ON, "set_secure_screen", True),
+        ("switch.lock_1_secure_mode", SERVICE_TURN_ON, "set_secure_mode", True),
+        ("switch.lock_1_double_tap", SERVICE_TURN_ON, "set_double_tap", True),
     ],
 )
 @pytest.mark.usefixtures("entity_registry_enabled_by_default", "init_integration")
@@ -111,6 +115,27 @@ async def test_command(
 
     getattr(mock_client.commands, command).assert_awaited_once_with(MOCK_DEVICE_ID, on)
     assert _state(hass, entity_id) == (STATE_ON if on else STATE_OFF)
+
+
+@pytest.mark.parametrize(
+    ("entity_id", "wire"),
+    [
+        # The fixture's Lock reports secure mode "Disabled" and no double-tap key
+        ("switch.lock_1_secure_mode", {"securemodeenabled": "Enabled"}),
+        ("switch.lock_1_double_tap", {"doubletapstatus": "true"}),
+    ],
+)
+@pytest.mark.usefixtures("entity_registry_enabled_by_default", "init_integration")
+async def test_new_setting_from_live_update(
+    hass: HomeAssistant, live_updates: LiveUpdates, entity_id: str, wire: dict[str, str]
+) -> None:
+    """Secure mode and double-tap read off until a live update turns them on."""
+    assert _state(hass, entity_id) == STATE_OFF
+
+    live_updates.push(device_event(**wire))
+    await hass.async_block_till_done()
+
+    assert _state(hass, entity_id) == STATE_ON
 
 
 @pytest.mark.usefixtures("init_integration")
@@ -236,3 +261,27 @@ async def test_refused_command(
     assert reauth_flows(hass, init_integration) == (
         1 if key == "reauth_required" else 0
     )
+
+
+@pytest.mark.usefixtures("init_integration")
+async def test_live_update_during_a_command_is_kept(
+    hass: HomeAssistant, mock_client: AsyncMock, live_updates: LiveUpdates
+) -> None:
+    """A live update that lands while a command is out isn't undone by its change.
+
+    The switch shows only what it sent; the Lock status from the update stays.
+    """
+
+    async def _unlocked_meanwhile(device_id: str, on: bool) -> None:
+        live_updates.push(device_event(devicestatus="Unlocked"))
+
+    mock_client.commands.set_led.side_effect = _unlocked_meanwhile
+    with patch("custom_components.kwikset.PLATFORMS", [Platform.SWITCH, Platform.LOCK]):
+        await hass.config_entries.async_reload(
+            hass.config_entries.async_entries(DOMAIN)[0].entry_id
+        )
+        await hass.async_block_till_done()
+        await _call(hass, SERVICE_TURN_OFF, LED)
+
+    assert _state(hass, LED) == STATE_OFF
+    assert _state(hass, "lock.lock_1") == "unlocked"

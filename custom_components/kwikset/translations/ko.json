@@ -90,6 +90,14 @@
     "binary_sensor": {
       "connectivity": {
         "name": "연결 상태"
+      },
+      "door": {
+        "name": "문"
+      }
+    },
+    "button": {
+      "refresh_lock_status": {
+        "name": "잠금 상태 새로 고침"
       }
     },
     "event": {
@@ -103,6 +111,28 @@
               "jammed": "걸림"
             }
           }
+        }
+      }
+    },
+    "select": {
+      "autolock_delay": {
+        "name": "자동 잠금 지연",
+        "state": {
+          "15": "15초",
+          "30": "30초",
+          "60": "1분",
+          "180": "3분",
+          "300": "5분",
+          "600": "10분",
+          "1500": "25분"
+        }
+      },
+      "keypad_brightness": {
+        "name": "키패드 밝기",
+        "state": {
+          "dim": "어둡게",
+          "normal": "보통",
+          "bright": "밝게"
         }
       }
     },
@@ -141,6 +171,12 @@
       },
       "autolock_switch": {
         "name": "자동 잠금"
+      },
+      "secure_mode_switch": {
+        "name": "보안 모드"
+      },
+      "double_tap_switch": {
+        "name": "두 번 탭"
       }
     }
   },
@@ -201,6 +237,12 @@
     },
     "cannot_delete_last_access_code": {
       "message": "잠금장치에는 출입 코드가 하나 이상 있어야 합니다. 삭제하기 전에 다른 코드를 추가하세요."
+    },
+    "lock_status_refresh_skipped": {
+      "message": "잠금 상태를 {minutes}분 이내에 이미 요청했습니다. 나중에 다시 시도하세요."
+    },
+    "autolock_state_unknown": {
+      "message": "잠금장치가 자동 잠금 사용 여부를 보고하지 않아 지연을 보내지 않았습니다. 보고된 후 다시 시도하세요."
     }
   },
   "services": {
@@ -531,6 +573,24 @@
           "description": "The Kwikset home, by its config entry."
         }
       }
+    },
+    "set_autolock": {
+      "name": "자동 잠금 설정",
+      "description": "Deprecated: use the lock's Auto-lock switch and Auto-lock delay select instead. Turns auto-lock on or off on a lock, and sets how long it waits before locking itself.",
+      "fields": {
+        "device_id": {
+          "name": "잠금장치",
+          "description": "The lock to change."
+        },
+        "enabled": {
+          "name": "사용",
+          "description": "Turn auto-lock on or off."
+        },
+        "delay": {
+          "name": "지연",
+          "description": "How long the lock waits before locking itself. Turning on: 30 seconds if not given. Turning off: the lock keeps its own delay if not given."
+        }
+      }
     }
   },
   "selector": {
@@ -565,6 +625,23 @@
         "date_range": "기간",
         "weekly": "매주"
       }
+    },
+    "autolock_delay": {
+      "options": {
+        "15": "15초",
+        "30": "30초",
+        "60": "1분",
+        "180": "3분",
+        "300": "5분",
+        "600": "10분",
+        "1500": "25분"
+      }
+    }
+  },
+  "issues": {
+    "deprecated_set_autolock": {
+      "title": "자동 잠금 설정 작업은 더 이상 사용되지 않습니다",
+      "description": "The `kwikset.set_autolock` action will be removed in {version}. Update your scripts and automations to use each lock's Auto-lock switch (`switch.turn_on` / `switch.turn_off`) and Auto-lock delay select (`select.select_option`) instead, then restart Home Assistant to clear this issue."
     }
   }
 }

@@ -91,13 +91,12 @@ async def _try(wait: float) -> None:
                 if old_delay != AutoLockDelay.S180
                 else AutoLockDelay.S60
             )
-            if (
-                await _ask(
-                    f"Send a delay of {delay} s with auto-lock off to {lock.name}, "
-                    f"then {old_delay} s back? [y/N] "
-                )
-                != "y"
-            ):
+            answer = await _ask(
+                f"Send a delay of {delay} s with auto-lock off to {lock.name}, "
+                f"then {old_delay} s back? [y/N] "
+            )
+            if answer.casefold() != "y":
+                print("Nothing sent")
                 return
 
             def _on_event(event: DeviceEvent) -> None:
