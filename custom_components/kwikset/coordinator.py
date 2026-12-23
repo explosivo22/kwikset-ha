@@ -688,8 +688,11 @@ class KwiksetCoordinator(DataUpdateCoordinator[KwiksetHomeData]):
         """Refresh without waiting for it.
 
         Not async_request_refresh: inside its cooldown it only schedules the refresh,
-        and the next live update (async_set_updated_data) cancels that.
+        and the next live update (async_set_updated_data) cancels that. Nothing starts
+        once HA is stopping: the refresh would outlive the session it reads with.
         """
+        if self.hass.is_stopping:
+            return
         self.config_entry.async_create_background_task(
             self.hass, self.async_refresh(), "kwikset refresh"
         )

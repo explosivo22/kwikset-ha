@@ -14,8 +14,8 @@ from aiokwikset import (
 )
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_EMAIL, Platform
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.const import CONF_EMAIL, EVENT_HOMEASSISTANT_STOP, Platform
+from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -101,6 +101,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: KwiksetConfigEntry) -> N
 
     # Also runs when setup fails below
     entry.async_on_unload(_async_close)
+
+    async def _async_close_on_stop(_: Event) -> None:
+        """Close while HA's session is still open: it closes later in the stop.
+
+        HA doesn't unload entries when it stops, so without this, live updates end
+        only when the session closes under them, then try to reconnect and refresh.
+        """
+        await _async_close()
+
+    # Not async_listen_once: removing that listener once it fired logs an error
+    entry.async_on_unload(
+        hass.bus.async_listen(EVENT_HOMEASSISTANT_STOP, _async_close_on_stop)
+    )
 
     try:
         user = await client.homes.get_user()

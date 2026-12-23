@@ -16,7 +16,7 @@ from custom_components.kwikset.const import (
 )
 from custom_components.kwikset.coordinator import KwiksetRuntimeData
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
-from homeassistant.const import CONF_EMAIL
+from homeassistant.const import CONF_EMAIL, EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -83,6 +83,30 @@ async def test_setup_and_unload_entry(
     assert entry is not None
     assert entry.state is ConfigEntryState.NOT_LOADED
     assert closed.mock_calls == [call.client(), call.auth()]
+
+
+async def test_stop_closes_client(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    mock_auth: AsyncMock,
+    mock_client: AsyncMock,
+) -> None:
+    """HA's stop closes the client and auth, which HA's own stop doesn't unload.
+
+    The library's close is safe to repeat, so an unload afterwards closes again.
+    """
+    closed = MagicMock()
+    closed.attach_mock(mock_client.close, "client")
+    closed.attach_mock(mock_auth.close, "auth")
+
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_STOP)
+    await hass.async_block_till_done()
+    assert init_integration.state is ConfigEntryState.LOADED
+    assert closed.mock_calls == [call.client(), call.auth()]
+
+    await hass.config_entries.async_unload(init_integration.entry_id)
+    await hass.async_block_till_done()
+    assert closed.mock_calls == [call.client(), call.auth()] * 2
 
 
 async def test_refreshed_tokens_are_stored(
