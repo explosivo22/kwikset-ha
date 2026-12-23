@@ -5,7 +5,7 @@ All notable changes to the Kwikset Smart Locks integration for Home Assistant ar
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [SimVer](https://simversion.github.io/) from 0.9.0: until 1.0.0 the middle number moves for a breaking change and the last for everything else. Older releases are left as they were numbered.
 
-## [0.9.0] - Unreleased
+## [0.9.0] - 2026-12-23
 
 A ground-up rewrite on aiokwikset 0.9. Upgrade in place: entity IDs, automations and, for nearly everyone, the sign-in carry over. Read [MIGRATION.md](MIGRATION.md) before upgrading.
 
