@@ -290,6 +290,23 @@ list_access_codes:
         device:
           integration: kwikset
 
+# A Lock's history, as the app lists it
+get_history:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: kwikset
+    count:
+      required: false
+      default: 20
+      selector:
+        number:
+          min: 1
+          max: 200
+          mode: box
+
 # The Shared user actions. Each takes a Home's config entry.
 invite_user:
   fields:

@@ -42,6 +42,24 @@ def is_connected(device: Device) -> bool | None:
     return None
 
 
+# How a history event's method is shortened, as the app shows it ("Manual: Locked").
+# The texts are the cloud's, as a real Lock sent them (spec open item 3).
+_SHORT_METHODS: Final = {
+    "Manual (Turn Piece, Key)": "manual",
+    "Keypad": "keypad",
+    "Mobile ( WiFi, LTE, ETC)": "app",
+}
+SHORT_METHOD_UNKNOWN: Final = "unknown"
+
+
+def short_method(event: HistoryEvent) -> str:
+    """Return how a history event's Lock was used, shortened: ``manual``, ``app``...
+
+    "Unknown Source", and any text not seen on a real Lock yet, is ``unknown``.
+    """
+    return _SHORT_METHODS.get(event.event_type or "", SHORT_METHOD_UNKNOWN)
+
+
 def event_epoch(event: HistoryEvent | None) -> int | None:
     """Return when a history event happened in epoch seconds, as 0.8's attributes did."""
     if event is None or event.timestamp is None:

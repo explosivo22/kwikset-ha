@@ -102,6 +102,9 @@
     "list_access_codes": {
       "service": "mdi:key-chain"
     },
+    "get_history": {
+      "service": "mdi:history"
+    },
     "set_autolock": {
       "service": "mdi:timer-lock"
     }
