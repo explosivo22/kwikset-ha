@@ -14,11 +14,17 @@ from aiokwikset import (
     KwiksetConnectionError,
     ReauthRequiredError,
 )
+from freezegun.api import FrozenDateTimeFactory
 import pytest
-from pytest_homeassistant.common import MockConfigEntry, snapshot_platform
+from pytest_homeassistant.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+    snapshot_platform,
+)
 from syrupy.assertion import SnapshotAssertion
 
 from custom_components.kwikset.const import DOMAIN, PICKER_DELAYS
+from custom_components.kwikset.coordinator import CONNECTED_INTERVAL
 from homeassistant.components.select import (
     ATTR_OPTION,
     ATTR_OPTIONS,
@@ -296,3 +302,47 @@ def test_delay_options_agree_everywhere() -> None:
     )
     assert list(strings["selector"]["autolock_delay"]["options"]) == picker
     assert list(strings["entity"]["select"]["autolock_delay"]["state"]) == picker
+
+
+async def test_delay_while_off_as_a_real_lock_answers(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_client: AsyncMock,
+    live_updates: LiveUpdates,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """A delay chosen with auto-lock off stays shown, and auto-lock turns on with it.
+
+    As a real Lock answered (open item 1): a live update with auto-lock's state but no
+    delay, then a device list that reports the delay sent.
+    """
+    with patch(
+        "custom_components.kwikset.PLATFORMS", [Platform.SELECT, Platform.SWITCH]
+    ):
+        await _setup_with_autolock(
+            hass, mock_config_entry, mock_client, enabled=False, delay=30
+        )
+        await _select(hass, DELAY, "180")
+
+        live_updates.push(device_event(autolockstate="false"))
+        await hass.async_block_till_done()
+        assert _state(hass, DELAY) == "180"
+
+        home: HomeDevices = mock_client.homes.get_devices.return_value
+        mock_client.homes.get_devices.return_value = dataclasses.replace(
+            home, locks=[dataclasses.replace(home.locks[0], autolock_delay=180)]
+        )
+        freezer.tick(CONNECTED_INTERVAL)
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+        assert mock_client.homes.get_devices.await_count == 2
+        assert _state(hass, DELAY) == "180"
+
+        await hass.services.async_call(
+            Platform.SWITCH,
+            "turn_on",
+            {ATTR_ENTITY_ID: "switch.lock_1_auto_lock"},
+            blocking=True,
+        )
+
+    mock_client.commands.set_autolock.assert_awaited_with(MOCK_DEVICE_ID, True, 180)
